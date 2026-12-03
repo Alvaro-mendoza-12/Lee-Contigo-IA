@@ -54,6 +54,22 @@ WantedBy=multi-user.target
 
 Ejecuta `systemctl daemon-reload`, inicia la unidad con `systemctl enable --now leecontigo-cuentas` y comprueba `curl --fail http://127.0.0.1:4782/healthz`. La respuesta esperada es `{"ready":true}`. En Windows, usa un usuario del servicio propio y una ACL que restrinja la carpeta, los archivos SQLite y sus copias a los administradores autorizados.
 
+## Contenedor aislado en el mismo servidor
+
+Como alternativa a la unidad de systemd, el contenedor `leecontigo-cuentas-beta` puede ejecutar `node /app/server.mjs` con Node 24. Monta la carpeta `df3b359/servidor-cuentas` de la release como `/app` en solo lectura y `~/.local/share/leecontigo/data` del operador como `/data` con escritura. Usa el UID y GID del operador, permisos `0700` en la carpeta de datos y `LEECONTIGO_IDENTITY_DB=/data/cuentas.sqlite`. Entrega el secreto mediante un archivo de entorno privado.
+
+Configura Docker con `--network host`, `--read-only`, `--cap-drop ALL`, `--security-opt no-new-privileges` y `--restart unless-stopped`. El servicio escucha solo en el loopback del host. Comprueba `/healthz` en el puerto configurado desde ese host. La red de Docker no necesita publicar puertos.
+
+En una terminal privada del servidor, usa la CLI del propio contenedor. Cada operación solicita el correo del adulto.
+
+```sh
+docker exec -it leecontigo-cuentas-beta node /app/admin.mjs invite
+docker exec -it leecontigo-cuentas-beta node /app/admin.mjs recover
+docker exec -it leecontigo-cuentas-beta node /app/admin.mjs erase --confirm
+```
+
+**Copia y reversión.** Antes de cambiar de release, crea una copia consistente de `~/.local/share/leecontigo/data/cuentas.sqlite` con `.backup` de SQLite en un destino protegido y comprueba `PRAGMA integrity_check` sobre la copia. Conserva la referencia de la imagen y el montaje de código anteriores. Para revertir una versión compatible con el esquema, detén el contenedor de cuentas y vuelve a crearlo con la release e imagen anteriores, el mismo entorno y el mismo montaje `/data`. Verifica `/healthz` y el acceso de una cuenta de prueba. Si el esquema exige restaurar datos, conserva los datos actuales por separado y aplica el procedimiento de restauración de «Datos, límites y respaldo».
+
 ## Conectar la aplicación
 
 | Entorno de Next | Configuración |
@@ -65,6 +81,16 @@ Ejecuta `systemctl daemon-reload`, inicia la unidad con `systemctl enable --now 
 Para usar Tailscale, asigna al servicio un nombre HTTPS y un ingreso dedicados. Un proxy local puede reenviar únicamente ese host y puerto a `http://127.0.0.1:4782`. Autoriza en la tailnet al backend de Next para acceder al servicio. Tailscale Serve permite servir HTTPS dentro de la tailnet. Un despliegue de Next en Vercel u otro proveedor externo requiere conectividad propia a ese origen. Verifica `/healthz` desde el entorno real de Next antes de habilitar el acceso adulto. Los certificados se validan normalmente. Los secretos van en variables de servidor. [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
 
 Reinicia únicamente los procesos de LeeContigo tras actualizar los entornos. Para rotar el secreto, prepara el nuevo valor en ambos entornos y reinicia coordinadamente. Durante el intervalo de valores diferentes, los accesos privados se rechazan.
+
+## Acceso privado a la web de preproducción
+
+Para probar la compilación de producción por SSH, tanto Next como el servicio de cuentas pueden escuchar en el servidor en loopback. En ese caso configura Next con `LEECONTIGO_APP_ORIGIN=http://localhost:4239`, `LEECONTIGO_LOOPBACK_PREVIEW=1` y la URL local del servicio de identidad. Abre un túnel desde tu equipo con el destino SSH autorizado del servidor:
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4239:127.0.0.1:4239 usuario@servidor
+```
+
+Abre `http://localhost:4239` mientras el túnel esté activo. El tramo entre equipos viaja cifrado por SSH. Los puertos del servicio y de la web quedan enlazados a loopback. Para abrir el piloto a colegios, configura un dominio HTTPS propio de LeeContigo, retira `LEECONTIGO_LOOPBACK_PREVIEW` y verifica de nuevo la cuenta desde ese origen.
 
 ## Invitar, recuperar y dar de baja
 

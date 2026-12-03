@@ -34,6 +34,24 @@ test("acepta únicamente un origen seguro del servicio y una clave dedicada", ()
   );
 });
 
+test("el modo de vista privada admite HTTP exclusivamente en loopback", () => {
+  const preview = { ...env, LEECONTIGO_LOOPBACK_PREVIEW: "1" };
+  assert.equal(
+    adultAuthConfig({
+      ...preview,
+      LEECONTIGO_APP_ORIGIN: "http://localhost:4239",
+    })?.appOrigin,
+    "http://localhost:4239",
+  );
+  assert.equal(
+    adultAuthConfig({
+      ...preview,
+      LEECONTIGO_APP_ORIGIN: "http://escuela.example",
+    }),
+    null,
+  );
+});
+
 test("solo acepta una sesión opaca y el identificador público estable del adulto", () => {
   const subject = "12345678-1234-4123-8123-1234567890ab";
   assert.deepEqual(

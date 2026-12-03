@@ -9,6 +9,7 @@ type AuthEnvironment = {
   LEECONTIGO_IDENTITY_ORIGIN?: string;
   LEECONTIGO_APP_ORIGIN?: string;
   LEECONTIGO_IDENTITY_TOKEN?: string;
+  LEECONTIGO_LOOPBACK_PREVIEW?: string;
   NODE_ENV?: string;
 };
 
@@ -39,7 +40,7 @@ function serverOrigin(value: string | undefined, loopbackHttp: boolean) {
 export function adultAuthConfig(env: AuthEnvironment = process.env) {
   const appOrigin = serverOrigin(
     env.LEECONTIGO_APP_ORIGIN,
-    env.NODE_ENV !== "production",
+    env.NODE_ENV !== "production" || env.LEECONTIGO_LOOPBACK_PREVIEW === "1",
   );
   const identityOrigin = serverOrigin(env.LEECONTIGO_IDENTITY_ORIGIN, true);
   const token = env.LEECONTIGO_IDENTITY_TOKEN || "";
