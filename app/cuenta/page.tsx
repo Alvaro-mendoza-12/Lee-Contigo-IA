@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supportLink, supportEmail } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
+import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { PanelForm } from "@/app/panel/forms";
 import { logoutAdult } from "./actions";
@@ -29,6 +30,16 @@ export default async function AdultAccountPage({
       : accion === "recuperar"
         ? "recover"
         : "login";
+  const config =
+    mode === "register" && access.status === "signed-out"
+      ? adultAuthConfig()
+      : null;
+  const delivery = config
+    ? await callIdentity(config, "enroll", { operation: "delivery-mode" })
+    : null;
+  const automatic =
+    delivery?.ok &&
+    (await delivery.json().catch(() => null))?.automatic === true;
   return (
     <div className={styles.page}>
       <Link className="back-link" href="/acompanar">
@@ -93,6 +104,9 @@ export default async function AdultAccountPage({
               Mientras se habilitan las cuentas en esta web, pueden elegir un
               cuento en la biblioteca y practicar juntos.
             </p>
+            <Link href="/muestra" className="button">
+              Probar el acompañamiento sin cuenta
+            </Link>
           </>
         ) : (
           <>
@@ -126,29 +140,43 @@ export default async function AdultAccountPage({
               <details>
                 <summary>Solicitar mi código de alta</summary>
                 <p>
-                  Si tu grupo usa invitaciones asistidas, escribe al buzón de
-                  soporte. Si tiene correo automático habilitado, puedes
-                  solicitar aquí tu código.
+                  Escribe desde tu correo de adulto para solicitar una
+                  invitación al piloto.
+                  <a
+                    className="inline-link"
+                    href={supportLink(
+                      "Solicitar invitación adulta a LeeContigo",
+                    )}
+                  >
+                    Pedir mi invitación a soporte
+                  </a>
                 </p>
-                <PanelForm
-                  operation="enroll"
-                  label="Solicitar código por correo"
-                >
-                  <label>
-                    Correo para el alta
-                    <input
-                      type="email"
-                      name="email"
-                      maxLength={254}
-                      required
-                      autoComplete="email"
-                    />
-                  </label>
-                  <label>
-                    <input type="checkbox" name="adult" value="yes" required />
-                    Soy una persona adulta.
-                  </label>
-                </PanelForm>
+                {automatic && (
+                  <PanelForm
+                    operation="enroll"
+                    label="Solicitar código por correo"
+                  >
+                    <label>
+                      Correo para el alta
+                      <input
+                        type="email"
+                        name="email"
+                        maxLength={254}
+                        required
+                        autoComplete="email"
+                      />
+                    </label>
+                    <label>
+                      <input
+                        type="checkbox"
+                        name="adult"
+                        value="yes"
+                        required
+                      />
+                      Soy una persona adulta.
+                    </label>
+                  </PanelForm>
+                )}
               </details>
             )}
           </>

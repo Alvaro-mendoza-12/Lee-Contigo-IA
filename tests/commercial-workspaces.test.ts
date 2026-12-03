@@ -544,3 +544,18 @@ test("la revocación de restauración exige confirmación y retira todos los acc
   assert.equal(f.store.ledger().length, 0);
   assert.equal(f.store.pilots().length, 1);
 });
+
+test("la cuenta detecta el modo de invitación sin enviar correos ni reservar códigos", async (t) => {
+  const assisted = fixture(t);
+  assert.deepEqual(
+    await assisted.store.execute("enroll", { operation: "delivery-mode" }),
+    { automatic: false },
+  );
+  const automatic = fixture(t, async () =>
+    assert.fail("La consulta de estado no debe enviar correo"),
+  );
+  assert.deepEqual(
+    await automatic.store.execute("enroll", { operation: "delivery-mode" }),
+    { automatic: true },
+  );
+});

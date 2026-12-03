@@ -8,9 +8,8 @@ El catálogo y la práctica se abren como visitante. En **Acompañar**, la famil
 
 La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) y el [modelo editable de rentabilidad](docs/rentabilidad-beta.xlsx) permiten evaluar precio, costo de captación y renovaciones. En `/colegios`, dirección puede estimar el piloto e imprimir su propuesta. El contacto adulto de soporte del piloto es administracion@novvinapp.com.
 
-- **Preproducción privada**. Accede a [planes](http://localhost:4239/planes) con el túnel del servidor activo.
-- **Repositorio:** https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA
-- **Carpeta local:** `D:\LeeContigo IA`
+- **Beta pública**. El catálogo, las prácticas y los precios de muestra están disponibles en el proyecto de LeeContigo del equipo Novvin. [Abrir LeeContigo](https://lee-contigo-ia-tau.vercel.app) · [Ver los planes](https://lee-contigo-ia-tau.vercel.app/planes)
+- **Aula con cuenta**. El servidor del operador admite el acceso adulto e infantil por el túnel privado. [Abrir cuenta con el túnel activo](http://localhost:4239/cuenta)
 
 ## Licencias y aula privada
 
@@ -113,7 +112,7 @@ La entrega de Fase 2 requiere URL y pitch de 3 a 5 diapositivas. La web y el pit
 
 ## GitHub y Vercel
 
-La rama `main` está conectada al proyecto `lee-contigo-ia` de Vercel. Los cambios enviados a esa rama generan un despliegue. GitHub Actions ejecuta comprobaciones de código, compilación y navegación. Esperar el estado **Ready** antes de presentar una versión.
+La rama `preproducción` está vinculada al entorno Production de `novvin/lee-contigo-ia`. Vercel compila cada envío y asigna el alias público cuando termina. Para comprobar una entrega, compara el commit que figura en el panel con GitHub y abre el alias desde una ventana sin sesión de Vercel. El alta de cuentas en la web pública requiere además conectividad con el servicio propio del operador. [Proyecto de Vercel](https://vercel.com/novvin/lee-contigo-ia) · [Rama en GitHub](https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA/tree/preproducci%C3%B3n)
 
 ## Requisitos faltantes y narración
 

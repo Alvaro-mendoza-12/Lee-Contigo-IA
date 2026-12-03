@@ -338,6 +338,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       if (action === "enroll") {
         if (Object.keys(body).length !== 1)
           throw new IdentityError(400, "invalid_input");
+        if (body.operation === "delivery-mode")
+          return { automatic: Boolean(deliver) };
         if (!deliver) throw new IdentityError(503, "delivery_unavailable");
         const email = normalizeEmail(body.email);
         reserveMail(email, "enroll");

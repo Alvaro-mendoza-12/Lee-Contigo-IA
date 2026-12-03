@@ -1,6 +1,6 @@
 # LeeContigo como producto de lectura familiar y escolar
 
-**Decisión del titular, 3 de diciembre de 2026.** Operar una beta privada con licencias gratuitas para familias y colegios. Los precios y el pago se muestran para evaluar la propuesta comercial. El botón de pago está deshabilitado y el servidor rechaza pedidos monetarios nuevos. El entorno se abre por el túnel privado y el contacto de soporte es administracion@novvinapp.com. Para medir aprendizaje y uso hay un plan semanal por lector y un registro de cohortes. Confirmar pagos y renovaciones de clientes exigirá una futura autorización comercial.
+**Decisión del titular, 3 de diciembre de 2026.** Ofrecer una beta pública de lectura y licencias gratuitas de piloto para familias y colegios. Los precios y el pago se muestran para evaluar la propuesta comercial. El botón de pago está deshabilitado y el servidor rechaza pedidos monetarios nuevos. El catálogo se abre desde Internet. Las cuentas y el aula personalizada se prueban en el servidor privado por túnel. El contacto de soporte es administracion@novvinapp.com. Para medir aprendizaje y uso hay un plan semanal por lector y un registro de cohortes. Confirmar pagos y renovaciones de clientes exigirá una futura autorización comercial.
 
 ### Alcance disponible tras el piloto inicial
 

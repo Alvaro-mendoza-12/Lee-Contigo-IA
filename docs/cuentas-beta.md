@@ -90,7 +90,7 @@ Para probar la compilación de producción por SSH, tanto Next como el servicio 
 ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:4239:127.0.0.1:4239 usuario@servidor
 ```
 
-Abre `http://localhost:4239` mientras el túnel esté activo. El tramo entre equipos viaja cifrado por SSH. Los puertos del servicio y de la web quedan enlazados a loopback. Para abrir el piloto a colegios, configura un dominio HTTPS propio de LeeContigo, retira `LEECONTIGO_LOOPBACK_PREVIEW` y verifica de nuevo la cuenta desde ese origen.
+Abre `http://localhost:4239` mientras el túnel esté activo. El tramo entre equipos viaja cifrado por SSH. Los puertos del servicio y de la web quedan enlazados a loopback. El alias HTTPS de la beta es `https://lee-contigo-ia-tau.vercel.app`. Para abrir las cuentas al público, enlaza las funciones de ese proyecto con la identidad de LeeContigo, fija el alias exacto como origen de aplicación y verifica un alta, una entrada y un cierre desde ese alias. La excepción de loopback solo se usa en el servidor privado.
 
 ## Invitar, recuperar y dar de baja
 

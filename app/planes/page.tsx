@@ -24,6 +24,7 @@ export default function Plans() {
           puede organizar al equipo docente, compartir lecturas y seguir el
           trabajo de sus aulas.
         </p>
+        <Link href="/muestra" className={styles.primary}>Probar el acompañamiento sin cuenta</Link>
       </header>
       <div className={styles.grid}>
         {offers.map((o) => (

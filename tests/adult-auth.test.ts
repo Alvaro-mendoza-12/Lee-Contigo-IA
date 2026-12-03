@@ -101,3 +101,59 @@ test("una caída de identidad impide autorizar y no expone detalles internos", a
   assert.equal(response.status, 503);
   assert.equal(await response.text(), "");
 });
+
+test("Vercel usa la identidad del proyecto en cada operación de producción", async () => {
+  const deployed = {
+    VERCEL_ENV: "production",
+    VERCEL_PROJECT_PRODUCTION_URL: "lectura.vercel.app",
+    LEECONTIGO_VERCEL_IDENTITY_ORIGIN: "https://lectura-piloto.example",
+  };
+  const settings = adultAuthConfig(deployed)!;
+  assert.equal(settings.appOrigin, "https://lectura.vercel.app");
+  assert.equal(settings.token, null);
+  assert.equal(adultAuthConfig({ ...deployed, VERCEL_ENV: "preview" }), null);
+  assert.equal(
+    adultAuthConfig({
+      ...deployed,
+      LEECONTIGO_VERCEL_IDENTITY_ORIGIN: "http://127.0.0.1:4782",
+    }),
+    null,
+  );
+  let calls = 0;
+  for (const operation of ["session", "logout"] as const) {
+    const response = await callIdentity(
+      settings,
+      operation,
+      {},
+      async (url, options) => {
+        assert.equal(
+          url,
+          `${deployed.LEECONTIGO_VERCEL_IDENTITY_ORIGIN}/v1/${operation}`,
+        );
+        assert.equal(
+          new Headers(options?.headers).get("authorization"),
+          "Bearer workload-" + calls,
+        );
+        return Response.json({});
+      },
+      async (options) => {
+        assert.equal(options?.audience, "urn:leecontigo:identidad:produccion");
+        return "workload-" + ++calls;
+      },
+    );
+    assert.equal(response.status, 200);
+  }
+  assert.equal(calls, 2);
+  const failure = await callIdentity(
+    settings,
+    "session",
+    {},
+    () => {
+      assert.fail("No debe contactar con el servidor sin identidad");
+    },
+    async () => {
+      throw new Error("sin identidad");
+    },
+  );
+  assert.equal(failure.status, 503);
+});

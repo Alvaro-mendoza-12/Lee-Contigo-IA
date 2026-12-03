@@ -15,6 +15,7 @@
     "test:e2e:webkit": "playwright test --config=playwright.webkit.config.ts"
   },
   "dependencies": {
+    "@vercel/oidc": "5.0.1",
     "ai": "^7.0.148",
     "idb-keyval": "6.3.0",
     "lucide-react": "^1.61.0",

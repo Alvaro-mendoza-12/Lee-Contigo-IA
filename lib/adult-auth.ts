@@ -1,3 +1,5 @@
+import { getVercelOidcToken } from "@vercel/oidc";
+
 export type AccountMode = "login" | "register" | "recover";
 export type AdultSession = { subject: string };
 export const sessionSeconds = 30 * 60;
@@ -10,6 +12,9 @@ type AuthEnvironment = {
   LEECONTIGO_APP_ORIGIN?: string;
   LEECONTIGO_IDENTITY_TOKEN?: string;
   LEECONTIGO_LOOPBACK_PREVIEW?: string;
+  LEECONTIGO_VERCEL_IDENTITY_ORIGIN?: string;
+  VERCEL_ENV?: string;
+  VERCEL_PROJECT_PRODUCTION_URL?: string;
   NODE_ENV?: string;
 };
 
@@ -38,6 +43,20 @@ function serverOrigin(value: string | undefined, loopbackHttp: boolean) {
 }
 
 export function adultAuthConfig(env: AuthEnvironment = process.env) {
+  if (env.LEECONTIGO_VERCEL_IDENTITY_ORIGIN) {
+    const appOrigin = serverOrigin(
+      env.LEECONTIGO_APP_ORIGIN ||
+        `https://${env.VERCEL_PROJECT_PRODUCTION_URL || ""}`,
+      false,
+    );
+    const identityOrigin = serverOrigin(
+      env.LEECONTIGO_VERCEL_IDENTITY_ORIGIN,
+      false,
+    );
+    if (env.VERCEL_ENV !== "production" || !appOrigin || !identityOrigin)
+      return null;
+    return { appOrigin, identityOrigin, token: null };
+  }
   const appOrigin = serverOrigin(
     env.LEECONTIGO_APP_ORIGIN,
     env.NODE_ENV !== "production" || env.LEECONTIGO_LOOPBACK_PREVIEW === "1",
@@ -67,15 +86,22 @@ export async function callIdentity(
     AccountMode | "session" | "logout" | "workspace" | "learning" | "enroll",
   body: object,
   send: typeof fetch = fetch,
+  getWorkloadToken = getVercelOidcToken,
 ): Promise<Response> {
   try {
+    const credential =
+      config.token ??
+      (await getWorkloadToken({
+        audience: "urn:leecontigo:identidad:produccion",
+      }));
+    if (!credential) return new Response(null, { status: 503 });
     const response = await send(config.identityOrigin + "/v1/" + operation, {
       method: "POST",
       cache: "no-store",
       redirect: "error",
       credentials: "omit",
       headers: {
-        Authorization: "Bearer " + config.token,
+        Authorization: "Bearer " + credential,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(body),

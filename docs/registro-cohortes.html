@@ -55,6 +55,9 @@
       }
       label {
         display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-inline-size: 0;
+        max-inline-size: 100%;
         gap: 0.22rem;
         font-weight: 600;
       }
@@ -159,6 +162,10 @@
       }
       .files label {
         font-size: 0.92rem;
+      }
+      input[type="file"] {
+        width: 100%;
+        min-width: 0;
       }
       button,
       summary,
