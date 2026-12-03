@@ -190,6 +190,10 @@ export default function Guide() {
           Acceso para adultos <ArrowRight size={18} />
         </Link>
       </div>
+      <Link className="inline-link" href="/colegios">
+        Consultar el piloto para colegios{" "}
+        <ArrowRight size={16} aria-hidden="true" />
+      </Link>
     </div>
   );
 }

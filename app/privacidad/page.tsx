@@ -37,14 +37,21 @@ export default function Privacy() {
             entrar.
           </p>
           <p>
-            Durante el acceso, LeeContigo envía tu correo de adulto, contraseña
-            y, si corresponde, segundo factor al servidor de Novvin para
-            comprobar la cuenta. La beta puede restringir el acceso a los
-            correos invitados. LeeContigo no guarda tu contraseña ni envía esas
-            credenciales a los servicios de IA. En tu navegador deja una cookie
-            de sesión de hasta 30 minutos con un identificador seudónimo. Puedes
-            cerrarla desde «Cuenta de adulto». Administra tu cuenta y sus
-            credenciales en Novvin.
+            LeeContigo tiene su propio servicio de cuentas para adultos. Al
+            aceptar una invitación conserva tu correo, un identificador de
+            cuenta, la fecha en que confirmaste tu mayoría de edad y una huella
+            protegida de tu contraseña. Tu correo y contraseña no se envían a
+            los proveedores de IA. La cuenta se conserva hasta la baja. Puedes
+            solicitarla por el canal adulto que te entregó la invitación.
+          </p>
+          <p>
+            La cookie de sesión dura hasta 30 minutos. Al cerrar sesión, se
+            retira del navegador y se pide al servidor que revoque el acceso.
+            Si el servidor está desconectado, verás un aviso y la sesión
+            caducará a su hora. Para cambiar una contraseña
+            olvidada, pide un código de recuperación a quien administra el
+            piloto. El código de invitación dura 72 horas y el de recuperación
+            15 minutos. Cada uno se usa una vez.
           </p>
           <p>
             Abrir o cerrar sesión no crea un perfil del niño ni separa los
@@ -306,8 +313,8 @@ export default function Privacy() {
           <p>
             El alojamiento procesa las solicitudes necesarias para servir la
             web. LeeContigo limita temporalmente las llamadas de IA y voz
-            mediante el identificador seudónimo de la cuenta adulta. El acceso a
-            Novvin está sujeto también a sus controles. No usamos publicidad,
+            mediante el identificador seudónimo de la cuenta adulta. El servicio
+            de cuentas limita los intentos de acceso. No usamos publicidad,
             rastreadores de marketing ni cookies de perfilado. Los límites de
             creación se aplican por instancia y durante un periodo corto; no
             equivalen a una cuota global ni a un control parental.

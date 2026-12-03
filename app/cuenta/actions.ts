@@ -4,58 +4,81 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   adultAuthConfig,
-  authenticateAdult,
-  type LoginFailure,
+  callIdentity,
+  sessionFromResponse,
+  sessionSeconds,
+  validSessionToken,
 } from "@/lib/adult-auth";
 import { endAdultSession, startAdultSession } from "@/lib/adult-session";
 
-const messages: Record<LoginFailure, string> = {
-  credentials:
-    "No se pudo abrir la sesión. Comprueba los datos y usa el correo de tu invitación si participas en el piloto.",
-  factor:
-    "Tu cuenta requiere un segundo factor. Vuelve a escribir tus datos e incluye tu código de verificación o de respaldo.",
-  limit:
-    "Se alcanzó el límite de intentos. Espera unos minutos antes de volver a entrar.",
-  account:
-    "Revisa el estado o la recuperación de tu cuenta en Novvin antes de continuar.",
-  unavailable:
-    "Ahora no podemos conectar tu cuenta. Puedes volver a intentarlo o seguir en la biblioteca.",
-};
+const unavailable =
+  "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
 
-export async function loginAdult(_previous: string, data: FormData) {
+export async function submitAdultAccount(_previous: string, data: FormData) {
   const config = adultAuthConfig();
   if (!config || (await headers()).get("origin") !== config.appOrigin)
-    return messages.unavailable;
+    return unavailable;
+  if (!(data instanceof FormData)) return "Revisa los datos del formulario.";
+  const mode = data.get("mode");
+  if (mode !== "login" && mode !== "register" && mode !== "recover")
+    return "Elige una acción de cuenta.";
   const email = data.get("email");
   const password = data.get("password");
-  const secondFactor = data.get("secondFactor") || "";
-  if (data.get("adult") !== "yes")
-    return "Para entrar debes confirmar que eres mayor de edad.";
   if (
     typeof email !== "string" ||
     email.length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
     typeof password !== "string" ||
     !password.length ||
-    password.length > 1024 ||
-    typeof secondFactor !== "string" ||
-    secondFactor.length > 128
+    [...password].length > 128
   )
-    return "Revisa los datos del formulario.";
-
-  const result = await authenticateAdult(config, {
-    email: email.trim().toLowerCase(),
-    password,
-    secondFactor: secondFactor.trim(),
-  });
-  if (!result.ok) return messages[result.reason];
-  await startAdultSession(result.providerId, config);
+    return "Revisa el correo y la contraseña.";
+  if (mode !== "login" && [...password].length < 12)
+    return "Usa una contraseña de al menos 12 caracteres.";
+  if (mode === "register" && data.get("adult") !== "yes")
+    return "Confirma que eres mayor de edad para crear tu cuenta.";
+  const code = data.get("code");
+  if (mode !== "login" && !validSessionToken(code))
+    return "Copia el código completo que te entregó el equipo del piloto.";
+  const credentials = { email: email.trim().toLowerCase(), password };
+  const payload =
+    mode === "register"
+      ? { ...credentials, inviteCode: code, adult: true }
+      : mode === "recover"
+        ? { ...credentials, recoveryCode: code }
+        : credentials;
+  const response = await callIdentity(config, mode, payload);
+  if (!response.ok) {
+    if (response.status === 429)
+      return "Hubo demasiados intentos. Espera unos minutos antes de continuar.";
+    if (
+      response.status === 400 ||
+      response.status === 409 ||
+      (response.status === 401 && mode === "login")
+    ) {
+      return mode === "login"
+        ? "Revisa tu correo y tu contraseña e inténtalo otra vez."
+        : "No pudimos completar la solicitud. Revisa el correo y el código, o pide uno nuevo al equipo del piloto.";
+    }
+    return unavailable;
+  }
+  if (mode === "recover") redirect("/cuenta?aviso=recuperada");
+  const session = await response.json().catch(() => null);
+  if (
+    !validSessionToken(session?.sessionToken) ||
+    session?.expiresIn !== sessionSeconds ||
+    !sessionFromResponse(session)
+  )
+    return unavailable;
+  await startAdultSession(config, session.sessionToken);
   redirect("/cuenta");
 }
 
 export async function logoutAdult() {
   const config = adultAuthConfig();
-  if (config && (await headers()).get("origin") === config.appOrigin)
-    await endAdultSession(config);
+  if (config && (await headers()).get("origin") === config.appOrigin) {
+    if (!(await endAdultSession(config)))
+      redirect("/cuenta?aviso=cierre-local");
+  }
   redirect("/cuenta");
 }

@@ -5,6 +5,7 @@ output
 tests
 test-results
 playwright-report
+servidor-cuentas/*.sqlite*
 documentacion_tutor_lectura_ia
 fuentes
 entregables

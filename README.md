@@ -4,9 +4,9 @@ Tutor web de comprensión lectora para niñas y niños de 6 a 10 años. Nació e
 
 ## Beta de lectura acompañada
 
-El catálogo y la práctica se abren como visitante. En **Acompañar**, la familia o el docente puede retomar una lectura de este navegador y conversar sobre un pasaje. **Cuenta de adulto** verifica la cuenta Novvin e inicia una sesión de LeeContigo de 30 minutos. Con ella se pueden crear cuentos y usar los proveedores configurados de pistas, imágenes y voz. El progreso y los libros permanecen en el dispositivo compartido.
+El catálogo y la práctica se abren como visitante. En **Acompañar**, la familia o el docente puede retomar una lectura de este navegador y conversar sobre un pasaje. **Cuenta de adulto** utiliza el servicio de identidad propio de LeeContigo, con registro por invitación, recuperación y sesiones revocables de 30 minutos. Con una sesión se pueden crear cuentos y usar los proveedores configurados de pistas, imágenes y voz. El progreso y los libros permanecen en el dispositivo compartido. La instalación del servicio y las altas se explican en [Administración de cuentas](docs/cuentas-beta.md).
 
-La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) propone precios por aula y un piloto para probar si los colegios renuevan.
+La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) y el [modelo editable de rentabilidad](docs/rentabilidad-beta.xlsx) permiten evaluar precio, costo de captación y renovaciones. En `/colegios`, dirección puede estimar el piloto e imprimir su propuesta. Para recibir consultas, configura `LEECONTIGO_PILOT_EMAIL` con un buzón institucional propio y verificado por el equipo.
 
 - **Web:** https://lee-contigo-ia.vercel.app
 - **Repositorio:** https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA

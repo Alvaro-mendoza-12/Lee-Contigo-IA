@@ -1,0 +1,92 @@
+# Operar las cuentas adultas de LeeContigo
+
+La beta tiene cuentas propias para familias y docentes. El servicio recibe peticiones de la aplicación Next, guarda la identidad en su propio SQLite y escucha en `127.0.0.1`. El operador puede alojarlo en su servidor junto a otras aplicaciones con un usuario de sistema, directorio, puerto y secreto exclusivos. El registro requiere una invitación asociada al correo adulto. Los cuentos, respuestas y marcadores de los niños quedan fuera de esta base.
+
+## Probar la beta en un equipo
+
+Con Node 24 LTS actualizado y las dependencias instaladas con `npm ci`, ejecuta `npm run beta:local`. Abre `http://127.0.0.1:4238` en ese equipo. El comando levanta la web y el servicio de cuentas en loopback, con una credencial interna que cambia en cada arranque. La base de prueba queda en `servidor-cuentas/lectura-local.sqlite` y está excluida de Git.
+
+Para dar de alta un adulto, abre otra consola PowerShell en la raíz y ejecuta:
+
+```powershell
+$env:LEECONTIGO_IDENTITY_DB = (Resolve-Path 'servidor-cuentas/lectura-local.sqlite').Path
+node servidor-cuentas/admin.mjs invite
+```
+
+La consola pide el correo y muestra un código de un solo uso. En «Cuenta de adulto», abre «Crear una cuenta con mi invitación», introduce ese correo y el código, y elige una contraseña. El servicio instalado en el servidor tendrá su propia base.
+
+## Instalar en el servidor elegido
+
+1. Instala Node 24 LTS actualizado o posterior. Copia la carpeta `servidor-cuentas/` del commit de la beta en `/opt/leecontigo/servidor-cuentas`, con permisos de lectura para el proceso. Utiliza únicamente módulos estándar de Node. Comprueba la ubicación del ejecutable con `command -v node`.
+2. Crea el usuario de sistema dedicado `leecontigo-cuentas`, sin acceso interactivo. Reserva `/var/lib/leecontigo-cuentas` para sus datos, con permisos `0700`. El identificador de aplicación en SQLite impide abrir una base inicializada por otro producto. Usa un archivo nuevo, en almacenamiento persistente local.
+3. Genera 32 bytes aleatorios con un gestor de secretos o `openssl rand -hex 32`. Guarda el resultado en el entorno privado del servicio y en el de Next. Usa un secreto distinto por entorno. Por ejemplo, en Linux usa `/etc/leecontigo/cuentas.env`, propiedad de root con permisos `0600`. Sus tres entradas son las siguientes.
+
+| Variable del servicio | Valor |
+| --- | --- |
+| `LEECONTIGO_IDENTITY_DB` | `/var/lib/leecontigo-cuentas/identity.sqlite` |
+| `LEECONTIGO_IDENTITY_PORT` | `4782` por defecto. Comprueba que está libre |
+| `LEECONTIGO_IDENTITY_TOKEN` | Los 64 caracteres hexadecimales generados para este entorno |
+
+En Linux se puede instalar esta unidad como `/etc/systemd/system/leecontigo-cuentas.service`. Ajusta `ExecStart` a la ruta comprobada de Node.
+
+```ini
+[Unit]
+Description=Cuentas adultas de LeeContigo
+After=network.target
+
+[Service]
+User=leecontigo-cuentas
+WorkingDirectory=/opt/leecontigo
+ExecStart=/usr/bin/node /opt/leecontigo/servidor-cuentas/server.mjs
+EnvironmentFile=/etc/leecontigo/cuentas.env
+StateDirectory=leecontigo-cuentas
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Ejecuta `systemctl daemon-reload`, inicia la unidad con `systemctl enable --now leecontigo-cuentas` y comprueba `curl --fail http://127.0.0.1:4782/healthz`. La respuesta esperada es `{"ready":true}`. En Windows, usa un usuario del servicio propio y una ACL que restrinja la carpeta, los archivos SQLite y sus copias a los administradores autorizados.
+
+## Conectar la aplicación
+
+| Entorno de Next | Configuración |
+| --- | --- |
+| `LEECONTIGO_APP_ORIGIN` | Origen HTTPS público exacto de la web, por ejemplo `https://lectura.example.org` |
+| `LEECONTIGO_IDENTITY_ORIGIN` | Si Next comparte host y espacio de red, `http://127.0.0.1:4782`. Entre máquinas o contenedores con redes distintas, usa un origen HTTPS propio que llegue al servicio |
+| `LEECONTIGO_IDENTITY_TOKEN` | El secreto dedicado del servicio de esta beta |
+
+Para usar Tailscale, asigna al servicio un nombre HTTPS y un ingreso dedicados. Un proxy local puede reenviar únicamente ese host y puerto a `http://127.0.0.1:4782`. Autoriza en la tailnet al backend de Next para acceder al servicio. Tailscale Serve permite servir HTTPS dentro de la tailnet. Un despliegue de Next en Vercel u otro proveedor externo requiere conectividad propia a ese origen. Verifica `/healthz` desde el entorno real de Next antes de habilitar el acceso adulto. Los certificados se validan normalmente. Los secretos van en variables de servidor. [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve)
+
+Reinicia únicamente los procesos de LeeContigo tras actualizar los entornos. Para rotar el secreto, prepara el nuevo valor en ambos entornos y reinicia coordinadamente. Durante el intervalo de valores diferentes, los accesos privados se rechazan.
+
+## Invitar, recuperar y dar de baja
+
+Ejecuta las operaciones en el servidor con el usuario de cuentas. La CLI solo necesita la ruta de la base. En una terminal solicitará el correo. Para integraciones acepta una línea por entrada estándar. El código de un uso sale por salida estándar. Usa una terminal privada y entrega el código directamente al adulto por un canal previamente comprobado. Excluye los códigos de tickets, capturas y registros de despliegue.
+
+```sh
+sudo -u leecontigo-cuentas env LEECONTIGO_IDENTITY_DB=/var/lib/leecontigo-cuentas/identity.sqlite \
+  /usr/bin/node /opt/leecontigo/servidor-cuentas/admin.mjs invite
+```
+
+- **Alta.** Verifica que el correo pertenece al adulto del piloto y envíale la invitación. En `/cuenta` elegirá crear cuenta, introducirá el mismo correo y su código, declarará ser adulto y elegirá una contraseña de 12 a 128 caracteres. La invitación vence a las 72 horas. Emitir otra para ese correo reemplaza la anterior.
+- **Recuperación.** Verifica al titular por el canal registrado. Sustituye `invite` por `recover` en el comando y entrega el código únicamente al adulto. El código vence a los 15 minutos. Al cambiar la contraseña se revocan todas las sesiones y el titular vuelve a iniciar sesión. El operador nunca necesita pedir su contraseña.
+- **Baja.** Tras verificar la petición del titular, sustituye `invite` por `erase --confirm`. La orden elimina de esa base la cuenta del correo indicado, sus sesiones, sus códigos y sus contadores propios. También permite cancelar una invitación pendiente. Los datos guardados en el navegador pueden borrarse desde los ajustes de lectura del dispositivo.
+
+## Datos, límites y respaldo
+
+La base guarda correo normalizado, UUID de cuenta, fecha de declaración adulta y un hash de la contraseña con sal aleatoria de 16 bytes. El esquema inicial usa scrypt con `N=32768`, `r=8` y `p=3`. Los códigos e identificadores de sesión se generan con 32 bytes aleatorios. La base conserva sus huellas SHA-256. Las sesiones duran 30 minutos desde su emisión. Cerrar sesión revoca en el servicio el identificador presentado. [Node Crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html) · [Parámetros scrypt de OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#scrypt)
+
+El servicio admite hasta 8 intentos por operación y correo en 15 minutos y 80 operaciones de credenciales por minuto entre todas las cuentas. Las operaciones cuentan tanto si tienen éxito como si fallan. Los contadores sobreviven al reinicio. Cada proceso admite dos cálculos simultáneos de contraseña. Un `429` indica en `Retry-After` cuándo reintentar. La consulta de sesión y el cierre son independientes de esos límites. La caducidad se aplica al validar y los registros temporales vencidos se purgan al arrancar, cada minuto en servicio y durante las operaciones de credenciales. La cuenta permanece hasta su baja.
+
+Protege el volumen y cifra las copias con claves de acceso limitado. Para respaldar SQLite en uso, usa la API de copia consistente o la orden `.backup` del cliente SQLite. Define y publica la retención operativa antes del piloto, verifica periódicamente que una copia se restaura y registra quién puede hacerlo. Durante una restauración en una ruta aislada, aplica las bajas solicitadas desde la fecha de la copia y borra las filas de `sessions` y `codes` de la copia restaurada antes de conectarla. Así se evita reactivar accesos antiguos. [SQLite Online Backup](https://sqlite.org/backup.html)
+
+## Aceptación antes del piloto
+
+Desde el repositorio, `node --experimental-strip-types --test tests/identity-service.test.ts` ejecuta las pruebas del servicio sobre archivos nuevos en el directorio temporal. `npm run test:cuenta` prueba la experiencia web con su propio servicio local. En el entorno de preproducción comprueba con un correo adulto de prueba el alta por invitación, lectura pública, acceso adulto, cierre, recuperación y baja. Verifica tras reiniciar el servicio que persiste la cuenta y que un código consumido sigue inutilizable.

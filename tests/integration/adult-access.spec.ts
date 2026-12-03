@@ -1,52 +1,120 @@
-import { expect, test } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
-test("el acompañante entra con segundo factor, puede pedir un cuento y sale en el mismo navegador", async ({
-  page,
-  context,
-}) => {
-  await page.addInitScript(() =>
-    localStorage.setItem("tutorial-visto", "true"),
-  );
-  await page.goto("/cuenta");
-  const requestStory = () =>
-    page.request.post("/api/crear", {
+const email = "acompanante@example.test";
+const password = "una frase privada de prueba";
+const newPassword = "otra frase privada de prueba";
+
+function operatorCode(action: "invite" | "recover") {
+  const code = execFileSync(
+    process.execPath,
+    ["servidor-cuentas/admin.mjs", action],
+    {
+      env: {
+        ...process.env,
+        LEECONTIGO_IDENTITY_DB: process.env.LEECONTIGO_E2E_DB,
+      },
+      input: email + "\n",
+      encoding: "utf8",
+      stdio: ["pipe", "pipe", "pipe"],
+    },
+  ).trim();
+  expect(code).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  return code;
+}
+
+async function requestStory(page: Page) {
+  return (
+    await page.request.post("/api/crear", {
       data: {
         idea: "Una ardilla ayuda a encontrar una semilla en el bosque",
         level: "paso",
         adultReviewed: true,
       },
-    });
-  expect((await requestStory()).status()).toBe(401);
+    })
+  ).status();
+}
 
-  async function submit(code?: string) {
-    await page
-      .getByLabel("Correo de tu cuenta Novvin")
-      .fill("prueba@example.test");
-    await page
-      .getByLabel("Contraseña", { exact: true })
-      .fill("solo-para-pruebas");
-    if (code) await page.getByLabel("Código de verificación").fill(code);
-    await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
-    await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  }
-  await submit();
-  await expect(page.locator("form").getByRole("alert")).toContainText(
-    "requiere un segundo factor",
+test("el alta por invitación, el acceso, la recuperación y el cierre usan el servicio SQLite propio", async ({
+  page,
+  browser,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem("tutorial-visto", "true"),
   );
-  await submit("123456");
+  await page.goto("/cuenta");
+  expect(await requestStory(page)).toBe(401);
+  await page
+    .getByRole("link", { name: "Crear una cuenta con mi invitación" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Crear mi cuenta de LeeContigo" }),
+  ).toBeVisible();
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Código de invitación").fill(operatorCode("invite"));
+  await page.getByLabel("Nueva contraseña").fill(password);
+  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(
     page.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeVisible();
-  const cookies = await context.cookies();
   expect(
-    cookies.find((cookie) => cookie.name === "leecontigo-adulto"),
+    (await page.context().cookies()).find(
+      (cookie) => cookie.name === "leecontigo-adulto",
+    ),
   ).toMatchObject({ httpOnly: true, sameSite: "Lax" });
-  expect(cookies.some((cookie) => cookie.name.includes("novvin"))).toBe(false);
-  expect((await requestStory()).status()).toBe(503);
+  expect(await requestStory(page)).toBe(503); // Los proveedores de IA están apagados en esta suite.
   await page.reload();
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
   await expect(
     page.getByRole("button", { name: "Iniciar sesión" }),
   ).toBeVisible();
-  expect((await requestStory()).status()).toBe(401);
+  expect(await requestStory(page)).toBe(401);
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await expect(
+    page.getByRole("button", { name: "Cerrar sesión" }),
+  ).toBeVisible();
+
+  const recovery = await browser.newPage({ baseURL: "http://127.0.0.1:3947" });
+  try {
+    await recovery.addInitScript(() =>
+      localStorage.setItem("tutorial-visto", "true"),
+    );
+    await recovery.goto("/cuenta");
+    await recovery
+      .getByRole("link", { name: "Recuperar mi contraseña" })
+      .click();
+    await expect(
+      recovery.getByRole("heading", { name: "Recuperar el acceso" }),
+    ).toBeVisible();
+    await recovery.getByLabel("Correo de la persona adulta").fill(email);
+    await recovery
+      .getByLabel("Código de recuperación")
+      .fill(operatorCode("recover"));
+    await recovery.getByLabel("Nueva contraseña").fill(newPassword);
+    await recovery
+      .getByRole("button", { name: "Cambiar mi contraseña" })
+      .click();
+    await expect(
+      recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
+    ).toBeVisible();
+    expect(await requestStory(page)).toBe(401); // La recuperación revoca el otro navegador.
+    await recovery.getByLabel("Correo de la persona adulta").fill(email);
+    await recovery.getByLabel("Contraseña", { exact: true }).fill(newPassword);
+    await recovery.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(
+      recovery.getByRole("button", { name: "Cerrar sesión" }),
+    ).toBeVisible();
+    expect(await requestStory(recovery)).toBe(503);
+    await recovery.getByRole("button", { name: "Cerrar sesión" }).click();
+    await expect(
+      recovery.getByRole("button", { name: "Iniciar sesión" }),
+    ).toBeVisible();
+    expect(await requestStory(recovery)).toBe(401);
+  } finally {
+    await recovery.close();
+  }
 });

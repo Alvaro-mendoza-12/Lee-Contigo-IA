@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "beta:local": "node servidor-cuentas/beta-local.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",

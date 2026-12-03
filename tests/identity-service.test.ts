@@ -1,0 +1,332 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, rmdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
+import { test, type TestContext } from "node:test";
+import { identityServer } from "../servidor-cuentas/server.mjs";
+import { openAccounts } from "../servidor-cuentas/store.mjs";
+
+const email = "adulto@example.test";
+const password = "Una clave ficticia para el test";
+const nextPassword = "Otra clave ficticia para el test";
+
+function location(t: TestContext) {
+  const directory = mkdtempSync(join(tmpdir(), "lee-cuentas-test-"));
+  const path = join(directory, "identity.sqlite");
+  const cleanup = () => {
+    for (const suffix of ["", "-wal", "-shm", "-journal"])
+      rmSync(path + suffix, { force: true });
+    rmdirSync(directory);
+  };
+  return {
+    path,
+    onClose: (close: () => void) =>
+      t.after(() => {
+        close();
+        cleanup();
+      }),
+  };
+}
+
+async function fixture(t: TestContext) {
+  const db = location(t);
+  let clock = Date.now();
+  const store = openAccounts(db.path, () => clock);
+  const secret = randomBytes(32).toString("hex");
+  const server = identityServer(store, secret);
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const origin = "http://127.0.0.1:" + address.port;
+  // Close connections before releasing the dedicated test database.
+  db.onClose(() => {
+    server.close();
+    server.closeAllConnections();
+    store.close();
+  });
+  function post(action: string, body: object, bearer = secret) {
+    return fetch(origin + "/v1/" + action, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + bearer,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+  }
+  async function create() {
+    const inviteCode = store.issue("invite", email);
+    const result = await post("register", {
+      email,
+      password,
+      inviteCode,
+      adult: true,
+    });
+    assert.equal(result.status, 200);
+    return result.json() as Promise<{
+      sessionToken: string;
+      subject: string;
+      expiresIn: number;
+    }>;
+  }
+  return {
+    store,
+    post,
+    origin,
+    secret,
+    create,
+    path: db.path,
+    advance: (ms: number) => {
+      clock += ms;
+    },
+  };
+}
+
+test("la API privada exige su propio bearer, JSON acotado y campos conocidos", async (t) => {
+  const f = await fixture(t);
+  assert.equal((await fetch(f.origin + "/healthz")).status, 200);
+  assert.equal(
+    (await f.post("login", { email, password }, "otro")).status,
+    401,
+  );
+  assert.equal(
+    (await f.post("login", { email, password, childName: "dato innecesario" }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await f.post("login", { password: "x".repeat(5000) })).status,
+    413,
+  );
+  const notJson = await fetch(f.origin + "/v1/login", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + f.secret },
+    body: "texto",
+  });
+  assert.equal(notJson.status, 415);
+  assert.equal((await f.post("login", { email, password })).status, 401);
+  assert.equal(notJson.headers.get("cache-control"), "no-store");
+});
+
+test("el alta vincula y consume una única invitación incluso con reintentos concurrentes", async (t) => {
+  const f = await fixture(t);
+  const old = f.store.issue("invite", email);
+  const inviteCode = f.store.issue("invite", email.toUpperCase());
+  const data = { email, password, inviteCode, adult: true };
+  assert.equal(
+    (await f.post("register", { ...data, inviteCode: old })).status,
+    400,
+  );
+  assert.equal(
+    (await f.post("register", { ...data, email: "otra@example.test" })).status,
+    400,
+  );
+  assert.equal(
+    (await f.post("register", { ...data, adult: false })).status,
+    400,
+  );
+  const responses = await Promise.all([
+    f.post("register", data),
+    f.post("register", data),
+  ]);
+  assert.deepEqual(responses.map((r) => r.status).sort(), [200, 400]);
+  const result = await responses.find((r) => r.ok)!.json();
+  assert.equal(result.expiresIn, 1800);
+  assert.match(result.subject, /^[a-f0-9-]{36}$/);
+  assert.match(result.sessionToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(
+    await (
+      await f.post("session", { sessionToken: result.sessionToken })
+    ).json(),
+    { subject: result.subject },
+  );
+  const snapshot = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    const record = snapshot
+      .prepare("SELECT salt,password_hash,adult_declared_at FROM accounts")
+      .get();
+    assert.equal((record?.salt as Uint8Array).length, 16);
+    assert.equal((record?.password_hash as Uint8Array).length, 32);
+    assert.ok(Number(record?.adult_declared_at) > 0);
+    assert.equal(snapshot.prepare("SELECT 1 FROM codes").get(), undefined);
+    assert.equal(
+      (
+        snapshot.prepare("SELECT digest FROM sessions").get()
+          ?.digest as Uint8Array
+      ).length,
+      32,
+    );
+  } finally {
+    snapshot.close();
+  }
+});
+
+test("la recuperación sustituye la clave, invalida todas las sesiones y preserva el identificador adulto", async (t) => {
+  const f = await fixture(t);
+  const first = await f.create();
+  const second = await (await f.post("login", { email, password })).json();
+  const recoveryCode = f.store.issue("recover", email);
+  assert.equal(
+    (
+      await f.post("recover", {
+        email: "otro@example.test",
+        password: nextPassword,
+        recoveryCode,
+      })
+    ).status,
+    400,
+  );
+  const update = { email, password: nextPassword, recoveryCode };
+  const changed = await Promise.all([
+    f.post("recover", update),
+    f.post("recover", update),
+  ]);
+  assert.deepEqual(changed.map((r) => r.status).sort(), [204, 400]);
+  for (const { sessionToken } of [first, second])
+    assert.equal((await f.post("session", { sessionToken })).status, 401);
+  assert.equal((await f.post("login", { email, password })).status, 401);
+  const logged = await (
+    await f.post("login", { email, password: nextPassword })
+  ).json();
+  assert.equal(logged.subject, first.subject);
+  assert.equal(
+    (await f.post("logout", { sessionToken: logged.sessionToken })).status,
+    204,
+  );
+  assert.equal(
+    (await f.post("logout", { sessionToken: logged.sessionToken })).status,
+    204,
+  );
+  assert.equal(
+    (await f.post("session", { sessionToken: logged.sessionToken })).status,
+    401,
+  );
+});
+
+test("caducan invitaciones, recuperaciones y sesiones y la baja elimina sus registros", async (t) => {
+  const f = await fixture(t);
+  const inviteCode = f.store.issue("invite", email);
+  f.advance(72 * 3600_000);
+  assert.equal(
+    (await f.post("register", { email, password, inviteCode, adult: true }))
+      .status,
+    400,
+  );
+  const created = await f.create();
+  const recoveryCode = f.store.issue("recover", email);
+  f.advance(15 * 60_000);
+  assert.equal(
+    (await f.post("recover", { email, password: nextPassword, recoveryCode }))
+      .status,
+    400,
+  );
+  assert.equal(
+    (await f.post("session", { sessionToken: created.sessionToken })).status,
+    200,
+  );
+  f.advance(15 * 60_000);
+  assert.equal(
+    (await f.post("session", { sessionToken: created.sessionToken })).status,
+    401,
+  );
+  const active = await (await f.post("login", { email, password })).json();
+  const freshCode = f.store.issue("recover", email);
+  f.store.erase(email);
+  assert.equal(
+    (await f.post("session", { sessionToken: active.sessionToken })).status,
+    401,
+  );
+  assert.equal(
+    (
+      await f.post("recover", {
+        email,
+        password: nextPassword,
+        recoveryCode: freshCode,
+      })
+    ).status,
+    400,
+  );
+  assert.notEqual((await f.create()).subject, created.subject);
+});
+
+test("se conserva el límite de intentos por operación y correo tras reabrir la base", async (t) => {
+  const db = location(t);
+  let clock = 1000;
+  let store = openAccounts(db.path, () => clock);
+  db.onClose(() => store.close());
+  const body = {
+    email,
+    password,
+    inviteCode: randomBytes(32).toString("base64url"),
+    adult: true,
+  };
+  for (let i = 0; i < 8; i++)
+    await assert.rejects(store.execute("register", body), { status: 400 });
+  store.close();
+  store = openAccounts(db.path, () => clock);
+  await assert.rejects(store.execute("register", body), {
+    status: 429,
+    retryAfter: 900,
+  });
+  await assert.rejects(
+    store.execute("register", { ...body, email: "otra@example.test" }),
+    { status: 400 },
+  );
+  clock += 900_000;
+  await assert.rejects(store.execute("register", body), { status: 400 });
+});
+
+test("un archivo SQLite perteneciente a otro servicio queda intacto", (t) => {
+  const db = location(t);
+  const other = new DatabaseSync(db.path);
+  db.onClose(() => other.close());
+  other.exec(
+    "CREATE TABLE otra_app (dato TEXT); INSERT INTO otra_app VALUES ('preservado')",
+  );
+  assert.throws(() => openAccounts(db.path), /no corresponde/);
+  assert.equal(
+    other.prepare("SELECT dato FROM otra_app").get()?.dato,
+    "preservado",
+  );
+  assert.equal(
+    other.prepare("SELECT name FROM sqlite_master WHERE name='accounts'").get(),
+    undefined,
+  );
+});
+
+test("la CLI recibe el correo por stdin y exige confirmación para cancelar la invitación", async (t) => {
+  const f = await fixture(t);
+  const cli = fileURLToPath(
+    new URL("../servidor-cuentas/admin.mjs", import.meta.url),
+  );
+  function admin(...args: string[]) {
+    return spawnSync(process.execPath, [cli, ...args], {
+      input: email + "\n",
+      encoding: "utf8",
+      timeout: 7000,
+      env: { ...process.env, LEECONTIGO_IDENTITY_DB: f.path },
+    });
+  }
+  const invitation = admin("invite");
+  assert.equal(invitation.status, 0);
+  assert.match(invitation.stdout.trim(), /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(admin("erase").status, 1);
+  assert.equal(admin("erase", "--confirm").status, 0);
+  assert.equal(
+    (
+      await f.post("register", {
+        email,
+        password,
+        inviteCode: invitation.stdout.trim(),
+        adult: true,
+      })
+    ).status,
+    400,
+  );
+});

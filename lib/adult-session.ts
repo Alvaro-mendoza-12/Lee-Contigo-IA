@@ -2,9 +2,11 @@ import "server-only";
 import { cookies } from "next/headers";
 import {
   adultAuthConfig,
-  issueAdultSession,
+  callIdentity,
+  sessionFromResponse,
   sessionSeconds,
-  verifyAdultSession,
+  validSessionToken,
+  type AuthConfig,
 } from "./adult-auth";
 
 function cookieSettings(appOrigin: string) {
@@ -18,30 +20,44 @@ function cookieSettings(appOrigin: string) {
   };
 }
 
-export async function getAdultSession() {
+export async function readAdultAccess() {
   const config = adultAuthConfig();
-  if (!config) return null;
-  const { name } = cookieSettings(config.appOrigin);
-  return verifyAdultSession((await cookies()).get(name)?.value, config);
+  if (!config) return { status: "disabled" } as const;
+  const token = (await cookies()).get(
+    cookieSettings(config.appOrigin).name,
+  )?.value;
+  if (!validSessionToken(token)) return { status: "signed-out" } as const;
+  const response = await callIdentity(config, "session", {
+    sessionToken: token,
+  });
+  if (response.status === 401) return { status: "signed-out" } as const;
+  const session =
+    response.ok && sessionFromResponse(await response.json().catch(() => null));
+  return session
+    ? ({ status: "active", session } as const)
+    : ({ status: "unavailable" } as const);
 }
 
-export async function startAdultSession(
-  providerId: string,
-  config: NonNullable<ReturnType<typeof adultAuthConfig>>,
-) {
+export async function getAdultSession() {
+  const access = await readAdultAccess();
+  return access.status === "active" ? access.session : null;
+}
+
+export async function startAdultSession(config: AuthConfig, token: string) {
   (await cookies()).set({
     ...cookieSettings(config.appOrigin),
-    value: issueAdultSession(providerId, config),
+    value: token,
     maxAge: sessionSeconds,
   });
 }
 
-export async function endAdultSession(
-  config: NonNullable<ReturnType<typeof adultAuthConfig>>,
-) {
-  (await cookies()).set({
-    ...cookieSettings(config.appOrigin),
-    value: "",
-    maxAge: 0,
-  });
+export async function endAdultSession(config: AuthConfig) {
+  const store = await cookies();
+  const settings = cookieSettings(config.appOrigin);
+  const sessionToken = store.get(settings.name)?.value;
+  const revoked =
+    !validSessionToken(sessionToken) ||
+    (await callIdentity(config, "logout", { sessionToken })).ok;
+  store.set({ ...settings, value: "", maxAge: 0 });
+  return revoked;
 }

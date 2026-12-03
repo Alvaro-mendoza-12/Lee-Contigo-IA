@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { adultAuthConfig } from "@/lib/adult-auth";
-import { getAdultSession } from "@/lib/adult-session";
-import { LoginForm } from "./login-form";
+import { readAdultAccess } from "@/lib/adult-session";
+import { AccountForm } from "./login-form";
 import { logoutAdult } from "./actions";
 import styles from "./cuenta.module.css";
 
@@ -12,9 +11,22 @@ export const metadata: Metadata = {
 };
 export const dynamic = "force-dynamic";
 
-export default async function AdultAccountPage() {
-  const config = adultAuthConfig();
-  const session = await getAdultSession();
+export default async function AdultAccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    accion?: string | string[];
+    aviso?: string | string[];
+  }>;
+}) {
+  const access = await readAdultAccess();
+  const { accion, aviso } = await searchParams;
+  const mode =
+    accion === "alta"
+      ? "register"
+      : accion === "recuperar"
+        ? "recover"
+        : "login";
   return (
     <div className={styles.page}>
       <Link className="back-link" href="/acompanar">
@@ -22,11 +34,23 @@ export default async function AdultAccountPage() {
       </Link>
       <section className={styles.card}>
         <h1>Cuenta de acompañante</h1>
-        {session ? (
+        {aviso === "recuperada" && (
+          <p role="status">
+            Ya puedes entrar con tu nueva contraseña. Las sesiones anteriores se
+            han cerrado.
+          </p>
+        )}
+        {aviso === "cierre-local" && (
+          <p role="status">
+            Se cerró el acceso en este navegador. El servicio no pudo confirmar
+            la revocación. La sesión caduca a los 30 minutos de entrar.
+          </p>
+        )}
+        {access.status === "active" ? (
           <>
             <p>
-              Tu sesión está abierta en este navegador. Puedes preparar un
-              cuento y leerlo juntos.
+              Tu sesión está abierta. Puedes preparar un cuento y leerlo en
+              familia o en el aula.
             </p>
             <Link href="/crear" className="button">
               Preparar un cuento
@@ -44,36 +68,55 @@ export default async function AdultAccountPage() {
               compartido.
             </small>
           </>
-        ) : config ? (
+        ) : access.status === "unavailable" ? (
           <>
+            <h2>No pudimos comprobar tu sesión</h2>
             <p>
-              Usa tu cuenta de Novvin para preparar cuentos en familia.
-              Introduce únicamente tus datos de adulto. LeeContigo comprueba el
-              acceso con Novvin. El progreso lector se guarda en este navegador.
+              Vuelve a intentarlo en unos minutos. Puedes seguir leyendo en la
+              biblioteca.
             </p>
-            {!config.openAccess && (
-              <p>
-                Este piloto recibe a familias y docentes con invitación. Entra
-                con el correo que invitó tu equipo.
-              </p>
-            )}
-            <LoginForm />
-            <div className={styles.links}>
-              <a href="https://novvinapp.com/forgot-password" rel="noreferrer">
-                Recuperar mi contraseña en Novvin
-              </a>
-              <a href="https://novvinapp.com/register" rel="noreferrer">
-                Crear una cuenta de adulto en Novvin
-              </a>
-            </div>
+            <form action={logoutAdult}>
+              <button type="submit" className="button button-outline">
+                Cerrar sesión en este navegador
+              </button>
+            </form>
           </>
-        ) : (
+        ) : access.status === "disabled" ? (
           <>
             <h2>El acceso de adultos está en preparación</h2>
             <p>
-              Mientras se habilita el acceso en esta web, pueden elegir un
-              cuento de la biblioteca y practicar juntos.
+              Mientras se habilitan las cuentas en esta web, pueden elegir un
+              cuento en la biblioteca y practicar juntos.
             </p>
+          </>
+        ) : (
+          <>
+            {mode === "login" ? (
+              <p>
+                Entra con tu cuenta de LeeContigo para preparar cuentos. La
+                biblioteca está abierta para los niños y el progreso lector se
+                guarda en este navegador.
+              </p>
+            ) : mode === "register" ? (
+              <>
+                <h2>Crear mi cuenta de LeeContigo</h2>
+                <p>
+                  Escribe el correo donde recibiste la invitación y el código
+                  que la acompaña. El código sirve para una sola alta.
+                </p>
+              </>
+            ) : (
+              <>
+                <h2>Recuperar el acceso</h2>
+                <p>
+                  Solicita tu código de recuperación a quien te invitó al
+                  piloto. El equipo verificará tu identidad antes de
+                  entregártelo. Al cambiar la contraseña se cerrarán tus
+                  sesiones anteriores.
+                </p>
+              </>
+            )}
+            <AccountForm mode={mode} key={mode} />
           </>
         )}
         <div className={styles.links}>
