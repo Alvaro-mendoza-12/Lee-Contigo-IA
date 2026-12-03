@@ -4,6 +4,8 @@ La biblioteca pública conserva cuentos, narración y práctica que una familia 
 
 El aula añade un recorrido privado para lecturas asignadas por un adulto. La actividad de la biblioteca sigue vinculada al navegador. Solo las actividades que un estudiante abre con su código forman parte de su informe.
 
+El piloto admite perfiles, materiales y resultados de ejemplo. Para practicar por rol, consulta la [guía de familias](manual-familias.md), la [guía docente](manual-docente.md), la [guía de administración escolar](manual-administracion-institucional.md) o la [incorporación de un colegio](incorporacion-colegios.md).
+
 ## Qué preparar para cada etapa
 
 | Etapa elegida por el adulto | Actividad original disponible | Qué observar durante la conversación |
@@ -28,7 +30,7 @@ El perfil y el plan semanal sugieren una práctica a partir de la semana más re
 
 En **Preparar una actividad**, elige **Solo guardar en mi biblioteca** para preparar una lectura antes de crear perfiles. En **Biblioteca de materiales** puedes buscar por título con o sin tildes, filtrar por etapa y revisar el texto, la pregunta, la clave y la pista. Para usarlo otro día, abre el material, elige un lector o grupo a tu cargo y confirma el permiso para compartirlo con esos destinatarios. El espacio admite hasta 500 materiales activos.
 
-Una asignación vincula el material con cada lector. Asignarlo primero a una persona y después a su grupo mantiene el progreso de esa persona. Guardar de nuevo una actividad idéntica desde la misma cuenta y espacio utiliza el material existente. Los responsables invitados gestionan su propia colección dentro del espacio. El titular puede revisar, asignar y retirar cualquier material del espacio. Los materiales de la versión anterior conservan asignaciones y resultados. Al carecer de autor registrado, su gestión en la biblioteca corresponde al titular.
+Una asignación vincula el material con cada lector. Asignarlo primero a una persona y después a su grupo mantiene el progreso de esa persona. Guardar de nuevo una actividad idéntica desde la misma cuenta y espacio utiliza el material existente. Los responsables invitados gestionan su propia colección dentro del espacio. El titular puede revisar, asignar y retirar cualquier material del espacio. Los materiales heredados sin autor registrado y los de un miembro retirado quedan bajo gestión del titular. Sus asignaciones y resultados se conservan.
 
 Si aparece un error de contenido o se retira el permiso para usar el texto, el autor o el titular abre **Retirar material de circulación** y confirma. La retirada sirve también con el piloto vencido. En el servidor dejan de estar disponibles el texto, la pregunta, las opciones y la pista. Las asignaciones pendientes se eliminan y las terminadas conservan etapa, resultado, fecha e intentos bajo el título **Lectura retirada**. El lector ya no puede abrir la actividad ni enviar otra respuesta. Una pestaña infantil abierta comprueba los cambios al volver al primer plano y cada quince segundos mientras está visible. La comprobación requiere conexión.
 
@@ -42,6 +44,8 @@ Si aparece un error de contenido o se retira el permiso para usar el texto, el a
 | Estudiante | Sus lecturas asignadas, sus pistas y sus propios intentos |
 
 El titular puede mover un perfil a otro grupo o cuidador del mismo espacio. El traspaso revoca los códigos y sesiones infantiles anteriores y conserva las actividades. Archivar libera la plaza y cierra el acceso. Reactivar requiere una plaza disponible. El titular puede suprimir definitivamente un perfil archivado con confirmación explícita. Se eliminan las asignaciones y los resultados de ese lector. El material activo permanece en la biblioteca del adulto para futuras asignaciones. La retirada del material tiene su propio control.
+
+El titular también puede cambiar el docente de un grupo completo. El anterior deja de ver sus lectores. El nuevo responsable puede entregar códigos y continuar las actividades. Al abrir de nuevo el aula del lector, una actividad pendiente con un primer intento tiene prioridad sobre las que todavía no empezó. El panel adulto actualiza avances y permisos al regresar a la pestaña. Con el panel ya abierto, el botón **Actualizar avance y permisos** consulta el estado actual.
 
 ## Criterio de avance del piloto
 

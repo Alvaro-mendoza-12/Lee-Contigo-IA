@@ -32,10 +32,16 @@ export function initializePilots(db) {
       operator TEXT NOT NULL
     ) STRICT;
     CREATE INDEX IF NOT EXISTS workspace_pilot_end ON workspace_pilots(workspace_id,ends_at);
-    CREATE VIEW IF NOT EXISTS workspace_access_terms AS
+    CREATE TABLE IF NOT EXISTS workspace_pilot_revocations (
+      reference TEXT PRIMARY KEY REFERENCES workspace_pilots(reference),
+      revoked_at INTEGER NOT NULL, operator TEXT NOT NULL
+    ) STRICT;
+    DROP VIEW IF EXISTS workspace_access_terms;
+    CREATE VIEW workspace_access_terms AS
       SELECT workspace_id,plan_id,seats,starts_at,ends_at,'paid' AS source FROM workspace_cycles
       UNION ALL
-      SELECT workspace_id,NULL,seats,starts_at,ends_at,'pilot' AS source FROM workspace_pilots;
+      SELECT p.workspace_id,NULL,p.seats,p.starts_at,MIN(p.ends_at,COALESCE(r.revoked_at,p.ends_at)),'pilot'
+      FROM workspace_pilots p LEFT JOIN workspace_pilot_revocations r USING (reference);
   `);
 }
 
@@ -146,7 +152,9 @@ export function createWorkspaces(db, now, write) {
     if (value.used >= min) fail(409, "capacity_exceeded");
   }
   const pilotFields = `workspace_id AS workspaceId,reference,seats,days,operator,
-    starts_at AS startsAt,ends_at AS endsAt,'pilot' AS source`;
+    starts_at AS startsAt,ends_at AS endsAt,'pilot' AS source,
+    (SELECT revoked_at FROM workspace_pilot_revocations r WHERE r.reference=workspace_pilots.reference) AS revokedAt,
+    (SELECT operator FROM workspace_pilot_revocations r WHERE r.reference=workspace_pilots.reference) AS revokedBy`;
   const pilotByRef = db.prepare(
     "SELECT " + pilotFields + " FROM workspace_pilots WHERE reference=?",
   );
@@ -211,7 +219,47 @@ export function createWorkspaces(db, now, write) {
       db.prepare(
         "INSERT INTO workspace_pilots(reference,workspace_id,seats,days,starts_at,ends_at,operator) VALUES(?,?,?,?,?,?,?)",
       ).run(ref, workspaceId, seats, days, startsAt, endsAt, actor);
+      db.prepare(
+        "UPDATE workspace_invitations SET expires_at=MIN(expires_at,?) WHERE workspace_id=?",
+      ).run(endsAt, workspaceId);
       event.run(workspaceId, startsAt, "pilot_granted", actor, ref);
+      return pilotByRef.get(ref);
+    });
+  }
+  function invalidateWorkspaceCredentials(id) {
+    db.prepare("DELETE FROM workspace_invitations WHERE workspace_id=?").run(
+      id,
+    );
+    db.prepare(
+      `UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
+      WHERE workspace_id=? AND (entry_hash IS NOT NULL OR session_hash IS NOT NULL)`,
+    ).run(id);
+  }
+  function revokePilot(input) {
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).some(
+        (key) => !["workspaceId", "reference", "operator"].includes(key),
+      )
+    )
+      fail(400, "invalid_input");
+    const id = label(input.workspaceId, 64);
+    const ref = reference(input.reference);
+    const actor = reference(input.operator);
+    return write(() => {
+      const grant = pilotByRef.get(ref);
+      if (!grant || grant.workspaceId !== id) fail(404, "not_found");
+      if (grant.revokedAt !== null) return grant;
+      const t = now();
+      if (t < grant.startsAt) fail(409, "pilot_not_started");
+      if (grant.endsAt <= t) fail(409, "pilot_expired");
+      db.prepare(
+        "INSERT INTO workspace_pilot_revocations(reference,revoked_at,operator) VALUES(?,?,?)",
+      ).run(ref, t, actor);
+      invalidateWorkspaceCredentials(id);
+      event.run(id, t, "pilot_revoked", actor, ref);
       return pilotByRef.get(ref);
     });
   }
@@ -236,6 +284,9 @@ export function createWorkspaces(db, now, write) {
       db.prepare(
         "UPDATE learning_profiles SET guardian=NULL WHERE workspace_id=? AND guardian=?",
       ).run(space.id, input.subject);
+      db.prepare(
+        "UPDATE learning_materials SET author=NULL WHERE workspace_id=? AND author=?",
+      ).run(space.id, input.subject);
       event.run(space.id, now(), "member_removed", subject, input.subject);
       return { ok: true };
     }
@@ -248,6 +299,8 @@ export function createWorkspaces(db, now, write) {
     }
     if (op !== "invite") fail(400, "invalid_input");
     if (space.suspended) fail(403, "workspace_suspended");
+    const term = license(space.id);
+    if (term.source && !term.active) fail(403, "license_inactive");
     if (input.role !== (space.kind === "school" ? "teacher" : "guardian"))
       fail(400, "invalid_input");
     const existing = db
@@ -263,7 +316,7 @@ export function createWorkspaces(db, now, write) {
       .get(space.id, now(), email).n;
     if (count >= 100) fail(429, "rate_limited");
     const code = randomBytes(32).toString("base64url"),
-      expiresAt = now() + 3 * day;
+      expiresAt = Math.min(now() + 3 * day, term.endsAt ?? Infinity);
     db.prepare(
       `INSERT INTO workspace_invitations VALUES(?,?,?,?,?) ON CONFLICT(workspace_id,email)
       DO UPDATE SET role=excluded.role,digest=excluded.digest,expires_at=excluded.expires_at`,
@@ -340,6 +393,8 @@ export function createWorkspaces(db, now, write) {
           )
           .get(subject, digest(input.code), now());
         if (!invite) fail(400, "invalid_code");
+        const term = license(invite.workspace_id);
+        if (term.source && !term.active) fail(400, "invalid_code");
         db.prepare(
           "INSERT INTO workspace_members VALUES(?,?,?) ON CONFLICT(workspace_id,subject) DO NOTHING",
         ).run(invite.workspace_id, subject, invite.role);
@@ -380,10 +435,16 @@ export function createWorkspaces(db, now, write) {
   function setSuspension(id, suspended, operator) {
     const actor = reference(operator);
     return write(() => {
-      const result = db
-        .prepare("UPDATE workspaces SET suspended=? WHERE id=?")
-        .run(suspended ? 1 : 0, label(id, 64));
-      if (!result.changes) fail(404, "not_found");
+      const currentSpace = db
+        .prepare("SELECT suspended FROM workspaces WHERE id=?")
+        .get(label(id, 64));
+      if (!currentSpace) fail(404, "not_found");
+      if (Boolean(currentSpace.suspended) === suspended) return { ok: true };
+      db.prepare("UPDATE workspaces SET suspended=? WHERE id=?").run(
+        suspended ? 1 : 0,
+        id,
+      );
+      if (suspended) invalidateWorkspaceCredentials(id);
       event.run(id, now(), suspended ? "suspended" : "resumed", actor, null);
       return { ok: true };
     });
@@ -405,6 +466,13 @@ export function createWorkspaces(db, now, write) {
         )
         .get(id);
       if (prior?.subject === next.id) return { ok: true };
+      // The previous owner could issue a learner credential for any group. There is no issuer on legacy credentials.
+      db.prepare(
+        "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL WHERE workspace_id=?",
+      ).run(id);
+      db.prepare("DELETE FROM workspace_invitations WHERE workspace_id=?").run(
+        id,
+      );
       // This CLI belongs to the trusted operator who independently verifies representation.
       if (prior)
         db.prepare(
@@ -426,6 +494,20 @@ export function createWorkspaces(db, now, write) {
     db.prepare("DELETE FROM workspace_invitations WHERE email=?").run(email);
     if (subject) {
       db.prepare(
+        `UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
+        WHERE guardian=? OR group_id IN (SELECT id FROM learning_groups WHERE teacher=?)
+        OR workspace_id IN (SELECT workspace_id FROM workspace_members WHERE subject=? AND role='owner')`,
+      ).run(subject, subject, subject);
+      db.prepare(
+        "DELETE FROM workspace_invitations WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE subject=? AND role='owner')",
+      ).run(subject);
+      db.prepare("UPDATE workspace_events SET actor=NULL WHERE actor=?").run(
+        subject,
+      );
+      db.prepare("UPDATE workspace_events SET target=NULL WHERE target=?").run(
+        subject,
+      );
+      db.prepare(
         "UPDATE workspaces SET suspended=1 WHERE id IN (SELECT workspace_id FROM workspace_members WHERE subject=? AND role='owner')",
       ).run(subject);
     }
@@ -436,6 +518,7 @@ export function createWorkspaces(db, now, write) {
     access,
     requireSeat,
     grantPilot,
+    revokePilot,
     pilots,
     setSuspension,
     transferOwner,

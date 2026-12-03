@@ -17,10 +17,12 @@ export const stages = {
 } as const;
 export type Stage = keyof typeof stages;
 export type LearningProfile = {
+  syntheticDeclaredAt?: number | null;
   id: string;
   alias: string;
   level: Stage;
   groupId: string | null;
+  guardianId?: string | null;
   archived: number;
   assigned: number;
   finished: number;

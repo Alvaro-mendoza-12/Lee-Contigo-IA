@@ -1,6 +1,6 @@
 # Operar las cuentas adultas de LeeContigo
 
-La beta tiene cuentas propias para familias y docentes. El servicio recibe peticiones de la aplicación Next, guarda la identidad en su propio SQLite y escucha en `127.0.0.1`. El operador puede alojarlo en su servidor con un usuario de sistema, directorio, puerto y secreto exclusivos. Para registrarse se necesita un código asociado al correo adulto. El recorrido lector abierto conserva el progreso en el navegador. Los espacios contratados guardan perfiles con alias, actividades asignadas y resultados en el servidor. [Licencias, envío de invitaciones y espacios educativos](operacion-licencias.md)
+La beta tiene cuentas propias para familias y docentes. El servicio recibe peticiones de la aplicación Next, guarda la identidad en su propio SQLite y escucha en `127.0.0.1`. El operador puede alojarlo en su servidor con un usuario de sistema, directorio, puerto y secreto exclusivos. Para registrarse se necesita un código asociado al correo adulto. El recorrido lector abierto conserva el progreso en el navegador. Los espacios con licencia vigente guardan perfiles con alias, actividades asignadas y resultados en el servidor. [Licencias, envío de invitaciones y espacios educativos](operacion-licencias.md)
 
 ## Probar la beta en un equipo
 

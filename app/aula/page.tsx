@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { randomUUID } from "node:crypto";
 import { BookOpen, UsersRound, NotebookPen } from "lucide-react";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import {
@@ -10,6 +11,7 @@ import {
 import { recentPractice, type WeeklyReport } from "@/lib/weekly-plan";
 import { AssignmentForm, SchoolForm, StageChoice } from "./forms";
 import { MaterialLibrary } from "./material-library";
+import { RefreshClassroom } from "./refresh-classroom";
 import styles from "./learning.module.css";
 
 export const metadata = {
@@ -127,6 +129,7 @@ export default async function Classroom({
                 </Link>
               ))}
             <Link href="/aprender">Entrada de estudiantes</Link>
+            <RefreshClassroom />
             <a href={"/aula/informe?espacio=" + encodeURIComponent(space.id)}>
               Descargar resumen de lectores (CSV)
             </a>
@@ -161,6 +164,65 @@ export default async function Classroom({
                       Actividades terminadas:{" "}
                       {members.reduce((n, p) => n + p.finished, 0)} de{" "}
                       {members.reduce((n, p) => n + p.assigned, 0)}
+                      {data.active && (
+                        <details className={styles.disclosure}>
+                          <summary>Editar grupo {g.name}</summary>
+                          <SchoolForm
+                            operation="update-group"
+                            space={space.id}
+                            button="Guardar cambios del grupo"
+                          >
+                            <input type="hidden" name="groupId" value={g.id} />
+                            <label>
+                              Nombre del aula que editas
+                              <input
+                                name="name"
+                                required
+                                maxLength={64}
+                                defaultValue={g.name}
+                              />
+                            </label>
+                            <label>
+                              Curso del aula que editas
+                              <input
+                                name="course"
+                                required
+                                maxLength={80}
+                                defaultValue={g.course}
+                              />
+                            </label>
+                            {data.role === "owner" && (
+                              <label>
+                                Persona a cargo del grupo
+                                <select
+                                  name="responsible"
+                                  defaultValue={
+                                    data.team.some(
+                                      (m) => m.subject === g.teacher,
+                                    )
+                                      ? (g.teacher ?? "")
+                                      : ""
+                                  }
+                                >
+                                  <option value="">Titular del espacio</option>
+                                  {data.team.map((m) => (
+                                    <option key={m.subject} value={m.subject}>
+                                      {m.email}
+                                    </option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
+                            {data.role === "owner" && (
+                              <p>
+                                Cambiar de docente conserva las actividades y
+                                los resultados. Los lectores del grupo
+                                necesitarán un código nuevo.
+                              </p>
+                            )}
+                          </SchoolForm>
+                        </details>
+                      )}
                     </li>
                   );
                 })}
@@ -199,6 +261,7 @@ export default async function Classroom({
                   operation="group"
                   button="Guardar grupo"
                 >
+                  <input type="hidden" name="creationId" value={randomUUID()} />
                   <label>
                     Nombre del grupo
                     <input name="name" required maxLength={64} />
@@ -231,6 +294,7 @@ export default async function Classroom({
                   operation="profile"
                   button="Guardar lector"
                 >
+                  <input type="hidden" name="creationId" value={randomUUID()} />
                   <label>
                     Alias del lector
                     <input
@@ -241,6 +305,11 @@ export default async function Classroom({
                       autoComplete="off"
                       required
                     />
+                  </label>
+                  <label className={styles.check}>
+                    <input required type="checkbox" name="synthetic" />
+                    Este lector es ficticio. Usaré datos de ejemplo y no
+                    asociaré el perfil a un menor real.
                   </label>
                   <p>
                     Elige un apodo. Cada etapa puede cambiarse según cómo lee
@@ -296,6 +365,60 @@ export default async function Classroom({
               >
                 Descargar informe de este lector (CSV)
               </a>
+              {data.role === "owner" && (
+                <details className={styles.disclosure}>
+                  <summary>Privacidad y corrección del perfil</summary>
+                  <a
+                    href={
+                      "/aula/expediente?" +
+                      new URLSearchParams({
+                        espacio: space.id,
+                        perfil: profile.id,
+                      })
+                    }
+                  >
+                    Descargar expediente con actividades, metas y observaciones
+                    (JSON)
+                  </a>
+                  <SchoolForm
+                    space={space.id}
+                    profile={profile.id}
+                    operation="rectify-alias"
+                    button="Guardar alias corregido"
+                  >
+                    <label>
+                      Alias corregido
+                      <input
+                        name="alias"
+                        required
+                        minLength={2}
+                        maxLength={32}
+                        defaultValue={profile.alias}
+                      />
+                    </label>
+                  </SchoolForm>
+                  {profile.syntheticDeclaredAt == null && (
+                    <SchoolForm
+                      space={space.id}
+                      profile={profile.id}
+                      operation="confirm-synthetic"
+                      button="Confirmar perfil de ejemplo"
+                    >
+                      <p>
+                        Este perfil es anterior a la declaración de datos
+                        ficticios. Las actividades quedan bloqueadas hasta su
+                        revisión. Si corresponde a una persona real, solicita la
+                        retirada por el canal de privacidad.
+                      </p>
+                      <label className={styles.check}>
+                        <input required type="checkbox" name="synthetic" />
+                        He revisado el perfil. Su historial y sus asignaciones
+                        son ficticios.
+                      </label>
+                    </SchoolForm>
+                  )}
+                </details>
+              )}
               <p>
                 <strong>{stages[profile.level].name}</strong> ·{" "}
                 {stages[profile.level].ages}. El nivel se elige por las
@@ -316,7 +439,9 @@ export default async function Classroom({
                           {t.completedAt
                             ? t.understood
                               ? "Resolvió la pregunta" +
-                                (t.attempts === 2 ? " con pista" : "")
+                                (t.attempts === 2
+                                  ? " con pista"
+                                  : " al primer intento")
                               : "Para conversar juntos"
                             : t.attempts
                               ? "En práctica con pista"
@@ -377,7 +502,16 @@ export default async function Classroom({
                       {family ? (
                         <label>
                           Adulto responsable
-                          <select name="responsible">
+                          <select
+                            name="responsible"
+                            defaultValue={
+                              data.team.some(
+                                (m) => m.subject === profile.guardianId,
+                              )
+                                ? (profile.guardianId ?? "")
+                                : ""
+                            }
+                          >
                             <option value="">Yo</option>
                             {data.team.map((m) => (
                               <option key={m.subject} value={m.subject}>

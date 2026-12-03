@@ -21,18 +21,33 @@ Repetir la referencia original con el mismo espacio, cupos, operador y plazo dev
 | Comando de `node servidor-cuentas/billing.mjs` | Entrada | Resultado |
 | --- | --- | --- |
 | `grant-pilot` | JSON del ejemplo | Concesión gratuita con cupos y vencimiento. |
+| `revoke-pilot` | JSON con `workspaceId`, `reference` original y `operator` | Finaliza la concesión indicada y conserva quién la revocó y cuándo. |
 | `pilots` | Ninguna | Historial de pilotos y operadores con las fechas UTC. |
 | `overview` | Ninguna | Familias, colegios, licencias vigentes, `activePilotLicenses`, plazas y ocupación. `reconciledGross` solo suma cobros históricos por moneda. |
 | `ledger` | Ninguna | Consulta del libro anterior de cobros conciliados. |
 | `pending` | Ninguna | Consulta histórica de pedidos pendientes todavía dentro de su cotización. |
 | `suspend` o `resume` | JSON con `workspaceId` y `operator` | Pausa o restablece el acceso dentro de sus fechas originales. |
-| `transfer-owner` | JSON con `workspaceId`, `email` y `operator` | Cambia la titularidad a la cuenta verificada. El titular anterior conserva rol de acompañante o docente hasta que el nuevo titular lo retire. |
+| `transfer-owner` | JSON con `workspaceId`, `email` y `operator` | Cambia la titularidad a la cuenta verificada y revoca las invitaciones pendientes al equipo, los códigos de lector y sus sesiones en ese espacio. El titular anterior conserva rol de acompañante o docente hasta que el nuevo titular lo retire. |
 
 Las cuentas de adultos pueden consultar desde el panel el historial que les corresponde. La API de espacios rechaza las operaciones de compra, cancelación, conciliación y concesión. Los pilotos se guardan en `workspace_pilots`. Una concesión deja en cero su contribución a ventas, caja y MRR.
 
+## Revocar o pausar
+
+El operador verifica con el titular el identificador del espacio, la referencia y el motivo por el canal de soporte autorizado, `administracion@novvinapp.com`. Para una pausa temporal usa `suspend`. Para retirar definitivamente una concesión usa `revoke-pilot`. Ejemplo de entrada a ese comando:
+
+```json
+{"workspaceId":"<ID del espacio>","reference":"PILOTO-001","operator":"OPS-01"}
+```
+
+Comprueba en `pilots` que `revokedAt` y `revokedBy` identifican la actuación, y en el resumen del espacio que la capacidad efectiva se ha cerrado. `endsAt` en el registro de la concesión conserva su vencimiento original. El fin efectivo es el primero entre esa fecha y la revocación. Repetir el comando devuelve el registro inicial de revocación. Un piloto vencido devuelve `pilot_expired` y ya tiene acceso cerrado. Guardar la referencia de autorización separada de nombres o datos de estudiantes.
+
+Pausar o revocar invalida las invitaciones pendientes del espacio y los códigos y sesiones de estudiante. Al reanudar una pausa, el titular puede emitir invitaciones y códigos nuevos mientras siga vigente la licencia. Después de revocar se necesita otra concesión con referencia nueva y suficientes plazas para los perfiles activos. Al vencer o revocar, la titularidad, los permisos adultos ya aceptados y las herramientas para gestionar registros se conservan. Archivar un perfil es la operación individual que permite liberar su plaza.
+
+El ensayo local de pedidos, renovaciones, cancelaciones, devoluciones y constancias tiene su propio manual. [Laboratorio comercial sintético](sandbox-comercial.md)
+
 ## Invitaciones y envío de correo
 
-El titular del espacio administra los permisos. Un colegio incorpora docentes. Una familia incorpora acompañantes. Las invitaciones se vinculan al correo normalizado del adulto y caducan en 72 horas. Reenviarlas sustituye el código del espacio anterior. El código de espacio requiere una sesión autenticada en la cuenta del destinatario.
+El titular del espacio administra los permisos. Un colegio incorpora docentes. Una familia incorpora acompañantes. Las invitaciones se vinculan al correo normalizado del adulto y caducan en un máximo de 72 horas o al finalizar la licencia si vence antes. Reenviarlas sustituye la invitación anterior para ese correo en ese espacio. El código de espacio requiere una sesión autenticada en la cuenta del destinatario.
 
 La entrega automática usa la interfaz local de un MTA compatible con Sendmail. Configurar estas variables **en el proceso del servicio de cuentas** y reiniciarlo.
 
@@ -52,10 +67,10 @@ Al retirar un docente o acompañante se eliminan sus asignaciones de grupos o pe
 
 ## Migración y restauración
 
-El servicio reconoce su identificador SQLite y migra a esquema v3 en una transacción. La v1 conserva sus cuentas y sesiones. La v2 conserva sus espacios, cobros, fechas de ciclos, permisos y asignaciones. Se incorporan las tablas de piloto, la biblioteca y el seguimiento semanal. Al arrancar, cada espacio conserva los derechos de acceso que ya tenía.
+El servicio reconoce su identificador SQLite y migra desde v1, v2 o v3 a v4 en una transacción. Conserva cuentas, sesiones adultas, espacios, ciclos, asignaciones, concesiones existentes y sus fechas. La v4 añade el registro de revocaciones y la declaración explícita de datos sintéticos por perfil. Los perfiles antiguos quedan pendientes de revisión por el titular y pierden sus credenciales de estudiante. En espacios con historial de licencia, se descartan las invitaciones pendientes de v2 y v3 que no estaban vinculadas a un plazo de licencia. El titular puede reemitirlas durante la vigencia de su espacio.
 
-Antes de migrar, crea una copia consistente mediante SQLite Backup o `.backup` y prueba la apertura con la versión nueva usando otra ruta. Comprueba `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, los recuentos y los vencimientos. Con WAL activo, una copia suelta del archivo principal puede omitir cambios pendientes. Conserva respaldo y binario previos bajo acceso restringido. Si necesitas volver a la versión anterior, detén escrituras, guarda la base v3 completa y restaura como pareja la versión anterior y su copia compatible. Reconcilia los cambios posteriores sobre una copia antes de reabrir el servicio.
+Antes de migrar, crea una copia consistente mediante SQLite Backup o `.backup` y prueba la apertura con la versión nueva usando otra ruta. Comprueba `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, los recuentos y los vencimientos. Con WAL activo, una copia suelta del archivo principal puede omitir cambios pendientes. Conserva respaldo y binario previos bajo acceso restringido. Si necesitas volver a la versión anterior, detén escrituras, guarda la base v4 completa y restaura como pareja la versión anterior y su copia compatible. Reconcilia los cambios posteriores sobre una copia antes de reabrir el servicio.
 
-Antes de poner en servicio una base restaurada v3, mantén detenidos los procesos que escriben en ella. Apunta `LEECONTIGO_IDENTITY_DB` a la copia restaurada y ejecuta `node servidor-cuentas/admin.mjs revoke-restored --confirm`. Una transacción revoca las sesiones adultas, códigos de cuenta, inscripciones, invitaciones y credenciales de entrada o sesión de los perfiles. Aplica las bajas, suspensiones, transferencias, recuperaciones de contraseña y retiros de permisos posteriores a la copia. Coteja también las concesiones de piloto, fechas y cupos con el registro operativo antes de restablecer accesos.
+Antes de poner en servicio una base restaurada, mantén detenidos los procesos que escriben en ella. Apunta `LEECONTIGO_IDENTITY_DB` a la copia restaurada y ejecuta `node servidor-cuentas/admin.mjs revoke-restored --confirm`. Una transacción revoca las sesiones adultas, códigos de cuenta, inscripciones, invitaciones y credenciales de entrada o sesión de los perfiles. Aplica las bajas, suspensiones, transferencias, recuperaciones de contraseña y retiros de permisos posteriores a la copia. Coteja también las concesiones, revocaciones, fechas y cupos con el registro operativo antes de restablecer accesos.
 
 Las pruebas en bases temporales se ejecutan con `node --experimental-strip-types --test tests/commercial-workspaces.test.ts tests/identity-service.test.ts`.

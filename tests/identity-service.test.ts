@@ -88,6 +88,63 @@ async function fixture(t: TestContext) {
   };
 }
 
+test("la persona adulta exporta su cuenta y la rectificación conserva sus espacios y cierra sus sesiones", async (t) => {
+  const f = await fixture(t);
+  const owner = await f.create();
+  const request = (sessionToken: string, operation: string, input = {}) =>
+    f.post("workspace", { sessionToken, operation, input });
+  assert.equal(
+    (
+      await request(owner.sessionToken, "create", {
+        kind: "family",
+        name: "Familia ficticia",
+      })
+    ).status,
+    200,
+  );
+  const own = await (
+    await request(owner.sessionToken, "export-account")
+  ).json();
+  assert.equal(own.account.email, email);
+  assert.deepEqual(Object.keys(own.account).sort(), [
+    "adultDeclaredAt",
+    "email",
+  ]);
+  assert.deepEqual(own.memberships, [
+    { name: "Familia ficticia", kind: "family", role: "owner" },
+  ]);
+  const next = "buzon-corregido@example.test";
+  const oldRecovery = f.store.issue("recover", email);
+  f.store.correctEmail(email, next);
+  assert.equal(
+    (await request(owner.sessionToken, "export-account")).status,
+    401,
+  );
+  assert.equal(
+    (
+      await f.post("recover", {
+        email,
+        password: nextPassword,
+        recoveryCode: oldRecovery,
+      })
+    ).status,
+    400,
+  );
+  const enter = await f.post("login", { email: next, password });
+  assert.equal(enter.status, 200);
+  const session = await enter.json();
+  const updated = await (
+    await request(session.sessionToken, "export-account")
+  ).json();
+  assert.deepEqual(updated.memberships, own.memberships);
+  assert.equal(updated.account.email, next);
+  f.store.erase(next);
+  assert.equal(
+    (await request(session.sessionToken, "export-account")).status,
+    401,
+  );
+});
+
 test("la API privada exige su propio bearer, JSON acotado y campos conocidos", async (t) => {
   const f = await fixture(t);
   assert.equal((await fetch(f.origin + "/healthz")).status, 200);

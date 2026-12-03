@@ -74,6 +74,9 @@ export default async function AdultAccountPage({
             <Link href="/acompanar" className="inline-link">
               Planificar una lectura
             </Link>
+            <a href="/cuenta/datos" className="inline-link">
+              Descargar mis datos de cuenta (JSON)
+            </a>
             <form action={logoutAdult}>
               <button type="submit" className="button button-outline">
                 Cerrar sesión

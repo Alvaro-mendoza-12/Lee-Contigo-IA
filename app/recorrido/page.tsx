@@ -106,9 +106,10 @@ export default function Tour() {
           <h2 id="acceso">Participar en la beta</h2>
           <p>
             El equipo gestiona las invitaciones de las personas adultas y
-            concede plazas gratuitas de piloto. Para asignar actividades y ver
-            el progreso de lectores reales se necesita una cuenta adulta y un
-            espacio habilitado.
+            concede plazas gratuitas de piloto. Con una cuenta adulta y un
+            espacio habilitado puedes asignar actividades a perfiles ficticios y
+            consultar su progreso. El piloto todavía no admite expedientes de
+            menores reales.
           </p>
           <p>
             Los planes muestran precios de ejemplo. El pago está deshabilitado.
@@ -118,6 +119,15 @@ export default function Tour() {
           Ver planes y solicitar acceso
         </Link>
       </section>
+      <p>
+        <a className={styles.link} href="/cierre">
+          Descargar el informe de cierre de la beta
+        </a>
+        {" · "}
+        <Link className={styles.link} href="/api/version">
+          Consultar la versión desplegada
+        </Link>
+      </p>
     </article>
   );
 }

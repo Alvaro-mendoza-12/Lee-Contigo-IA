@@ -1,0 +1,68 @@
+"""Compare snapshots on the beta host. All checks stay inside SQLite."""
+import pathlib
+import re
+import sqlite3
+import sys
+
+
+def compare(previous, current, migration):
+    uri = lambda path: pathlib.Path(path).resolve().as_uri() + "?mode=ro"
+    db = sqlite3.connect(uri(previous), uri=True, timeout=10)
+    try:
+        db.execute("ATTACH DATABASE ? AS candidate", (uri(current),))
+        db.execute("PRAGMA query_only=on")
+        for schema in ["main", "candidate"]:
+            if (db.execute(f"PRAGMA {schema}.application_id").fetchone() != (0x4C434941,)
+                or db.execute(f"PRAGMA {schema}.integrity_check").fetchall() != [("ok",)]
+                or db.execute(f"PRAGMA {schema}.foreign_key_check").fetchone()):
+                raise ValueError("identidad_o_integridad")
+        def tables(schema):
+            return {r[0] for r in db.execute(
+                f"SELECT name FROM {schema}.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
+        before, after = tables("main"), tables("candidate")
+        if not before <= after or (not migration and before != after):
+            raise ValueError("tablas_incompatibles")
+        old_version = db.execute("PRAGMA main.user_version").fetchone()[0]
+        new_version = db.execute("PRAGMA candidate.user_version").fetchone()[0]
+        to_v4 = migration and old_version in (2, 3) and new_version == 4
+        if new_version < old_version or (not migration and old_version != new_version):
+            raise ValueError("version_incompatible")
+        for table in before:
+            if not re.fullmatch("[a-z_][a-z0-9_]*", table):
+                raise ValueError("tabla_inesperada")
+            cols = [r[1] for r in db.execute(f"PRAGMA main.table_info({table})")]
+            if not all(re.fullmatch("[a-z_][a-z0-9_]*", col) for col in cols):
+                raise ValueError("columna_inesperada")
+            expected_cols = cols
+            if to_v4 and table == "learning_profiles" and "synthetic_declared_at" not in cols:
+                # initializeProfilePrivacy clears all four fields only when a hash existed.
+                temporary = {"entry_hash", "entry_until", "session_hash", "session_until"}
+                expected_cols = [
+                    f"CASE WHEN entry_hash IS NOT NULL OR session_hash IS NOT NULL THEN NULL ELSE {col} END"
+                    if col in temporary else col for col in cols
+                ]
+                if db.execute("SELECT 1 FROM candidate.learning_profiles WHERE "
+                              "synthetic_declared_at IS NOT NULL OR synthetic_declared_by IS NOT NULL LIMIT 1").fetchone():
+                    raise ValueError("declaracion_sintetica_inesperada")
+            left = "SELECT " + ",".join(expected_cols) + " FROM main." + table
+            right = "SELECT " + ",".join(cols) + " FROM candidate." + table
+            if to_v4 and table == "workspace_invitations":
+                # The v4 identity migration invalidates invitations issued under earlier terms.
+                left += " WHERE workspace_id NOT IN (SELECT workspace_id FROM candidate.workspace_access_terms)"
+            if (db.execute(left + " EXCEPT " + right + " LIMIT 1").fetchone()
+                or db.execute(right + " EXCEPT " + left + " LIMIT 1").fetchone()
+                or db.execute("SELECT COUNT(*) FROM ("+left+")").fetchone()
+                   != db.execute("SELECT COUNT(*) FROM ("+right+")").fetchone()):
+                raise ValueError("diferencia_de_contenido")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) != 4 or sys.argv[3] not in ("iguales","migracion"):
+            raise ValueError("argumentos")
+        compare(sys.argv[1], sys.argv[2], sys.argv[3] == "migracion")
+        print("Integridad, relaciones y contenido previo verificados.")
+    except (OSError, ValueError, sqlite3.Error):
+        sys.exit("Las bases requieren revisión del operador. No se publicaron registros.")

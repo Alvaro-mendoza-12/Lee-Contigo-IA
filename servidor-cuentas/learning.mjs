@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError } from "./store.mjs";
 import { initializeWeeklyReading, weeklyReading } from "./weekly-reading.mjs";
+import { exportProfile, initializeProfilePrivacy } from "./profile-privacy.mjs";
 
 export function migrateLearningLibrary(db) {
   const columns = db
@@ -51,6 +52,7 @@ export function initializeLearning(db) {
     CREATE INDEX IF NOT EXISTS learn_materials_workspace ON learning_materials(workspace_id);
   `);
   migrateLearningLibrary(db);
+  initializeProfilePrivacy(db);
 }
 
 function fail(status, key) {
@@ -73,6 +75,20 @@ function level(value) {
   return value;
 }
 const hash = (value) => createHash("sha256").update(value).digest("hex");
+function creationId(key, workspace, subject, operation) {
+  if (key === undefined) return randomUUID();
+  if (
+    typeof key !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      key,
+    )
+  )
+    fail(400, "invalid_input");
+  // A retry identifies the same record only within this adult, workspace and operation.
+  return hash(
+    JSON.stringify([workspace, subject, operation, key.toLowerCase()]),
+  );
+}
 function atomic(db, action) {
   db.exec("BEGIN IMMEDIATE");
   try {
@@ -104,7 +120,7 @@ export function createLearning(db, now, commercial) {
         .all(ws, Number(owner), subject);
       const profiles = db
         .prepare(
-          `SELECT p.id,p.alias,p.level,p.group_id AS groupId,p.archived,
+          `SELECT p.id,p.alias,p.level,p.group_id AS groupId,p.guardian AS guardianId,p.archived,p.synthetic_declared_at AS syntheticDeclaredAt,
         COUNT(t.id) AS assigned, COUNT(t.completed_at) AS finished, COALESCE(SUM(t.understood),0) AS understood
         FROM learning_profiles p LEFT JOIN learning_groups g ON g.id=p.group_id AND g.workspace_id=p.workspace_id
         LEFT JOIN learning_tasks t ON t.profile_id=p.id
@@ -128,6 +144,32 @@ export function createLearning(db, now, commercial) {
         if (!groups.some((g) => g.id === id)) fail(404, "not_found");
         return id;
       };
+      if (
+        ["export-profile", "rectify-alias", "confirm-synthetic"].includes(
+          operation,
+        )
+      ) {
+        if (!owner) fail(403, "forbidden");
+        const profile = getProfile();
+        if (operation === "export-profile")
+          return exportProfile(db, profile, ws);
+        if (operation === "rectify-alias") {
+          db.prepare(
+            "UPDATE learning_profiles SET alias=? WHERE id=? AND workspace_id=?",
+          ).run(text(input.alias, 32, 2), profile.id, ws);
+        } else {
+          if (input.synthetic !== true) fail(400, "synthetic_required");
+          db.prepare(
+            "UPDATE learning_profiles SET synthetic_declared_at=?,synthetic_declared_by=?,entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL WHERE id=? AND workspace_id=? AND synthetic_declared_at IS NULL",
+          ).run(now(), subject, profile.id, ws);
+        }
+        return { ok: true };
+      }
+      if (
+        operation === "weekly-save" &&
+        getProfile().syntheticDeclaredAt === null
+      )
+        fail(403, "synthetic_required");
       if (operation === "weekly-report" || operation === "weekly-save")
         return weeklyReading(
           db,
@@ -236,13 +278,61 @@ export function createLearning(db, now, commercial) {
           commercial.access(guardian, ws).role !== "guardian"
         )
           fail(403, "forbidden");
+        if (profile.guardianId === guardian && profile.groupId === groupId)
+          return { ok: true };
         db.prepare(
           "UPDATE learning_profiles SET group_id=?,guardian=?,entry_hash=NULL,session_hash=NULL,entry_until=NULL,session_until=NULL WHERE id=?",
         ).run(groupId, guardian, profile.id);
         return { ok: true };
       }
-      if (operation === "group") {
+      if (operation === "group" || operation === "update-group") {
         if (!school) fail(403, "forbidden");
+        const name = text(input.name, 64),
+          course = text(input.course, 80);
+        const previous =
+          operation === "update-group"
+            ? groups.find((g) => g.id === input.groupId)
+            : null;
+        if (operation === "update-group" && !previous) fail(404, "not_found");
+        if (!owner && input.responsible && input.responsible !== subject)
+          fail(403, "forbidden");
+        const teacher =
+          previous && input.responsible === undefined
+            ? previous.teacher
+            : owner && input.responsible
+              ? text(input.responsible, 64)
+              : subject;
+        if (
+          teacher &&
+          teacher !== subject &&
+          commercial.access(teacher, ws).role !== "teacher"
+        )
+          fail(403, "forbidden");
+        if (previous) {
+          db.prepare(
+            "UPDATE learning_groups SET teacher=?,name=?,course=? WHERE id=? AND workspace_id=?",
+          ).run(teacher, name, course, previous.id, ws);
+          if (previous.teacher !== teacher)
+            db.prepare(
+              "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL WHERE workspace_id=? AND group_id=?",
+            ).run(ws, previous.id);
+          return { id: previous.id };
+        }
+        const id = creationId(input.creationId, ws, subject, operation);
+        const prior = db
+          .prepare(
+            "SELECT teacher,name,course FROM learning_groups WHERE workspace_id=? AND id=?",
+          )
+          .get(ws, id);
+        if (prior) {
+          if (
+            prior.teacher !== teacher ||
+            prior.name !== name ||
+            prior.course !== course
+          )
+            fail(409, "creation_conflict");
+          return { id };
+        }
         if (
           db
             .prepare(
@@ -251,25 +341,17 @@ export function createLearning(db, now, commercial) {
             .get(ws).n >= 120
         )
           fail(409, "limit_reached");
-        const teacher =
-          owner && input.responsible ? text(input.responsible, 64) : subject;
-        if (
-          teacher !== subject &&
-          commercial.access(teacher, ws).role !== "teacher"
-        )
-          fail(403, "forbidden");
-        const id = randomUUID();
         db.prepare("INSERT INTO learning_groups VALUES(?,?,?,?,?)").run(
           id,
           ws,
           teacher,
-          text(input.name, 64),
-          text(input.course, 80),
+          name,
+          course,
         );
         return { id };
       }
       if (operation === "profile") {
-        commercial.requireSeat(ws);
+        if (input.synthetic !== true) fail(400, "synthetic_required");
         const groupId = school ? ownGroup(input.groupId) : null;
         const guardian = school
           ? null
@@ -282,17 +364,28 @@ export function createLearning(db, now, commercial) {
           commercial.access(guardian, ws).role !== "guardian"
         )
           fail(403, "forbidden");
-        const id = randomUUID();
+        const alias = text(input.alias, 32, 2),
+          stage = level(input.level);
+        const id = creationId(input.creationId, ws, subject, operation);
+        const prior = db
+          .prepare(
+            "SELECT guardian,group_id,alias,level FROM learning_profiles WHERE workspace_id=? AND id=?",
+          )
+          .get(ws, id);
+        if (prior) {
+          if (
+            prior.guardian !== guardian ||
+            prior.group_id !== groupId ||
+            prior.alias !== alias ||
+            prior.level !== stage
+          )
+            fail(409, "creation_conflict");
+          return { id };
+        }
+        commercial.requireSeat(ws);
         db.prepare(
-          "INSERT INTO learning_profiles(id,workspace_id,guardian,group_id,alias,level) VALUES(?,?,?,?,?,?)",
-        ).run(
-          id,
-          ws,
-          guardian,
-          groupId,
-          text(input.alias, 32, 2),
-          level(input.level),
-        );
+          "INSERT INTO learning_profiles(id,workspace_id,guardian,group_id,alias,level,synthetic_declared_at,synthetic_declared_by) VALUES(?,?,?,?,?,?,?,?)",
+        ).run(id, ws, guardian, groupId, alias, stage, now(), subject);
         return { id };
       }
       if (
@@ -301,6 +394,8 @@ export function createLearning(db, now, commercial) {
         operation === "restore"
       ) {
         const profile = getProfile();
+        if (profile.syntheticDeclaredAt === null)
+          fail(403, "synthetic_required");
         if (operation === "restore") {
           if (profile.archived) {
             commercial.requireSeat(ws);
@@ -321,7 +416,11 @@ export function createLearning(db, now, commercial) {
         const code = randomBytes(8).toString("hex").toUpperCase();
         db.prepare(
           "UPDATE learning_profiles SET entry_hash=?,entry_until=?,session_hash=NULL,session_until=NULL WHERE id=?",
-        ).run(hash(code), now() + 15 * 60_000, profile.id);
+        ).run(
+          hash(code),
+          Math.min(now() + 15 * 60_000, access.endsAt),
+          profile.id,
+        );
         return { code };
       }
       if (!["assign", "save-material", "reuse-material"].includes(operation))
@@ -337,6 +436,8 @@ export function createLearning(db, now, commercial) {
             : [getProfile()].filter((p) => !p.archived);
       if (!targets.length && operation !== "save-material")
         fail(409, "empty_target");
+      if (targets.some((p) => p.syntheticDeclaredAt === null))
+        fail(403, "synthetic_required");
       let id;
       if (operation === "reuse-material") id = materialForAdult().id;
       else {
@@ -422,8 +523,8 @@ export function createLearning(db, now, commercial) {
     }
     return atomic(db, () => {
       const statement = entering
-        ? "SELECT id,workspace_id,alias,level FROM learning_profiles WHERE entry_hash=? AND entry_until>? AND archived=0"
-        : "SELECT id,workspace_id,alias,level FROM learning_profiles WHERE session_hash=? AND session_until>? AND archived=0";
+        ? "SELECT id,workspace_id,alias,level FROM learning_profiles WHERE entry_hash=? AND entry_until>? AND archived=0 AND synthetic_declared_at IS NOT NULL"
+        : "SELECT id,workspace_id,alias,level FROM learning_profiles WHERE session_hash=? AND session_until>? AND archived=0 AND synthetic_declared_at IS NOT NULL";
       const profile = db.prepare(statement).get(hash(credential), now());
       if (!profile) fail(401, "invalid_credentials");
       if (operation === "student-logout") {
@@ -432,13 +533,17 @@ export function createLearning(db, now, commercial) {
         ).run(profile.id);
         return { ok: true };
       }
-      if (!commercial.license(profile.workspace_id).active)
-        fail(403, "license_inactive");
+      const term = commercial.license(profile.workspace_id);
+      if (!term.active) fail(403, "license_inactive");
       if (entering) {
         const studentToken = randomBytes(32).toString("base64url");
         db.prepare(
           "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=?,session_until=? WHERE id=?",
-        ).run(hash(studentToken), now() + 30 * 60_000, profile.id);
+        ).run(
+          hash(studentToken),
+          Math.min(now() + 30 * 60_000, term.endsAt),
+          profile.id,
+        );
         return { studentToken };
       }
       if (operation === "submit") {
@@ -487,7 +592,9 @@ export function createLearning(db, now, commercial) {
         .all(profile.id, profile.workspace_id);
       const selected = input.taskId
         ? tasks.find((t) => t.id === input.taskId)
-        : (tasks.find((t) => t.completedAt === null) ?? tasks[0]);
+        : (tasks.find((t) => t.completedAt === null && t.attempts > 0) ??
+          tasks.find((t) => t.completedAt === null) ??
+          tasks[0]);
       if (input.taskId && !selected) fail(404, "not_found");
       const detail =
         selected &&

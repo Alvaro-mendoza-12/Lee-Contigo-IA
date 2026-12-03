@@ -72,6 +72,8 @@ Para instituciones, recoger en cada país tres presupuestos comparables **por a�
 
 ### Reglas propuestas para una futura contratación
 
+Beta 1.0 incluye un laboratorio local con pedidos, renovaciones, cancelaciones y devoluciones sintéticas. Sirve para ensayar reglas y capacitar al operador. La disposición a pagar, la retención de pago, la caja y la facturación requieren evidencia externa de futuras operaciones autorizadas. [Manual de ensayo](sandbox-comercial.md) · [Validación comercial](validacion-comercial.md)
+
 1. En la beta, el adulto puede simular un plan sin pagar ni emitir un pedido. Un operador autorizado concede un piloto gratuito mediante la CLI privada. La concesión queda en su historial de pilotos y fuera del historial de abonos. Si en el futuro se habilita un comercio, el diseño exige calcular el total en el servidor, conservar los términos aceptados, conciliar el abono y verificar la autorización del titular antes de activar el servicio pagado.
 2. La familia administra hasta tres perfiles seudónimos. Una institución asigna plazas vigentes, retira, reasigna y conserva trazabilidad por escuela. En una reducción se impiden nuevas asignaciones que excedan cupo y el admin resuelve las existentes antes de la fecha efectiva. No mezclar historia individual de diferentes lectores que usaron la misma plaza.
 3. Como prueba futura, ofrecer al adulto siete días sin tarjeta o una demo guiada de catálogo. Evitar una prueba con renovación automática implícita. Quien acepte cobro recurrente en una etapa posterior recibirá aviso de importe, periodicidad y un control claro para cancelar. La cancelación evita el próximo cobro y mantiene acceso hasta fin de lo pagado. Si se reinstala la familia, solicitar nueva aceptación de condiciones vigentes.

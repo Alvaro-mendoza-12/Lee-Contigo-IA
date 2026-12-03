@@ -157,6 +157,73 @@ test("solo el operador concede un piloto con fecha y cupos; los reintentos no am
   }
 });
 
+test("solo la CLI revoca: conserva el historial, no reactiva al reintentar, mantiene aislados otros espacios y el libro", async (t) => {
+  const f = fixture(t);
+  f.setTime(Date.now());
+  const a = await f.account("revocacion@example.test");
+  const { workspaceId } = await f.request(a.sessionToken, "create", { name: "Piloto", kind: "family" });
+  const grant = { workspaceId, seats: 3, days: 7, reference: "AUT-01", operator: "OPER" };
+  const revoke = { workspaceId, reference: grant.reference, operator: "CONTROL" };
+  const original = f.store.grantPilot(grant);
+  await assert.rejects(f.request(a.sessionToken, "revoke-pilot", revoke), /invalid_input/);
+  assert.throws(() => f.store.revokePilot({ ...revoke, workspaceId: "otro" }), /not_found/);
+  const run = () => spawnSync(process.execPath, ["servidor-cuentas/billing.mjs", "revoke-pilot"], {
+    input: JSON.stringify(revoke), encoding: "utf8", env: { ...process.env, LEECONTIGO_IDENTITY_DB: f.path },
+  });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  const revoked = JSON.parse(result.stdout);
+  assert.equal(revoked.revokedBy, "CONTROL");
+  assert.equal(revoked.endsAt, original.endsAt);
+  f.setTime(revoked.revokedAt);
+  assert.equal(f.store.overview().activeLicenses, 0);
+  f.store.setSuspension(workspaceId, false, "OPER");
+  assert.equal(f.store.grantPilot(grant).revokedAt, revoked.revokedAt);
+  assert.equal(f.store.overview().activeLicenses, 0);
+  f.store.grantPilot({ ...grant, reference: "AUT-02" });
+  assert.equal(run().stdout, result.stdout);
+  assert.equal(f.store.overview().activeLicenses, 1);
+  assert.deepEqual(f.store.ledger(), []);
+  const db = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT count(*) n FROM workspace_events WHERE action='pilot_revoked'").get()?.n, 1);
+    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 4);
+  } finally { db.close(); }
+});
+
+test("v3 actualiza la concesión sin cambiar fechas e invalida las invitaciones antiguas una sola vez", async (t) => {
+  const f = fixture(t);
+  const a = await f.account("upgrade@example.test");
+  const { workspaceId } = await f.request(a.sessionToken, "create", { name: "Prueba", kind: "family" });
+  const grant = f.store.grantPilot({ workspaceId, seats: 3, days: 5, reference: "UP-1", operator: "OPS" });
+  const invite = { workspaceId, email: "pendiente@example.test", role: "guardian" };
+  await f.request(a.sessionToken, "invite", invite);
+  // Rebuild the v3 read model of a grant and its old mailbox-only invitation.
+  const db = new DatabaseSync(f.path);
+  db.exec(`DROP VIEW workspace_access_terms; DROP TABLE workspace_pilot_revocations;
+    CREATE VIEW workspace_access_terms AS SELECT workspace_id,plan_id,seats,starts_at,ends_at,'paid' AS source FROM workspace_cycles
+      UNION ALL SELECT workspace_id,NULL,seats,starts_at,ends_at,'pilot' FROM workspace_pilots;
+    PRAGMA user_version=3;`);
+  const count = () => db.prepare("SELECT count(*) n FROM workspace_invitations").get()?.n;
+  assert.equal(count(), 1);
+  try {
+    const updated = openAccounts(f.path, f.now, null);
+    try {
+      assert.equal(count(), 0);
+      assert.deepEqual(updated.pilots()[0], grant);
+      assert.equal(updated.overview().activePilotLicenses, 1);
+      await updated.execute("workspace", { sessionToken: a.sessionToken, operation: "invite", input: invite });
+    } finally { updated.close(); }
+    const reopened = openAccounts(f.path, f.now, null);
+    try {
+      assert.equal(count(), 1);
+      assert.equal(reopened.revokePilot({ workspaceId, reference: "UP-1", operator: "OPS" }).revokedAt, f.now());
+      assert.equal(count(), 0);
+      assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+    } finally { reopened.close(); }
+  } finally { db.close(); }
+});
+
 test("la migración v2 conserva la licencia y el pago históricos e impide solapar un piloto", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "lectura-historico-"));
   const path = join(dir, "base.sqlite");
@@ -434,7 +501,7 @@ test("los cupos de familia se comprueban al crear y reponer; archivar permite ot
       input: { workspaceId, ...input },
     });
   const profile = (alias: string) =>
-    edu("profile", { alias, level: "inicial" });
+    edu("profile", { alias, level: "inicial", synthetic: true });
   await assert.rejects(profile("Luna"), /license_inactive/);
   f.store.grantPilot({
     workspaceId,
@@ -464,7 +531,7 @@ test("los cupos de familia se comprueban al crear y reponer; archivar permite ot
   assert.equal(f.store.overview().assignedSeats, 3);
 });
 
-test("la revocación de restauración exige confirmación y retira todos los accesos de adultos y alumnos en v3", async (t) => {
+test("la revocación de restauración exige confirmación y retira todos los accesos de adultos y alumnos en la versión actual", async (t) => {
   const f = fixture(t, async () => {}),
     owner = await f.account("propietaria@example.test");
   const { workspaceId } = await f.request(owner.sessionToken, "create", {
@@ -492,8 +559,8 @@ test("la revocación de restauración exige confirmación y retira todos los acc
     });
   const student = (operation: string, studentToken: string) =>
     f.store.execute("learning", { studentToken, operation, input: {} });
-  const a = await adult("profile", { alias: "Faro", level: "inicial" }),
-    b = await adult("profile", { alias: "Luna", level: "inicial" });
+  const a = await adult("profile", { alias: "Faro", level: "inicial", synthetic: true }),
+    b = await adult("profile", { alias: "Luna", level: "inicial", synthetic: true });
   const waiting = await adult("entry", { profileId: a.id });
   const active = await student(
     "enter",

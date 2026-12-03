@@ -37,6 +37,7 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
   ).toBeVisible();
   await page.getByText("Añadir lector", { exact: true }).click();
   await page.getByLabel("Alias del lector").fill("Tucán");
+  await page.getByLabel(/Este lector es ficticio/).check();
   await page.getByRole("button", { name: "Guardar lector" }).click();
   await expect(
     material.getByLabel("Destinatario de esta asignación"),

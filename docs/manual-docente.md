@@ -1,0 +1,23 @@
+# Guía pública para docentes del piloto
+
+Practica con alias, materiales y resultados ficticios hasta que la institución y el titular del servicio hayan autorizado el tratamiento de expedientes reales. Utiliza tu cuenta de persona adulta para preparar y revisar las actividades del grupo a tu cargo.
+
+## Preparar el grupo
+
+1. Acepta la invitación del colegio con la cuenta adulta del correo invitado. Para obtener una cuenta nueva, sigue la invitación de alta del equipo. En **Mi espacio lector**, el código de espacio incorpora esa cuenta al colegio. [Cuenta de acompañante](https://lee-contigo-ia-tau.vercel.app/cuenta)
+2. Selecciona el colegio y pulsa **Abrir el aula de lectura**. En **Crear grupo o curso**, introduce un nombre y un curso de ejemplo. El grupo que creas queda a tu cargo. En **Editar grupo** puedes corregir nombre o curso. La dirección puede asignarte un grupo ya existente.
+3. En **Añadir lector**, elige un alias inventado, la etapa y tu grupo. Confirma el carácter ficticio del perfil. Un perfil activo ocupa una plaza. Si el colegio alcanzó su cupo, consulta a quien administra el piloto antes de archivar o crear perfiles.
+
+## Asignar y revisar una lectura
+
+En **Preparar una actividad**, selecciona un lector o **Grupo completo**. La asignación por grupo alcanza a los perfiles activos en ese momento. Si más tarde entra otro lector, vuelve a asignar el material al grupo. Los avances ya registrados se mantienen.
+
+Puedes adaptar una lectura de ejemplo, escribir un fragmento, usar un archivo de texto UTF-8 o extraer en el navegador una página de PDF con texto seleccionable. Revisa el contenido y confirma los derechos para tus destinatarios. Escribe una pregunta, tres opciones distintas y una pista que lleve al lector de vuelta al texto. **Solo guardar en mi biblioteca** permite prepararlo antes de asignarlo. [Alcance y límites de los materiales](aprendizaje-beta.md)
+
+Desde **Ver progreso**, genera un código para cada lector y entrégalo individualmente. Si se sospecha que se compartió uno, genera otro. El código anterior y su sesión infantil dejan de funcionar. [Entrada individual](https://lee-contigo-ia-tau.vercel.app/aprender)
+
+El resumen del grupo muestra cuántas actividades se han terminado. En el perfil puedes distinguir entre la respuesta al primer intento, la que llegó tras una pista y la actividad que conviene releer. En **Plan y avance semanal** registra por separado una observación, como si la persona pudo explicar una palabra con sus propias palabras. Descarga el CSV del perfil o el resumen de tus lectores cuando necesites comentar una práctica con el titular.
+
+## Si cambia la persona a cargo
+
+Pide a la dirección que use **Editar grupo** para asignarlo al nuevo docente. Los resultados, las tareas y la pertenencia al grupo se conservan. El nuevo responsable debe emitir códigos de estudiante. Si se retira tu membresía, termina tu acceso al colegio. El titular mantiene la colección del espacio y puede retirar textos que ya no deban circular. Para soporte, usa **administracion@novvinapp.com** y evita adjuntar credenciales o expedientes.

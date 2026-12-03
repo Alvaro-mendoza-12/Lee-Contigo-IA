@@ -1,0 +1,43 @@
+[
+  {
+    "at": "2028-01-31T12:00:00.000Z",
+    "op": "quote",
+    "order": "TEST-PED-01",
+    "client": "TEST-FAM-01",
+    "plan": "family-month",
+    "quantity": 1
+  },
+  {
+    "at": "2028-01-31T12:01:00.000Z",
+    "op": "confirm",
+    "order": "TEST-PED-01",
+    "ref": "TEST-CONC-01",
+    "currency": "PEN",
+    "amountMinor": 1990
+  },
+  {
+    "at": "2028-01-31T12:01:01.000Z",
+    "op": "receipt",
+    "order": "TEST-PED-01",
+    "ref": "TEST-CONST-01"
+  },
+  {
+    "at": "2028-02-10T12:00:00.000Z",
+    "op": "refund",
+    "order": "TEST-PED-01",
+    "ref": "TEST-DEV-01",
+    "currency": "PEN",
+    "amountMinor": 500
+  },
+  {
+    "at": "2028-02-28T09:00:00.000Z",
+    "op": "quote",
+    "order": "TEST-PED-02",
+    "client": "TEST-FAM-01",
+    "plan": "family-month",
+    "quantity": 1,
+    "previous": "TEST-PED-01"
+  },
+  { "at": "2028-02-28T09:01:00.000Z", "op": "cancel", "order": "TEST-PED-02" },
+  { "at": "2028-02-29T12:01:00.000Z", "op": "inspect", "order": "TEST-PED-01" }
+]

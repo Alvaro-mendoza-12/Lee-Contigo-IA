@@ -42,7 +42,8 @@ export default function SchoolsPage() {
         </ul>
         <p>
           La propuesta está pensada para cuarto de primaria y hasta 25 lectores
-          por aula. Los niños leen como visitantes.
+          por aula. Los niños leen como visitantes. El equipo docente puede
+          ensayar el panel con perfiles ficticios durante esta beta.
         </p>
       </section>
       <SchoolProposal contact={supportEmail} />

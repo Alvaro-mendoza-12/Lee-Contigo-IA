@@ -19,6 +19,7 @@ import {
   migrateLearningLibrary,
 } from "./learning.mjs";
 import { accountMailer } from "./mail.mjs";
+import { initializeProfilePrivacy } from "./profile-privacy.mjs";
 
 const derive = promisify(scrypt);
 const kdf = { N: 32768, r: 8, p: 3, maxmem: 48 * 1024 * 1024 };
@@ -68,17 +69,23 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 3) return;
-    if (marker === appId && version === 2) {
-      migrateLearningLibrary(db);
+    if (marker === appId && version === 4) return;
+    if (marker === appId && (version === 3 || version === 2)) {
+      if (version === 2) migrateLearningLibrary(db);
       initializePilots(db);
-      db.exec("PRAGMA user_version = 3");
+      initializeProfilePrivacy(db);
+      // Earlier membership invitations could outlive the term during which they were issued.
+      db.exec(
+        "DELETE FROM workspace_invitations WHERE workspace_id IN (SELECT workspace_id FROM workspace_access_terms)",
+      );
+      db.exec("PRAGMA user_version = 4");
       return;
     }
     if (marker === appId && version === 1) {
       initializeWorkspaces(db);
       initializeLearning(db);
-      db.exec("PRAGMA user_version = 3");
+      initializeProfilePrivacy(db);
+      db.exec("PRAGMA user_version = 4");
       return;
     }
     if (
@@ -112,7 +119,8 @@ function initialize(db) {
     `);
     initializeWorkspaces(db);
     initializeLearning(db);
-    db.exec("PRAGMA user_version = 3");
+    initializeProfilePrivacy(db);
+    db.exec("PRAGMA user_version = 4");
   });
   db.exec("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON");
 }
@@ -365,6 +373,22 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       });
       if (action === "learning")
         return learning.adult(subject, body.operation, body.input);
+      if (body.operation === "export-account") {
+        return transaction(db, () => ({
+          version: 1,
+          account: db
+            .prepare(
+              "SELECT email,adult_declared_at AS adultDeclaredAt FROM accounts WHERE id=?",
+            )
+            .get(subject),
+          memberships: db
+            .prepare(
+              `SELECT w.name,w.kind,m.role FROM workspace_members m
+            JOIN workspaces w ON w.id=m.workspace_id WHERE m.subject=? ORDER BY w.name,w.id`,
+            )
+            .all(subject),
+        }));
+      }
       if (body.operation !== "invite")
         return commercial.execute(subject, body.operation, body.input);
       if (!body.input || typeof body.input !== "object")
@@ -414,13 +438,39 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
   function erase(address) {
     const email = normalizeEmail(address);
     return transaction(db, () => {
-      commercial.forget(email, account.get(email)?.id);
+      const subject = account.get(email)?.id;
+      commercial.forget(email, subject);
       db.prepare("DELETE FROM codes WHERE email=?").run(email);
       db.prepare("DELETE FROM accounts WHERE email=?").run(email);
-      for (const action of ["login", "register", "recover"])
+      for (const action of ["login", "register", "recover", "mail-to"])
         db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
           digest(action + ":" + email).toString("hex"),
         );
+      if (subject)
+        db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
+          digest("mail-sender:" + subject).toString("hex"),
+        );
+    });
+  }
+  function correctEmail(oldAddress, newAddress) {
+    const previous = normalizeEmail(oldAddress);
+    const next = normalizeEmail(newAddress);
+    return transaction(db, () => {
+      const current = account.get(previous);
+      if (!current || previous === next || account.get(next))
+        throw new IdentityError(409, "account_unavailable");
+      for (const email of [previous, next]) {
+        db.prepare("DELETE FROM codes WHERE email=?").run(email);
+        db.prepare("DELETE FROM enrollment_codes WHERE email=?").run(email);
+        db.prepare("DELETE FROM workspace_invitations WHERE email=?").run(
+          email,
+        );
+      }
+      db.prepare("UPDATE accounts SET email=? WHERE id=?").run(
+        next,
+        current.id,
+      );
+      db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
     });
   }
   function revokeRestoredAccess() {
@@ -487,12 +537,14 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     execute,
     issue,
     erase,
+    correctEmail,
     revokeRestoredAccess,
     prune,
     setSuspension: commercial.setSuspension,
     transferOwner: commercial.transferOwner,
     pendingOrders,
     grantPilot: commercial.grantPilot,
+    revokePilot: commercial.revokePilot,
     pilots: commercial.pilots,
     ledger,
     overview,

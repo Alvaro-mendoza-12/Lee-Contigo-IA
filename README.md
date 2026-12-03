@@ -4,6 +4,8 @@ Plataforma de lectura acompañada para familias y colegios. El catálogo nació 
 
 ## Beta de lectura acompañada
 
+La **Beta 1.0** admite ensayos de espacios privados con perfiles ficticios. El informe relaciona cada capacidad con sus pruebas y distingue qué falta para trabajar con expedientes reales o vender. [Informe final de cierre](docs/cierre-beta-1.0.md) · [Versión publicada y commit](https://lee-contigo-ia-tau.vercel.app/api/version)
+
 Para conocer la versión publicada de la rama `preproducción`, abre el recorrido en Vercel. Presenta una actividad de ejemplo desde el punto de vista del lector, su familia y el colegio. Se puede visitar sin invitación. [Ver el recorrido de la beta](https://lee-contigo-ia-tau.vercel.app/recorrido)
 
 El catálogo y la práctica se abren como visitante. En **Acompañar**, la familia o el docente puede retomar una lectura de este navegador y conversar sobre un pasaje. **Cuenta de adulto** utiliza el servicio de identidad propio de LeeContigo, con registro por invitación, recuperación y sesiones revocables de 30 minutos. Con una sesión se pueden crear cuentos y usar los proveedores configurados de pistas, imágenes y voz. En la biblioteca abierta, los marcadores y libros creados permanecen en el dispositivo compartido. Las actividades con licencia se guardan por lector en el servidor. La instalación del servicio y las altas se explican en [Administración de cuentas](docs/cuentas-beta.md).

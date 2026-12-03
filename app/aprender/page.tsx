@@ -81,6 +81,16 @@ export default async function LearningRoom({
           <LiveLibrary key={work.revision} revision={work.revision}>
             <section className={styles.card}>
               <h2>Mis actividades</h2>
+              {work.tasks.length > 0 && (
+                <p>
+                  {work.tasks.filter((t) => t.completedAt !== null).length} de{" "}
+                  {work.tasks.length}{" "}
+                  {work.tasks.length === 1
+                    ? "lectura terminada"
+                    : "lecturas terminadas"}
+                  .
+                </p>
+              )}
               {work.tasks.length ? (
                 <ul className={styles.roster}>
                   {work.tasks.map((t) => (
@@ -94,7 +104,11 @@ export default async function LearningRoom({
                       </Link>
                       <small>
                         {t.completedAt
-                          ? "Terminada"
+                          ? t.understood
+                            ? t.attempts === 1
+                              ? "Resuelta al primer intento"
+                              : "Resuelta con una pista"
+                            : "Para releer juntos"
                           : t.attempts
                             ? "En práctica"
                             : "Para leer"}

@@ -29,20 +29,27 @@ try {
   if (!(
     (args.length === 1 && ["invite", "recover"].includes(action)) ||
     (args.length === 2 &&
-      ["erase", "revoke-restored"].includes(action) &&
+      ["erase", "revoke-restored", "correct-email"].includes(action) &&
       args[1] === "--confirm")
   )) {
     throw new Error(
-      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm | revoke-restored --confirm",
+      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm | correct-email --confirm | revoke-restored --confirm",
     );
   }
   process.umask(0o077);
+  if (action === "correct-email" && process.stdin.isTTY)
+    throw new Error(
+      "Uso: correct-email --confirm recibe un objeto JSON por entrada estándar.",
+    );
   const address = action === "revoke-restored" ? null : await readEmail();
   const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
   try {
     if (action === "revoke-restored") accounts.revokeRestoredAccess();
     else if (action === "erase") accounts.erase(address);
-    else process.stdout.write(accounts.issue(action, address) + "\n");
+    else if (action === "correct-email") {
+      const pair = JSON.parse(address);
+      accounts.correctEmail(pair.previous, pair.next);
+    } else process.stdout.write(accounts.issue(action, address) + "\n");
   } finally {
     accounts.close();
   }

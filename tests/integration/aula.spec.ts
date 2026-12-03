@@ -16,6 +16,7 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
   await page.getByText("Añadir lector", { exact: true }).click();
   await page.getByLabel("Alias del lector").fill("Colibrí");
+  await page.getByLabel(/Este lector es ficticio/).check();
   await page.getByRole("button", { name: "Guardar lector" }).click();
   await expect(
     page.getByRole("heading", { name: "Preparar una actividad" }),
@@ -160,6 +161,39 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   expect(csv.status()).toBe(200);
   expect(csv.headers()["cache-control"]).toContain("no-store");
   expect(await csv.text()).toContain('"Colibrí","El puente del cuaderno"');
+  await page.goto(reportUrl);
+  await page
+    .getByText("Privacidad y corrección del perfil", { exact: true })
+    .click();
+  await page.getByLabel("Alias corregido").fill("Copito");
+  await page.getByRole("button", { name: "Guardar alias corregido" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Progreso de Copito" }),
+  ).toBeVisible();
+  const recordUrl = await page
+    .getByRole("link", { name: /Descargar expediente/ })
+    .getAttribute("href");
+  expect(recordUrl).toBeTruthy();
+  const record = await page.request.get(recordUrl!);
+  expect(record.status()).toBe(200);
+  expect(record.headers()["cache-control"]).toContain("no-store");
+  const data = await record.json();
+  expect(data.profile.alias).toBe("Copito");
+  expect(data.goals[0].target).toBe(2);
+  expect(data.observations[0].support).toBe("independiente");
+  await page.getByText("Gestionar perfil", { exact: true }).click();
+  await page.getByRole("button", { name: "Archivar lector" }).click();
+  await expect(
+    page.getByRole("button", { name: "Reactivar lector" }),
+  ).toBeVisible();
+  await page.getByLabel(/Confirmo que quiero eliminar/).check();
+  await page
+    .getByRole("button", { name: "Eliminar perfil y progreso" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Progreso de Copito" }),
+  ).toHaveCount(0);
+  expect((await page.request.get(recordUrl!)).status()).toBe(404);
   expect(
     (await page.context().cookies()).find(
       (c) => c.name === "leecontigo-estudiante",

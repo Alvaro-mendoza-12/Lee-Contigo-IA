@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { DatabaseSync } from "node:sqlite";
+import { randomUUID } from "node:crypto";
 import {
   createLearning,
   initializeLearning,
@@ -63,6 +64,7 @@ function fixture(t: TestContext) {
     args: Record<string, unknown> = {},
   ) {
     return learning.adult(user, op, {
+      ...(op === "profile" ? { synthetic: true } : {}),
       ...args,
       workspaceId: ws,
     }) as unknown as {
@@ -96,6 +98,8 @@ function fixture(t: TestContext) {
   }
   return {
     db,
+    commercial,
+    space,
     adult,
     child,
     advance: (ms: number) => {
@@ -103,6 +107,92 @@ function fixture(t: TestContext) {
     },
   };
 }
+for (const transition of ["revocation", "suspension", "expiry"]) {
+  test(
+    "las invitaciones y accesos infantiles anteriores no reviven después de " +
+      transition,
+    (t) => {
+      const { adult, child, commercial, advance } = fixture(t);
+      const workspaceId = "casa";
+      const a = adult("titular", workspaceId, "profile", {
+        alias: "Nube",
+        level: "inicial",
+      }).id;
+      const b = adult("titular", workspaceId, "profile", {
+        alias: "Cielo",
+        level: "inicial",
+      }).id;
+      const original = commercial.license(workspaceId);
+      if (transition === "expiry") advance(30 * 86_400_000 - 1000);
+      const invite = commercial.execute("titular", "invite", {
+        workspaceId,
+        email: "ajeno@example.test",
+        role: "guardian",
+      });
+      const code = adult("titular", workspaceId, "entry", {
+        profileId: a,
+      }).code;
+      const token = child(
+        adult("titular", workspaceId, "entry", { profileId: b }).code,
+        "enter",
+      ).studentToken;
+      const renewed = {
+        workspaceId,
+        reference: "NUEVO",
+        days: 7,
+        seats: 3,
+        operator: "CONTROL",
+      };
+      if (transition === "suspension") {
+        commercial.setSuspension(workspaceId, true, "CONTROL");
+      } else if (transition === "revocation") {
+        commercial.revokePilot({
+          workspaceId,
+          reference: "PILOT-CASA",
+          operator: "CONTROL",
+        });
+      } else {
+        assert.equal(invite.expiresAt, original.endsAt);
+        advance(1000);
+      }
+      assert.equal(commercial.license(workspaceId).active, false);
+      const assertClosed = () => {
+        assert.throws(
+          () => commercial.execute("ajeno", "accept", { code: invite.code }),
+          /invalid_code/,
+        );
+        assert.throws(() => child(code, "enter"), /invalid_credentials/);
+        assert.throws(
+          () => child(token, "student-work"),
+          /invalid_credentials/,
+        );
+      };
+      assertClosed();
+      if (transition === "suspension")
+        commercial.setSuspension(workspaceId, false, "CONTROL");
+      else commercial.grantPilot(renewed);
+      assertClosed();
+      assert.equal(commercial.license(workspaceId).used, 2);
+      assert.equal(commercial.license("otra").active, transition !== "expiry");
+      assert.ok(
+        child(
+          adult("titular", workspaceId, "entry", { profileId: a }).code,
+          "enter",
+        ).studentToken,
+      );
+      const fresh = commercial.execute("titular", "invite", {
+        workspaceId,
+        email: "ajeno@example.test",
+        role: "guardian",
+      });
+      assert.equal(
+        commercial.execute("ajeno", "accept", { code: fresh.code }).workspaceId,
+        workspaceId,
+      );
+    },
+  );
+}
+
 const material = {
   title: "El nido de hojas",
   passage:
@@ -114,6 +204,398 @@ const material = {
   level: "inicial",
   rights: true,
 };
+
+test("una docente de dos colegios mantiene separados grupos, expedientes, materiales y sesiones", (t) => {
+  const { adult, child, commercial, space } = fixture(t);
+  const secondSchool = "colegio-dos";
+  space(secondSchool, "school", "ajeno");
+  const invite = commercial.execute("ajeno", "invite", {
+    workspaceId: secondSchool,
+    email: "uno@example.test",
+    role: "teacher",
+  });
+  commercial.execute("uno", "accept", { code: invite.code });
+  const activity = (ws: string, alias: string) => {
+    const groupId = adult("uno", ws, "group", {
+      name: "Aula",
+      course: "Lectura",
+    }).id;
+    const profileId = adult("uno", ws, "profile", {
+      alias,
+      level: "fluidez",
+      groupId,
+    }).id;
+    const materialId = adult("uno", ws, "assign", {
+      ...material,
+      title: alias,
+      groupId,
+    }).materialId;
+    const token = child(
+      adult("uno", ws, "entry", { profileId }).code,
+      "enter",
+    ).studentToken;
+    const taskId = child(token, "student-work").activity.id;
+    return { groupId, profileId, materialId, token, taskId };
+  };
+  const first = activity("colegio", "Ceiba"),
+    second = activity(secondSchool, "Pino");
+  for (const [ws, local, other] of [
+    ["colegio", first, second],
+    [secondSchool, second, first],
+  ] as const) {
+    assert.deepEqual(
+      adult("uno", ws, "dashboard").profiles.map((p) => p.id),
+      [local.profileId],
+    );
+    for (const operation of ["report", "weekly-report", "entry"]) {
+      assert.throws(
+        () => adult("uno", ws, operation, { profileId: other.profileId }),
+        { status: 404 },
+      );
+    }
+    assert.throws(
+      () => adult("uno", ws, "material", { materialId: other.materialId }),
+      { status: 404 },
+    );
+    assert.throws(
+      () =>
+        adult("uno", ws, "reuse-material", {
+          materialId: local.materialId,
+          groupId: other.groupId,
+          rights: true,
+        }),
+      { status: 404 },
+    );
+    assert.throws(
+      () =>
+        child(local.token, "submit", {
+          taskId: other.taskId,
+          choice: 0,
+          revision: 0,
+        }),
+      { status: 404 },
+    );
+    assert.equal(child(local.token, "student-work").activity.attempts, 0);
+    assert.equal(commercial.license(ws).used, 1);
+  }
+});
+
+test("los derechos de un lector se limitan al titular y la revisión no convierte perfiles antiguos en expedientes reales", (t) => {
+  const { db, adult, child } = fixture(t);
+  for (const synthetic of [false, undefined, "true"]) {
+    assert.throws(
+      () =>
+        adult("titular", "casa", "profile", {
+          alias: "Muestra",
+          level: "fluidez",
+          synthetic,
+        }),
+      /synthetic_required/,
+    );
+  }
+  const p = adult("titular", "casa", "profile", {
+    alias: "Nube",
+    level: "fluidez",
+  }).id;
+  adult("titular", "casa", "assign", { profileId: p, ...material });
+  const code = adult("titular", "casa", "entry", { profileId: p }).code;
+  const token = child(code, "enter").studentToken;
+  db.prepare(
+    "UPDATE learning_profiles SET synthetic_declared_at=NULL,synthetic_declared_by=NULL WHERE id=?",
+  ).run(p);
+  assert.throws(() => child(token, "student-work"), /invalid_credentials/);
+  assert.throws(
+    () => adult("titular", "casa", "entry", { profileId: p }),
+    /synthetic_required/,
+  );
+  assert.throws(
+    () =>
+      adult("uno", "casa", "confirm-synthetic", {
+        profileId: p,
+        synthetic: true,
+      }),
+    /forbidden/,
+  );
+  adult("titular", "casa", "confirm-synthetic", {
+    profileId: p,
+    synthetic: true,
+  });
+  assert.throws(() => child(token, "student-work"), /invalid_credentials/);
+  adult("titular", "casa", "rectify-alias", { profileId: p, alias: "Sol" });
+  const first = child(
+    adult("titular", "casa", "entry", { profileId: p }).code,
+    "enter",
+  ).studentToken;
+  child(first, "submit", {
+    taskId: child(first, "student-work").activity.id,
+    revision: 0,
+    choice: 0,
+  });
+  db.prepare("INSERT INTO reading_week_targets VALUES(?,?,?)").run(
+    p,
+    "2025-01-06",
+    3,
+  );
+  db.prepare("INSERT INTO reading_week_observations VALUES(?,?,?,?)").run(
+    p,
+    "2025-01-06",
+    "evidencia",
+    "juntos",
+  );
+  const snapshot = adult("titular", "casa", "export-profile", {
+    profileId: p,
+  }) as unknown as {
+    profile: { alias: string };
+    activities: { understood: number }[];
+    goals: { week: string }[];
+    observations: { support: string }[];
+  };
+  assert.equal(snapshot.profile.alias, "Sol");
+  assert.equal(snapshot.activities[0].understood, 1);
+  assert.equal(snapshot.goals[0].week, "2025-01-06");
+  assert.equal(snapshot.observations[0].support, "juntos");
+  for (const operation of [
+    "export-profile",
+    "rectify-alias",
+    "delete-profile",
+  ]) {
+    assert.throws(
+      () =>
+        adult("ajeno", "otra", operation, {
+          profileId: p,
+          alias: "Otro",
+          confirm: true,
+        }),
+      /not_found/,
+    );
+    assert.throws(
+      () =>
+        adult("uno", "casa", operation, {
+          profileId: p,
+          alias: "Otro",
+          confirm: true,
+        }),
+      /forbidden|not_found/,
+    );
+  }
+  adult("titular", "casa", "archive", { profileId: p });
+  adult("titular", "casa", "delete-profile", { profileId: p, confirm: true });
+  assert.throws(
+    () => adult("titular", "casa", "export-profile", { profileId: p }),
+    /not_found/,
+  );
+  assert.throws(() => child(first, "student-work"), /invalid_credentials/);
+  for (const table of [
+    "learning_tasks",
+    "reading_week_targets",
+    "reading_week_observations",
+  ])
+    assert.equal(
+      db
+        .prepare("SELECT COUNT(*) AS n FROM " + table + " WHERE profile_id=?")
+        .get(p)?.n,
+      0,
+    );
+});
+
+test("reintentar altas con el mismo identificador conserva una sola plaza y un solo grupo", (t) => {
+  const { adult, db } = fixture(t);
+  const groupInput = {
+    name: "Patio",
+    course: "Lengua",
+    creationId: randomUUID(),
+  };
+  const groupId = adult("uno", "colegio", "group", groupInput).id;
+  assert.equal(adult("uno", "colegio", "group", groupInput).id, groupId);
+  assert.throws(
+    () => adult("uno", "colegio", "group", { ...groupInput, name: "Otro" }),
+    { status: 409 },
+  );
+  const input = { alias: "Pino", level: "inicial", creationId: randomUUID() };
+  const profileId = adult("titular", "casa", "profile", input).id;
+  for (const alias of ["Luna", "Nube"])
+    adult("titular", "casa", "profile", { alias, level: "fluidez" });
+  assert.equal(adult("titular", "casa", "profile", input).id, profileId);
+  assert.throws(
+    () => adult("titular", "casa", "profile", { ...input, alias: "Otro" }),
+    { status: 409 },
+  );
+  assert.notEqual(adult("ajeno", "otra", "profile", input).id, profileId);
+  assert.equal(
+    db
+      .prepare(
+        "SELECT count(*) n FROM learning_profiles WHERE workspace_id='casa'",
+      )
+      .get()?.n,
+    3,
+  );
+});
+
+test("cambiar el docente conserva grupo y resultados, invalida sus códigos y respeta las otras instituciones", (t) => {
+  const { adult, child, commercial } = fixture(t),
+    ws = "colegio";
+  const groupId = adult("uno", ws, "group", {
+    name: "Patio",
+    course: "Lengua",
+  }).id;
+  const profileId = adult("uno", ws, "profile", {
+    alias: "Luna",
+    level: "inicial",
+    groupId,
+  }).id;
+  const pending = adult("uno", ws, "profile", {
+    alias: "Pino",
+    level: "inicial",
+    groupId,
+  }).id;
+  const { materialId } = adult("uno", ws, "assign", { ...material, groupId });
+  const token = child(
+    adult("uno", ws, "entry", { profileId }).code,
+    "enter",
+  ).studentToken;
+  const code = adult("uno", ws, "entry", { profileId: pending }).code;
+  const task = child(token, "student-work").activity.id;
+  child(token, "submit", { choice: 1, revision: 0, taskId: task });
+  const update = {
+    groupId,
+    name: "Limonero",
+    course: "Lectura",
+    responsible: "dos",
+  };
+  assert.throws(() => adult("uno", ws, "update-group", update), {
+    status: 403,
+  });
+  assert.throws(() => adult("dos", ws, "update-group", update), {
+    status: 404,
+  });
+  assert.throws(
+    () =>
+      adult("titular", ws, "update-group", { ...update, responsible: "ajeno" }),
+    { status: 403 },
+  );
+  adult("titular", ws, "update-group", update);
+  assert.throws(() => child(token, "student-work"), { status: 401 });
+  assert.throws(() => child(code, "enter"), { status: 401 });
+  assert.throws(() => adult("uno", ws, "report", { profileId }), {
+    status: 404,
+  });
+  assert.equal(adult("dos", ws, "report", { profileId }).tasks[0].attempts, 1);
+  const newToken = child(
+    adult("dos", ws, "entry", { profileId }).code,
+    "enter",
+  ).studentToken;
+  adult("titular", ws, "update-group", update);
+  assert.equal(child(newToken, "student-work").activity.id, task);
+  child(newToken, "submit", { choice: 0, revision: 1, taskId: task });
+  commercial.execute("titular", "remove-member", {
+    workspaceId: ws,
+    subject: "uno",
+  });
+  assert.throws(() => adult("uno", ws, "dashboard"), { status: 403 });
+  const invite = commercial.execute("titular", "invite", {
+    workspaceId: ws,
+    role: "teacher",
+    email: "uno@example.test",
+  });
+  commercial.execute("uno", "accept", { code: invite.code });
+  assert.equal(adult("uno", ws, "dashboard").profiles.length, 0);
+  assert.throws(() => adult("uno", ws, "material", { materialId }), {
+    status: 404,
+  });
+  assert.equal(
+    adult("titular", ws, "material", { materialId }).material.passage,
+    material.passage,
+  );
+  assert.equal(
+    adult("dos", ws, "report", { profileId }).tasks[0].understood,
+    1,
+  );
+});
+
+test("la transferencia del titular y la baja de cuenta cierran credenciales infantiles antiguas sin borrar trabajos", (t) => {
+  const { db, adult, child, commercial } = fixture(t),
+    ws = "colegio";
+  const groupId = adult("dos", ws, "group", {
+    name: "Patio",
+    course: "Lengua",
+  }).id;
+  const profileId = adult("dos", ws, "profile", {
+    alias: "Nube",
+    level: "fluidez",
+    groupId,
+  }).id;
+  adult("dos", ws, "assign", { ...material, profileId });
+  const token = child(
+    adult("titular", ws, "entry", { profileId }).code,
+    "enter",
+  ).studentToken;
+  const taskId = child(token, "student-work").activity.id;
+  child(token, "submit", { taskId, choice: 0, revision: 0 });
+  const invitation = commercial.execute("titular", "invite", {
+    workspaceId: ws,
+    email: "ajeno@example.test",
+    role: "teacher",
+  });
+  const other = adult("titular", "casa", "profile", {
+    alias: "Sol",
+    level: "inicial",
+  }).id;
+  const homeToken = child(
+    adult("titular", "casa", "entry", { profileId: other }).code,
+    "enter",
+  ).studentToken;
+  commercial.transferOwner(ws, "uno@example.test", "operador-ficticio");
+  assert.throws(() => child(token, "student-work"), { status: 401 });
+  assert.throws(
+    () => commercial.execute("ajeno", "accept", { code: invitation.code }),
+    { status: 400 },
+  );
+  assert.throws(() => adult("titular", ws, "report", { profileId }), {
+    status: 404,
+  });
+  assert.equal(
+    adult("uno", ws, "report", { profileId }).tasks[0].understood,
+    1,
+  );
+  assert.equal(child(homeToken, "student-work").tasks.length, 0);
+  const teacherToken = child(
+    adult("dos", ws, "entry", { profileId }).code,
+    "enter",
+  ).studentToken;
+  commercial.forget("dos@example.test", "dos");
+  db.prepare("DELETE FROM accounts WHERE id=?").run("dos");
+  assert.throws(() => child(teacherToken, "student-work"), { status: 401 });
+  assert.equal(
+    adult("uno", ws, "report", { profileId }).tasks[0].understood,
+    1,
+  );
+});
+
+test("al volver después de recibir otra lectura se retoma la que tenía un intento y su pista", (t) => {
+  const { adult, child } = fixture(t);
+  const profileId = adult("titular", "casa", "profile", {
+    alias: "Río",
+    level: "fluidez",
+  }).id;
+  adult("titular", "casa", "assign", { ...material, profileId });
+  const enter = () =>
+    child(adult("titular", "casa", "entry", { profileId }).code, "enter")
+      .studentToken;
+  const first = enter(),
+    taskId = child(first, "student-work").activity.id;
+  child(first, "submit", { taskId, choice: 1, revision: 0 });
+  adult("titular", "casa", "assign", {
+    ...material,
+    title: "Lectura nueva",
+    profileId,
+  });
+  const resumed = enter(),
+    work = child(resumed, "student-work");
+  assert.equal(work.activity.id, taskId);
+  assert.equal(work.activity.hint, material.hint);
+  child(resumed, "submit", { taskId, choice: 0, revision: 1 });
+  assert.notEqual(child(resumed, "student-work").activity.id, taskId);
+});
 
 test("la biblioteca prepara una vez, reutiliza por destinatario y mantiene privadas las colecciones de adultos", (t) => {
   const { db, adult } = fixture(t);
@@ -474,7 +956,7 @@ test("rotación, caducidad de plaza y baja revocan accesos; archivar y restaurar
     "enter",
   ).studentToken;
   advance(1_001);
-  assert.throws(() => child(live, "student-work"), { status: 403 });
+  assert.throws(() => child(live, "student-work"), { status: 401 });
   adult("titular", "casa", "archive", { profileId });
   adult("titular", "casa", "delete-profile", { profileId, confirm: true });
   assert.throws(() => adult("titular", "casa", "report", { profileId }), {

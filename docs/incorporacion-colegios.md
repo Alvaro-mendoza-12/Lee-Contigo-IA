@@ -1,0 +1,16 @@
+# Incorporación de un colegio al piloto ficticio
+
+Guía pública para quien coordina una demostración con la dirección y un docente. El objetivo es comprobar el recorrido institucional con datos inventados antes de cualquier eventual autorización de expedientes reales.
+
+| Momento               | Quién actúa                       | Acción y evidencia que se puede comprobar                                                                                                                                                                |
+| --------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Antes de la reunión   | Dirección y equipo del piloto     | Acordar contacto adulto, cupos, vigencia, docentes de prueba y fecha de revisión. Confirmar que las actividades sean originales o autorizadas y empleen perfiles ficticios.                              |
+| Alta del centro       | Dirección                         | Entrar con invitación asistida, crear el espacio de tipo colegio y solicitar las plazas gratuitas. Mostrar el cupo y su vencimiento en el panel.                                                         |
+| Incorporación docente | Dirección y docente               | Preparar invitación al correo adulto verificado y aceptarla en la cuenta correspondiente. Abrir el aula y crear un grupo de ejemplo.                                                                     |
+| Primera asignación    | Docente                           | Crear perfiles ficticios, comprobar la ocupación y asignar al grupo un fragmento con pregunta, opciones y pista. Generar un código distinto por lector.                                                  |
+| Práctica guiada       | Adultos que representan al lector | Abrir la entrada de estudiantes con un código. En un perfil responder al primer intento y en otro volver al texto tras la pista. Confirmar que cada uno vea solamente sus actividades.                   |
+| Lectura de resultados | Docente y dirección               | Abrir los perfiles, contrastar los resultados e identificar la siguiente práctica. Comprobar que el CSV del docente contiene los lectores de sus grupos.                                                 |
+| Cambio de responsable | Dirección                         | Asignar el grupo a otro miembro o al titular y retirar el acceso del docente de prueba. Confirmar que el titular conserva los resultados y que el código infantil anterior ha dejado de funcionar.       |
+| Cierre                | Dirección y equipo del piloto     | Acordar la actuación sobre perfiles ficticios, exportaciones descargadas y vigencia. Registrar incidencias con el identificador del espacio y sin credenciales, archivos de menores o informes adjuntos. |
+
+El sitio permite explorar precios propuestos y conserva deshabilitado el pago. El soporte coordina concesión, renovación o retirada del piloto por **administracion@novvinapp.com**. [Propuesta para colegios](https://lee-contigo-ia-tau.vercel.app/colegios) · [Manual de dirección](manual-administracion-institucional.md) · [Manual docente](manual-docente.md)

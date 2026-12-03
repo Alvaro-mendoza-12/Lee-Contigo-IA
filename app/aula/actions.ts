@@ -17,6 +17,7 @@ export async function updateLearning(
   if (
     ![
       "group",
+      "update-group",
       "profile",
       "transfer",
       "level",
@@ -24,6 +25,8 @@ export async function updateLearning(
       "archive",
       "restore",
       "delete-profile",
+      "rectify-alias",
+      "confirm-synthetic",
       "assign",
       "reuse-material",
       "withdraw-material",
@@ -34,6 +37,7 @@ export async function updateLearning(
   for (const key of [
     "alias",
     "groupId",
+    "creationId",
     "level",
     "profileId",
     "responsible",
@@ -44,6 +48,8 @@ export async function updateLearning(
     if (form.has(key)) input[key] = value(key);
   if (operation === "delete-profile" || operation === "withdraw-material")
     input.confirm = form.get("confirm") === "on";
+  if (operation === "profile" || operation === "confirm-synthetic")
+    input.synthetic = form.get("synthetic") === "on";
   if (operation === "assign" && value("target") === "library")
     operation = "save-material";
   if (operation === "assign" || operation === "reuse-material") {
@@ -95,6 +101,11 @@ export async function updateLearning(
   const response = await adultServiceRequest("learning", { operation, input });
   const result = await response.json().catch(() => null);
   if (!response.ok) {
+    if (result?.error === "synthetic_required")
+      return {
+        message:
+          "La beta admite únicamente perfiles ficticios. El titular puede revisar un perfil anterior desde su ficha.",
+      };
     if (response.status === 401)
       return {
         message: "Tu sesión terminó. Vuelve a entrar con tu cuenta de adulto.",

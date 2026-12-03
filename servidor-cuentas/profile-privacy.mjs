@@ -1,0 +1,43 @@
+// Existing profiles require an explicit review by the workspace owner.
+export function initializeProfilePrivacy(db) {
+  const columns = db.prepare("PRAGMA table_info(learning_profiles)").all();
+  if (columns.some((column) => column.name === "synthetic_declared_at")) return;
+  db.exec(`
+    ALTER TABLE learning_profiles ADD COLUMN synthetic_declared_at INTEGER;
+    ALTER TABLE learning_profiles ADD COLUMN synthetic_declared_by TEXT REFERENCES accounts(id) ON DELETE SET NULL;
+    UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
+      WHERE entry_hash IS NOT NULL OR session_hash IS NOT NULL;
+  `);
+}
+
+export function exportProfile(db, profile, workspaceId) {
+  const profileId = profile.id;
+  return {
+    version: 1,
+    profile: {
+      alias: profile.alias,
+      level: profile.level,
+      archived: Boolean(profile.archived),
+      syntheticDeclaredAt: profile.syntheticDeclaredAt,
+    },
+    activities: db
+      .prepare(
+        `
+      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt
+      FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
+      WHERE t.profile_id=? AND m.workspace_id=? ORDER BY t.rowid
+    `,
+      )
+      .all(profileId, workspaceId),
+    goals: db
+      .prepare(
+        "SELECT week_id AS week,target FROM reading_week_targets WHERE profile_id=? ORDER BY week_id",
+      )
+      .all(profileId),
+    observations: db
+      .prepare(
+        "SELECT week_id AS week,skill,support FROM reading_week_observations WHERE profile_id=? ORDER BY week_id,skill",
+      )
+      .all(profileId),
+  };
+}

@@ -62,6 +62,13 @@ export default function Privacy() {
           </p>
           <h2>Perfiles familiares y escolares</h2>
           <p>
+            La Beta 1.0 admite únicamente perfiles ficticios. Al crearlos, el
+            adulto confirma ese uso y queda constancia de la declaración y su
+            fecha. Un perfil antiguo requiere revisión del titular antes de
+            volver a practicar. Esta declaración sirve para la prueba técnica.
+            La incorporación de expedientes reales requiere otra autorización.
+          </p>
+          <p>
             Cuando un adulto crea un espacio con licencia, el servidor guarda
             sus miembros, plazas, concesiones de piloto y periodos de acceso. La
             muestra de pago funciona en el navegador. El adulto usa un alias
@@ -80,6 +87,30 @@ export default function Privacy() {
             adulto que atiende tu piloto. El buzón de soporte es{" "}
             <a href={supportLink("Privacidad en LeeContigo")}>{supportEmail}</a>
             .
+          </p>
+          <h2>Conservación y ejercicio de derechos</h2>
+          <p>
+            En Cuenta de acompañante puedes descargar tu correo, la fecha de
+            declaración de mayoría de edad y tus membresías. En el aula, el
+            titular puede corregir el alias y descargar las actividades, metas y
+            observaciones de un lector. Archivar conserva estos datos y libera
+            la plaza. Eliminar el perfil archivado borra su progreso en la base
+            activa.
+          </p>
+          <p>
+            Los códigos de estudiante vencen a los 15 minutos y su sesión dura
+            hasta 30 minutos. La licencia puede acortar estos tiempos. Al final
+            del ensayo, el titular revisa los perfiles ficticios y solicita la
+            baja de las cuentas que ya no necesita. Las copias restringidas
+            tienen su propio ciclo de conservación. Antes de volver a abrir una
+            copia se deben reaplicar las bajas posteriores.
+          </p>
+          <p>
+            El equipo verifica por un canal adulto la identidad y el alcance de
+            cada solicitud de acceso, rectificación, oposición o eliminación.
+            Escribe primero sin adjuntar expedientes. Las condiciones vigentes
+            del piloto se pueden consultar en{" "}
+            <Link href="/condiciones">Condiciones de la beta</Link>.
           </p>
           <p>
             Al retirar un material de la biblioteca privada se quita el texto y

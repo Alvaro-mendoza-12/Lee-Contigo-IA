@@ -1,5 +1,7 @@
 # LeeContigo como producto de lectura familiar y escolar
 
+Para el alcance efectivamente entregado, la matriz de los trece recorridos y las limitaciones operativas vigentes, consulta el [informe de cierre de Beta 1.0](cierre-beta-1.0.md).
+
 **Decisión del titular, 3 de diciembre de 2026.** Ofrecer una beta pública de lectura y licencias gratuitas de piloto para familias y colegios. Los precios y el pago se muestran para evaluar la propuesta comercial. El botón de pago está deshabilitado y el servidor rechaza pedidos monetarios nuevos. El catálogo se abre desde Internet. Vercel enlaza con las cuentas y el aula del servidor del operador mediante un nodo Tailscale exclusivo de LeeContigo. El contacto de soporte es administracion@novvinapp.com. Para medir aprendizaje y uso hay un plan semanal por lector y un registro de cohortes. Confirmar pagos y renovaciones de clientes exigirá una futura autorización comercial.
 
 ### Alcance disponible tras el piloto inicial

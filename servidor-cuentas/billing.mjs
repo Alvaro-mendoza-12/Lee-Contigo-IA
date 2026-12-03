@@ -27,6 +27,7 @@ try {
       "pending",
       "ledger",
       "grant-pilot",
+      "revoke-pilot",
       "pilots",
       "suspend",
       "resume",
@@ -45,6 +46,7 @@ try {
     else if (action === "pending") result = store.pendingOrders();
     else if (action === "ledger") result = store.ledger();
     else if (action === "grant-pilot") result = store.grantPilot(input);
+    else if (action === "revoke-pilot") result = store.revokePilot(input);
     else if (action === "pilots") result = store.pilots();
     else if (action === "transfer-owner")
       result = store.transferOwner(
