@@ -8,8 +8,16 @@ import {
 import { isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
-import { initializeWorkspaces, createWorkspaces } from "./workspaces.mjs";
-import { initializeLearning, createLearning } from "./learning.mjs";
+import {
+  initializeWorkspaces,
+  createWorkspaces,
+  initializePilots,
+} from "./workspaces.mjs";
+import {
+  initializeLearning,
+  createLearning,
+  migrateLearningLibrary,
+} from "./learning.mjs";
 import { accountMailer } from "./mail.mjs";
 
 const derive = promisify(scrypt);
@@ -60,11 +68,17 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 2) return;
+    if (marker === appId && version === 3) return;
+    if (marker === appId && version === 2) {
+      migrateLearningLibrary(db);
+      initializePilots(db);
+      db.exec("PRAGMA user_version = 3");
+      return;
+    }
     if (marker === appId && version === 1) {
       initializeWorkspaces(db);
       initializeLearning(db);
-      db.exec("PRAGMA user_version = 2");
+      db.exec("PRAGMA user_version = 3");
       return;
     }
     if (
@@ -98,7 +112,7 @@ function initialize(db) {
     `);
     initializeWorkspaces(db);
     initializeLearning(db);
-    db.exec("PRAGMA user_version = 2");
+    db.exec("PRAGMA user_version = 3");
   });
   db.exec("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON");
 }
@@ -136,8 +150,12 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     db.prepare("DELETE FROM rate_limits WHERE until_ms<=?").run(t);
     db.prepare("DELETE FROM enrollment_codes WHERE expires_at<=?").run(t);
     db.prepare("DELETE FROM workspace_invitations WHERE expires_at<=?").run(t);
-    db.prepare("UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL WHERE entry_until<=?").run(t);
-    db.prepare("UPDATE learning_profiles SET session_hash=NULL,session_until=NULL WHERE session_until<=?").run(t);
+    db.prepare(
+      "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL WHERE entry_until<=?",
+    ).run(t);
+    db.prepare(
+      "UPDATE learning_profiles SET session_hash=NULL,session_until=NULL WHERE session_until<=?",
+    ).run(t);
   }
 
   function reserveMail(email, actor) {
@@ -440,9 +458,10 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         workspaces[r.kind] = r.n;
       const active = db
         .prepare(
-          `SELECT COUNT(*) activeLicenses,COALESCE(SUM(c.seats),0) licensedSeats,
+          `SELECT COUNT(*) activeLicenses,COUNT(*) FILTER (WHERE c.source='pilot') activePilotLicenses,
+        COALESCE(SUM(c.seats),0) licensedSeats,
         COALESCE(SUM((SELECT COUNT(*) FROM learning_profiles p WHERE p.workspace_id=c.workspace_id AND p.archived=0)),0) assignedSeats
-        FROM workspace_cycles c JOIN workspaces w ON w.id=c.workspace_id WHERE c.starts_at<=? AND c.ends_at>? AND w.suspended=0`,
+        FROM workspace_access_terms c JOIN workspaces w ON w.id=c.workspace_id WHERE c.starts_at<=? AND c.ends_at>? AND w.suspended=0`,
         )
         .get(asOf, asOf);
       return {
@@ -468,11 +487,11 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     erase,
     revokeRestoredAccess,
     prune,
-    settle: commercial.settle,
-    updatePaymentRecord: commercial.updatePaymentRecord,
     setSuspension: commercial.setSuspension,
     transferOwner: commercial.transferOwner,
     pendingOrders,
+    grantPilot: commercial.grantPilot,
+    pilots: commercial.pilots,
     ledger,
     overview,
     close: () => db.close(),

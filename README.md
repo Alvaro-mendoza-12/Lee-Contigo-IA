@@ -6,7 +6,7 @@ Plataforma de lectura acompañada para familias y colegios. El catálogo nació 
 
 El catálogo y la práctica se abren como visitante. En **Acompañar**, la familia o el docente puede retomar una lectura de este navegador y conversar sobre un pasaje. **Cuenta de adulto** utiliza el servicio de identidad propio de LeeContigo, con registro por invitación, recuperación y sesiones revocables de 30 minutos. Con una sesión se pueden crear cuentos y usar los proveedores configurados de pistas, imágenes y voz. En la biblioteca abierta, los marcadores y libros creados permanecen en el dispositivo compartido. Las actividades con licencia se guardan por lector en el servidor. La instalación del servicio y las altas se explican en [Administración de cuentas](docs/cuentas-beta.md).
 
-La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) y el [modelo editable de rentabilidad](docs/rentabilidad-beta.xlsx) permiten evaluar precio, costo de captación y renovaciones. En `/colegios`, dirección puede estimar el piloto e imprimir su propuesta. Para recibir consultas, configura `LEECONTIGO_PILOT_EMAIL` con un buzón institucional propio y verificado por el equipo.
+La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) y el [modelo editable de rentabilidad](docs/rentabilidad-beta.xlsx) permiten evaluar precio, costo de captación y renovaciones. En `/colegios`, dirección puede estimar el piloto e imprimir su propuesta. El contacto adulto de soporte del piloto es administracion@novvinapp.com.
 
 - **Preproducción privada**. Accede a [planes](http://localhost:4239/planes) con el túnel del servidor activo.
 - **Repositorio:** https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA
@@ -14,12 +14,13 @@ La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, 
 
 ## Licencias y aula privada
 
-Una familia o un colegio compara las modalidades en `/planes`, crea su espacio en `/panel` y registra un pedido. El operador concilia el ingreso verificado y activa la licencia. El titular invita a adultos por correo, gestiona el acceso y consulta sus plazas. En `/aula`, los adultos preparan actividades y consultan resultados. En `/aprender`, el niño recibe sus lecturas por código temporal.
+Una familia o un colegio compara los precios propuestos en `/planes`. El simulador muestra cómo se calcularía un pago. El botón de pago está deshabilitado. Para participar, el adulto crea su espacio en `/panel` y solicita a soporte plazas gratuitas con vencimiento. El titular administra responsables y cupos. En `/aula`, la familia o el docente puede preparar material propio, extraer un fragmento de un PDF en el dispositivo, reutilizarlo en otra actividad y retirarlo. En `/aprender`, el niño recibe sus lecturas por código temporal. El adulto puede fijar una meta semanal, registrar una observación de la conversación y consultar cuatro semanas de actividad.
 
 - [Diagnóstico, propuesta educativa, arquitectura y hoja de ruta](docs/producto-empresarial.md)
 - [Cómo asignar un cuaderno y revisar el avance del lector](docs/aprendizaje-beta.md)
 - [Mercados, competencia, precios y estrategia de lanzamiento](docs/negocio-empresarial.md)
 - [Calculadora financiera de familias y colegios](docs/modelo-empresarial.html)
+- [Registro local del piloto y de futuras cohortes comerciales](docs/registro-cohortes.html) · [Cómo interpretar las métricas](docs/validacion-comercial.md)
 - [Privacidad infantil y condiciones por país](docs/privacidad-empresarial.md)
 - [Operación de pedidos y licencias](docs/operacion-licencias.md)
 
@@ -96,7 +97,7 @@ Las claves nunca llevan el prefijo NEXT_PUBLIC_, nunca se escriben en Git y en p
 
 La biblioteca y el tutor no solicitan texto libre; el tutor recibe identificadores editoriales, el relato aprobado, la pregunta, su habilidad y la evidencia, nunca la respuesta ni sus opciones. El creador envía la idea escrita al servicio de IA configurado y puede usar sus respaldos. Cloudflare puede recibir descripciones para generar ilustraciones. No escribir nombres reales, colegio, dirección, teléfono, correo ni ubicación: los filtros no detectan todos los datos personales. Los proveedores pueden procesar o conservar solicitudes según sus condiciones. Los libros e imágenes se guardan localmente en IndexedDB durante siete días; los puntos y recompensas se guardan hasta borrarlos, y las marcas de lectura tienen un límite independiente de ocho durante siete días. Este comportamiento corresponde al catálogo abierto. El aula privada guarda perfiles seudónimos, actividades asignadas e indicadores de respuesta. Al solicitar voz, el texto autorizado puede enviarse a ElevenLabs. El hosting y los proveedores pueden procesar datos técnicos de conexión. El límite de solicitudes es temporal y por instancia; no sustituye protección distribuida para un lanzamiento masivo.
 
-El piloto empresarial mantiene un registro de pedidos y permite conciliarlos por operación confirmada. La pasarela recurrente, la emisión de comprobantes fiscales y la validación comercial con clientes reales corresponden a las siguientes etapas.
+La beta funciona con licencias gratuitas. La CLI del operador conserva en modo consulta los movimientos contables históricos. La validación de disposición de pago y la habilitación de un comercio corresponderán a una decisión posterior del titular.
 
 ## Documentación y entrega
 

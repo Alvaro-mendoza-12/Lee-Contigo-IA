@@ -13,7 +13,7 @@ export async function updateLearning(
   if (!(await sameWorkspaceOrigin()))
     return { message: "Abre el aula desde la web de LeeContigo." };
   const value = (key: string) => String(form.get(key) ?? "");
-  const operation = value("operation");
+  let operation = value("operation");
   if (
     ![
       "group",
@@ -25,6 +25,8 @@ export async function updateLearning(
       "restore",
       "delete-profile",
       "assign",
+      "reuse-material",
+      "withdraw-material",
     ].includes(operation)
   )
     return { message: "Vuelve a abrir el aula." };
@@ -37,11 +39,22 @@ export async function updateLearning(
     "responsible",
     "name",
     "course",
+    "materialId",
   ])
     if (form.has(key)) input[key] = value(key);
-  if (operation === "delete-profile")
+  if (operation === "delete-profile" || operation === "withdraw-material")
     input.confirm = form.get("confirm") === "on";
-  if (operation === "assign") {
+  if (operation === "assign" && value("target") === "library")
+    operation = "save-material";
+  if (operation === "assign" || operation === "reuse-material") {
+    const [kind, id] = value("target").split(":");
+    if (!id || !["profile", "group"].includes(kind))
+      return { message: "Elige un lector o un grupo." };
+    input[kind === "profile" ? "profileId" : "groupId"] = id;
+  }
+  if (operation === "reuse-material")
+    input.rights = form.get("rights") === "on";
+  if (operation === "assign" || operation === "save-material") {
     let passage = value("passage");
     const file = form.get("file");
     if (file instanceof File && file.size) {
@@ -69,11 +82,7 @@ export async function updateLearning(
     }
     if (!passage.trim() || passage.trim().length > 12000)
       return { message: "Usa un fragmento de hasta 12 000 caracteres." };
-    const [kind, id] = value("target").split(":");
-    if (!id || !["profile", "group"].includes(kind))
-      return { message: "Elige un lector o un grupo." };
     Object.assign(input, {
-      [kind === "profile" ? "profileId" : "groupId"]: id,
       title: value("title"),
       passage,
       question: value("question"),
@@ -92,7 +101,7 @@ export async function updateLearning(
       };
     if (response.status === 403)
       return {
-        message: "Revisa los permisos de tu cuenta y la vigencia del plan.",
+        message: "Revisa los permisos de tu cuenta y la vigencia del piloto.",
       };
     if (response.status === 409)
       return {
@@ -109,6 +118,8 @@ export async function updateLearning(
     };
   }
   revalidatePath("/aula");
+  if (["withdraw-material", "reuse-material", "assign"].includes(operation))
+    revalidatePath("/aprender");
   if (operation === "entry")
     return {
       ok: true,
@@ -117,6 +128,15 @@ export async function updateLearning(
     };
   return {
     ok: true,
-    message: operation === "assign" ? "Lectura asignada." : "Cambio guardado.",
+    message:
+      operation === "save-material"
+        ? "Material guardado en la biblioteca."
+        : operation === "withdraw-material"
+          ? "Material retirado de las lecturas de estudiantes."
+          : operation === "assign" || operation === "reuse-material"
+            ? result.assigned
+              ? "Lectura asignada."
+              : "Los lectores elegidos ya tenían esta actividad."
+            : "Cambio guardado.",
   };
 }

@@ -11,13 +11,9 @@ const errors: Record<string, string> = {
   already_member: "Esta persona ya pertenece al espacio.",
   workspace_suspended:
     "El espacio está suspendido. Contacta con el equipo del piloto.",
-  order_closed: "El pedido ya fue conciliado.",
   forbidden: "Tu cuenta carece de permiso para esta acción.",
   license_inactive: "Necesitas una licencia vigente para continuar.",
   capacity_exceeded: "La solicitud supera las plazas disponibles.",
-  order_pending: "Ya hay un pedido pendiente. Puedes consultarlo o cancelarlo.",
-  plan_conflict:
-    "Este cambio no es compatible con la licencia vigente. Revisa el siguiente periodo con el equipo.",
   not_found: "El registro ya no está disponible.",
   invalid_code:
     "Revisa el código y entra con el correo que recibió la invitación.",
@@ -29,8 +25,6 @@ const errors: Record<string, string> = {
 const operations = {
   create: ["name", "kind"],
   accept: ["code"],
-  order: ["workspaceId", "planId", "quantity", "requestId"],
-  "cancel-order": ["workspaceId", "orderId"],
   invite: ["workspaceId", "email", "role"],
   "remove-member": ["workspaceId", "subject"],
   "revoke-invite": ["workspaceId", "email"],
@@ -48,7 +42,7 @@ export async function panelAction(
     const value = data.get(field);
     if (typeof value !== "string" || !value.trim() || value.length > 254)
       return { message: "Completa los campos del formulario." };
-    input[field] = field === "quantity" ? Number(value) : value.trim();
+    input[field] = value.trim();
   }
   const response = await workspaceRequest(operation, input);
   if (response.status === 401) redirect("/cuenta");

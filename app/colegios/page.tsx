@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { supportEmail } from "@/lib/support";
 import { SchoolProposal } from "./proposal";
 import styles from "./school.module.css";
 
@@ -9,11 +10,6 @@ export const metadata = {
 };
 
 export default function SchoolsPage() {
-  const address = process.env.LEECONTIGO_PILOT_EMAIL?.trim();
-  const contact =
-    address && /^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(address)
-      ? address
-      : undefined;
   return (
     <article className={styles.page}>
       <Link href="/acompanar" className={styles.back}>
@@ -49,9 +45,11 @@ export default function SchoolsPage() {
           por aula. Los niños leen como visitantes.
         </p>
       </section>
-      <SchoolProposal contact={contact} />
+      <SchoolProposal contact={supportEmail} />
       <div className={styles.links}>
-        <Link href="/planes">Comparar licencias y abrir un espacio escolar</Link>
+        <Link href="/planes">
+          Comparar licencias y abrir un espacio escolar
+        </Link>
         <Link href="/acompanar">Probar una lectura acompañada</Link>
         <Link href="/privacidad">Consultar el uso de datos</Link>
       </div>

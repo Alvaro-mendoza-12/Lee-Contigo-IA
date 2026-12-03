@@ -23,16 +23,20 @@ function reference(value) {
   return ref;
 }
 
-// The original day survives short months (Jan 31 -> Feb 28 -> Mar 31).
-function nextAnniversary(start, period, anchor) {
-  const date = new Date(start);
-  date.setUTCDate(1);
-  date.setUTCMonth(date.getUTCMonth() + (period === "annual" ? 12 : 1));
-  const last = new Date(
-    Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  date.setUTCDate(Math.min(anchor, last));
-  return date.getTime();
+export function initializePilots(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workspace_pilots (
+      reference TEXT PRIMARY KEY, workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+      seats INTEGER NOT NULL CHECK(seats>0), days INTEGER NOT NULL CHECK(days BETWEEN 1 AND 365),
+      starts_at INTEGER NOT NULL, ends_at INTEGER NOT NULL CHECK(ends_at>starts_at),
+      operator TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS workspace_pilot_end ON workspace_pilots(workspace_id,ends_at);
+    CREATE VIEW IF NOT EXISTS workspace_access_terms AS
+      SELECT workspace_id,plan_id,seats,starts_at,ends_at,'paid' AS source FROM workspace_cycles
+      UNION ALL
+      SELECT workspace_id,NULL,seats,starts_at,ends_at,'pilot' AS source FROM workspace_pilots;
+  `);
 }
 
 export function initializeWorkspaces(db) {
@@ -77,6 +81,7 @@ export function initializeWorkspaces(db) {
       action TEXT NOT NULL, actor TEXT, target TEXT
     ) STRICT;
   `);
+  initializePilots(db);
 }
 
 const orderColumns = `id,plan_id AS planId,quantity,seats,amount_minor AS amountMinor,currency,
@@ -88,7 +93,7 @@ export function createWorkspaces(db, now, write) {
     db.prepare(`SELECT w.id,w.name,w.kind,w.suspended,m.role FROM workspaces w
     JOIN workspace_members m ON m.workspace_id=w.id WHERE w.id=? AND m.subject=?`);
   const current = db.prepare(
-    "SELECT * FROM workspace_cycles WHERE workspace_id=? AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1",
+    "SELECT * FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1",
   );
   const event = db.prepare(
     "INSERT INTO workspace_events(workspace_id,created_at,action,actor,target) VALUES (?,?,?,?,?)",
@@ -113,10 +118,11 @@ export function createWorkspaces(db, now, write) {
       term ??
       db
         .prepare(
-          "SELECT plan_id,ends_at FROM workspace_cycles WHERE workspace_id=? ORDER BY ends_at DESC LIMIT 1",
+          "SELECT plan_id,ends_at,source FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? ORDER BY ends_at DESC LIMIT 1",
         )
-        .get(id);
+        .get(id, t);
     return {
+      source: last?.source ?? null,
       active: Boolean(space && !space.suspended && term),
       capacity: term?.seats ?? 0,
       used: usedSeats.get(id).n,
@@ -134,217 +140,83 @@ export function createWorkspaces(db, now, write) {
     if (!value.active) fail(402, "license_inactive");
     const min = db
       .prepare(
-        "SELECT MIN(seats) AS n FROM workspace_cycles WHERE workspace_id=? AND ends_at>?",
+        "SELECT MIN(seats) AS n FROM workspace_access_terms WHERE workspace_id=? AND ends_at>?",
       )
       .get(id, now()).n;
     if (value.used >= min) fail(409, "capacity_exceeded");
   }
-  function expireQuotes() {
-    db.prepare(
-      "UPDATE workspace_orders SET status='cancelled' WHERE status='pending' AND quote_until<=?",
-    ).run(now());
-  }
-  function order(subject, space, input) {
-    const plan = offers.find(
-      (p) => p.id === input.planId && p.kind === space.kind,
-    );
-    const quantity = input.quantity;
+  const pilotFields = `workspace_id AS workspaceId,reference,seats,days,operator,
+    starts_at AS startsAt,ends_at AS endsAt,'pilot' AS source`;
+  const pilotByRef = db.prepare(
+    "SELECT " + pilotFields + " FROM workspace_pilots WHERE reference=?",
+  );
+  const pilots = () =>
+    db
+      .prepare(
+        "SELECT " +
+          pilotFields +
+          " FROM workspace_pilots ORDER BY starts_at,reference",
+      )
+      .all();
+
+  function grantPilot(input) {
+    const fields = ["workspaceId", "reference", "seats", "days", "operator"];
     if (
-      !plan ||
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      quantity > (space.kind === "school" ? 100 : 1)
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).some((key) => !fields.includes(key))
     )
       fail(400, "invalid_input");
-    if (space.suspended) fail(403, "workspace_suspended");
-    const requestId = input.requestId ?? null;
-    if (
-      requestId !== null &&
-      (typeof requestId !== "string" || !/^[a-f0-9-]{36}$/i.test(requestId))
-    )
-      fail(400, "invalid_input");
-    expireQuotes();
-    const existing =
-      requestId &&
-      db
-        .prepare(
-          "SELECT id,plan_id,quantity FROM workspace_orders WHERE workspace_id=? AND request_id=?",
-        )
-        .get(space.id, requestId);
-    const pending =
-      existing ||
-      db
-        .prepare(
-          "SELECT id,plan_id,quantity FROM workspace_orders WHERE workspace_id=? AND status='pending'",
-        )
-        .get(space.id);
-    if (pending) {
-      if (pending.plan_id !== plan.id || pending.quantity !== quantity)
-        fail(409, "order_pending");
-      return { orderId: pending.id };
-    }
-    const t = now(),
-      seats = plan.unitSeats * quantity;
-    if (usedSeats.get(space.id).n > seats) fail(409, "capacity_exceeded");
-    const active = current.get(space.id, t, t);
-    const expansion = Boolean(
-      active &&
-      plan.kind === "school" &&
-      active.plan_id === plan.id &&
-      seats > active.seats,
-    );
-    const future = db
-      .prepare(
-        "SELECT 1 FROM workspace_cycles WHERE workspace_id=? AND starts_at>?",
-      )
-      .get(space.id, t);
-    if (!expansion && future) fail(409, "cycle_scheduled");
-    // Once an upcoming renewal is paid, allow expansion only inside its guaranteed seat count.
-    const minFuture = db
-      .prepare(
-        "SELECT MIN(seats) AS n FROM workspace_cycles WHERE workspace_id=? AND starts_at>?",
-      )
-      .get(space.id, t).n;
-    if (expansion && minFuture !== null && seats > minFuture)
-      fail(409, "cycle_scheduled");
-    const amount = expansion
-      ? Math.max(
-          1,
-          Math.ceil(
-            ((quantity - active.seats / plan.unitSeats) *
-              plan.unitPriceMinor *
-              (active.ends_at - t)) /
-              (active.ends_at - active.starts_at),
-          ),
-        )
-      : plan.unitPriceMinor * quantity;
-    const due = expansion ? Math.min(t + day, active.ends_at) : t + 7 * day;
-    const id = randomUUID();
-    db.prepare(
-      `INSERT INTO workspace_orders(id,workspace_id,plan_id,quantity,seats,amount_minor,currency,type,status,created_at,quote_until,target_cycle,request_id)
-      VALUES(?,?,?,?,?,?,?,?,'pending',?,?,?,?)`,
-    ).run(
-      id,
-      space.id,
-      plan.id,
-      quantity,
-      seats,
-      amount,
-      plan.currency,
-      expansion ? "expansion" : "cycle",
-      t,
-      due,
-      expansion ? active.id : null,
-      requestId,
-    );
-    event.run(space.id, t, "order_requested", subject, id);
-    return { orderId: id };
-  }
-  function settle(input) {
-    const { orderId, currency, amountMinor } = input;
-    const payment = reference(input.reference),
-      receipt = input.receiptRef ? reference(input.receiptRef) : null;
+    const workspaceId = label(input.workspaceId, 64);
+    const ref = reference(input.reference);
     const actor = reference(input.operator);
+    const { seats, days } = input;
     if (
-      typeof orderId !== "string" ||
-      !Number.isSafeInteger(amountMinor) ||
-      amountMinor < 1 ||
-      currency !== "PEN"
+      !Number.isSafeInteger(days) ||
+      days < 1 ||
+      days > 365 ||
+      !Number.isSafeInteger(seats) ||
+      seats < 1
     )
       fail(400, "invalid_input");
     return write(() => {
-      const row = db
-        .prepare("SELECT * FROM workspace_orders WHERE id=?")
-        .get(orderId);
-      if (!row) fail(404, "not_found");
-      if (row.amount_minor !== amountMinor || row.currency !== currency)
-        fail(409, "payment_mismatch");
-      if (row.status === "paid") {
+      const prior = pilotByRef.get(ref);
+      if (prior) {
         if (
-          row.payment_ref !== payment ||
-          (receipt && receipt !== row.receipt_ref)
+          prior.workspaceId !== workspaceId ||
+          prior.seats !== seats ||
+          prior.days !== days ||
+          prior.operator !== actor
         )
-          fail(409, "payment_conflict");
-        return { orderId, startsAt: row.starts_at, endsAt: row.ends_at };
+          fail(409, "pilot_reference_conflict");
+        return prior;
       }
-      const t = now();
-      if (row.status !== "pending" || row.quote_until <= t)
-        fail(409, "order_closed");
-      if (
-        db
-          .prepare("SELECT 1 FROM workspace_orders WHERE payment_ref=?")
-          .get(payment)
-      )
-        fail(409, "duplicate_payment");
-      if (
-        db
-          .prepare("SELECT suspended FROM workspaces WHERE id=?")
-          .get(row.workspace_id).suspended
-      )
-        fail(409, "workspace_suspended");
-      if (usedSeats.get(row.workspace_id).n > row.seats)
-        fail(409, "capacity_exceeded");
-      let startsAt, endsAt;
-      if (row.type === "expansion") {
-        const cycle = current.get(row.workspace_id, t, t);
-        if (cycle?.id !== row.target_cycle || cycle.seats >= row.seats)
-          fail(409, "plan_conflict");
-        startsAt = t;
-        endsAt = cycle.ends_at;
-        db.prepare("UPDATE workspace_cycles SET seats=? WHERE id=?").run(
-          row.seats,
-          cycle.id,
-        );
-      } else {
-        const plan = offers.find((p) => p.id === row.plan_id);
-        if (!plan) fail(409, "plan_conflict");
-        const last = db
-          .prepare(
-            "SELECT ends_at,anchor_day FROM workspace_cycles WHERE workspace_id=? ORDER BY ends_at DESC LIMIT 1",
-          )
-          .get(row.workspace_id);
-        const contiguous = last && last.ends_at >= t;
-        startsAt = contiguous ? last.ends_at : t;
-        const anchor = contiguous
-          ? last.anchor_day
-          : new Date(startsAt).getUTCDate();
-        endsAt = nextAnniversary(startsAt, plan.period, anchor);
-        db.prepare("INSERT INTO workspace_cycles VALUES(?,?,?,?,?,?,?)").run(
-          orderId,
-          row.workspace_id,
-          row.plan_id,
-          row.seats,
-          startsAt,
-          endsAt,
-          anchor,
-        );
-      }
+      const space = db
+        .prepare("SELECT kind,suspended FROM workspaces WHERE id=?")
+        .get(workspaceId);
+      if (!space) fail(404, "not_found");
+      if (space.suspended) fail(409, "workspace_suspended");
+      if (seats > (space.kind === "family" ? 3 : 2500))
+        fail(400, "invalid_input");
+      if (usedSeats.get(workspaceId).n > seats) fail(409, "capacity_exceeded");
+      const startsAt = now();
+      const endsAt = startsAt + days * day;
+      const overlap = db
+        .prepare(
+          "SELECT 1 FROM workspace_access_terms WHERE workspace_id=? AND ends_at>? AND starts_at<?",
+        )
+        .get(workspaceId, startsAt, endsAt);
+      if (overlap) fail(409, "license_overlap");
       db.prepare(
-        "UPDATE workspace_orders SET status='paid',paid_at=?,payment_ref=?,receipt_ref=?,operator=?,starts_at=?,ends_at=? WHERE id=?",
-      ).run(t, payment, receipt, actor, startsAt, endsAt, orderId);
-      event.run(row.workspace_id, t, "payment_reconciled", actor, orderId);
-      return { orderId, startsAt, endsAt };
+        "INSERT INTO workspace_pilots(reference,workspace_id,seats,days,starts_at,ends_at,operator) VALUES(?,?,?,?,?,?,?)",
+      ).run(ref, workspaceId, seats, days, startsAt, endsAt, actor);
+      event.run(workspaceId, startsAt, "pilot_granted", actor, ref);
+      return pilotByRef.get(ref);
     });
   }
   function memberAction(subject, op, input) {
     const space = requireMember(subject, input.workspaceId, true);
-    if (op === "order") return order(subject, space, input);
-    if (op === "cancel-order") {
-      const row = db
-        .prepare(
-          "SELECT status FROM workspace_orders WHERE id=? AND workspace_id=?",
-        )
-        .get(label(input.orderId, 64), space.id);
-      if (!row) fail(404, "not_found");
-      if (row.status === "paid") fail(409, "order_closed");
-      if (row.status === "pending") {
-        db.prepare(
-          "UPDATE workspace_orders SET status='cancelled' WHERE id=?",
-        ).run(input.orderId);
-        event.run(space.id, now(), "order_cancelled", subject, input.orderId);
-      }
-      return { ok: true };
-    }
     if (op === "remove-member") {
       if (input.subject === subject) fail(409, "owner_required");
       const deleted = db
@@ -354,8 +226,10 @@ export function createWorkspaces(db, now, write) {
         .run(space.id, label(input.subject, 64));
       if (!deleted.changes) fail(404, "not_found");
       // Removing and later re-inviting a teacher/guardian must not restore prior assignments.
-      db.prepare(`UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
-        WHERE workspace_id=? AND (guardian=? OR group_id IN (SELECT id FROM learning_groups WHERE workspace_id=? AND teacher=?))`).run(space.id,input.subject,space.id,input.subject);
+      db.prepare(
+        `UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
+        WHERE workspace_id=? AND (guardian=? OR group_id IN (SELECT id FROM learning_groups WHERE workspace_id=? AND teacher=?))`,
+      ).run(space.id, input.subject, space.id, input.subject);
       db.prepare(
         "UPDATE learning_groups SET teacher=NULL WHERE workspace_id=? AND teacher=?",
       ).run(space.id, input.subject);
@@ -401,8 +275,6 @@ export function createWorkspaces(db, now, write) {
       list: [],
       create: ["name", "kind"],
       summary: ["workspaceId"],
-      order: ["workspaceId", "planId", "quantity", "requestId"],
-      "cancel-order": ["workspaceId", "orderId"],
       invite: ["workspaceId", "email", "role"],
       "revoke-invite": ["workspaceId", "email"],
       accept: ["code"],
@@ -479,7 +351,6 @@ export function createWorkspaces(db, now, write) {
       }
       if (op === "summary") {
         const w = requireMember(subject, input.workspaceId);
-        expireQuotes();
         return {
           workspace: { id: w.id, kind: w.kind, name: w.name, role: w.role },
           license: license(w.id),
@@ -504,39 +375,6 @@ export function createWorkspaces(db, now, write) {
         };
       }
       return memberAction(subject, op, input);
-    });
-  }
-  function updatePaymentRecord(action, input) {
-    const orderId = label(input.orderId, 64);
-    const actor = reference(input.operator);
-    return write(() => {
-      const row = db
-        .prepare(
-          "SELECT workspace_id,status,receipt_ref FROM workspace_orders WHERE id=?",
-        )
-        .get(orderId);
-      if (!row) fail(404, "not_found");
-      if (action === "receipt") {
-        const id = reference(input.receiptRef);
-        if (row.status !== "paid") fail(409, "order_unpaid");
-        if (row.receipt_ref && row.receipt_ref !== id)
-          fail(409, "receipt_conflict");
-        if (row.receipt_ref === id) return { ok: true };
-        db.prepare("UPDATE workspace_orders SET receipt_ref=? WHERE id=?").run(
-          id,
-          orderId,
-        );
-        event.run(row.workspace_id, now(), "receipt_attached", actor, orderId);
-      } else {
-        if (action !== "decline") fail(400, "invalid_input");
-        if (row.status === "paid") fail(409, "order_closed");
-        if (row.status === "cancelled") return { ok: true };
-        db.prepare(
-          "UPDATE workspace_orders SET status='cancelled' WHERE id=?",
-        ).run(orderId);
-        event.run(row.workspace_id, now(), "payment_declined", actor, orderId);
-      }
-      return { ok: true };
     });
   }
   function setSuspension(id, suspended, operator) {
@@ -597,8 +435,8 @@ export function createWorkspaces(db, now, write) {
     license,
     access,
     requireSeat,
-    settle,
-    updatePaymentRecord,
+    grantPilot,
+    pilots,
     setSuspension,
     transferOwner,
     forget,

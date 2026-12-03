@@ -52,150 +52,208 @@ function fixture(
   };
 }
 
-test("un pago conciliado exacto activa el ciclo, los reintentos no duplican cobros ni licencias", async (t) => {
-  const f = fixture(t),
-    a = await f.account("a@example.test");
-  const rpc = (operation: string, input: Data) =>
-    f.request(a.sessionToken, operation, input);
+test("solo el operador concede un piloto con fecha y cupos; los reintentos no amplían su vigencia ni producen ingresos", async (t) => {
+  const f = fixture(t);
+  const account = await f.account("piloto@example.test");
+  const rpc = (op: string, input: Data) =>
+    f.request(account.sessionToken, op, input);
   const { workspaceId } = await rpc("create", {
-    kind: "family",
-    name: "Familia",
+    kind: "school",
+    name: "Aula piloto",
   });
-  assert.deepEqual(await rpc("create", { kind: "family", name: "Familia" }), {
+  const family = await rpc("create", { kind: "family", name: "Casa" });
+  const grant = {
     workspaceId,
-  });
-  const draft = { workspaceId, planId: "family-month", quantity: 1 };
-  const first = await rpc("order", draft);
-  assert.deepEqual(await rpc("order", draft), first);
+    seats: 25,
+    days: 30,
+    operator: "OPS",
+    reference: "EDU-001",
+  };
+  await assert.rejects(
+    rpc("order", { workspaceId, planId: "school-month", quantity: 1 }),
+    /invalid_input/,
+  );
+  await assert.rejects(
+    rpc("cancel-order", { workspaceId, orderId: "anterior" }),
+    /invalid_input/,
+  );
+  for (const op of [
+    "order",
+    "cancel-order",
+    "checkout",
+    "settle",
+    "grant-pilot",
+    "grantPilot",
+  ]) {
+    await assert.rejects(rpc(op, grant), /invalid_input/);
+  }
+  assert.equal((await rpc("summary", { workspaceId })).license.source, null);
+  assert.throws(
+    () => f.store.grantPilot({ ...grant, workspaceId: family.workspaceId }),
+    /invalid_input/,
+  );
+  assert.throws(
+    () => f.store.grantPilot({ ...grant, days: 0 }),
+    /invalid_input/,
+  );
+  const term = f.store.grantPilot(grant);
+  assert.equal(term.source, "pilot");
+  assert.equal(term.endsAt - term.startsAt, 30 * 86_400_000);
+  assert.deepEqual(f.store.grantPilot(grant), term);
+  assert.throws(
+    () => f.store.grantPilot({ ...grant, seats: 1 }),
+    /pilot_reference_conflict/,
+  );
+  assert.throws(
+    () => f.store.grantPilot({ ...grant, reference: "EDU-2" }),
+    /license_overlap/,
+  );
+  const summary = await rpc("summary", { workspaceId });
+  assert.equal(summary.license.active, true);
+  assert.equal(summary.license.source, "pilot");
+  assert.equal(summary.license.planId, null);
+  assert.equal(summary.license.capacity, 25);
+  assert.deepEqual(summary.orders, []);
+  assert.equal((await rpc("summary", family)).license.active, false);
+  assert.equal(f.store.overview().activePilotLicenses, 1);
+  f.store.setSuspension(workspaceId, true, "OPERADOR");
   assert.equal((await rpc("summary", { workspaceId })).license.active, false);
-  const payment = {
-    ...first,
-    reference: "bank-fixture-1",
-    amountMinor: 1990,
-    currency: "PEN",
-    operator: "pruebas",
-    receiptRef: "boleta-test",
-  };
-  assert.throws(
-    () => f.store.settle({ ...payment, amountMinor: 1991 }),
-    /payment_mismatch/,
-  );
-  const term = f.store.settle(payment);
-  assert.equal(term.endsAt, Date.UTC(2027, 1, 28, 12));
-  assert.deepEqual(f.store.settle(payment), term);
-  assert.throws(
-    () => f.store.settle({ ...payment, reference: "otra" }),
-    /payment_conflict/,
-  );
-  assert.equal((await rpc("summary", { workspaceId })).license.capacity, 3);
-  const renewal = await rpc("order", draft);
-  assert.throws(
-    () => f.store.settle({ ...payment, ...renewal }),
-    /duplicate_payment/,
-  );
-  const renewalTerm = f.store.settle({
-    ...payment,
-    ...renewal,
-    reference: "bank-fixture-2",
-    receiptRef: null,
-  });
-  const receipt = {
-    ...renewal,
-    receiptRef: "recibo-externo-2",
-    operator: "pruebas",
-  };
-  assert.deepEqual(f.store.updatePaymentRecord("receipt", receipt), {
-    ok: true,
-  });
-  assert.deepEqual(f.store.updatePaymentRecord("receipt", receipt), {
-    ok: true,
-  });
-  assert.throws(
-    () =>
-      f.store.updatePaymentRecord("receipt", {
-        ...receipt,
-        receiptRef: "otro",
-      }),
-    /receipt_conflict/,
-  );
-  assert.throws(
-    () => f.store.updatePaymentRecord("decline", receipt),
-    /order_closed/,
-  );
-  assert.equal(renewalTerm.startsAt, term.endsAt);
-  assert.equal(renewalTerm.endsAt, Date.UTC(2027, 2, 31, 12));
-  assert.equal(f.store.ledger().length, 2);
-  assert.equal(f.store.overview().reconciledGross[0].amountMinor, 3980);
-  assert.equal(f.store.overview().activeLicenses, 1);
-  assert.deepEqual(
-    await rpc("list", {}).then((x) =>
-      x.workspaces.map((w: { id: string }) => w.id),
-    ),
-    [workspaceId],
-  );
-  f.setTime(renewalTerm.endsAt);
+  f.store.setSuspension(workspaceId, false, "OPERADOR");
+  assert.equal((await rpc("summary", { workspaceId })).license.active, true);
+  f.setTime(term.endsAt);
   assert.equal(f.store.overview().activeLicenses, 0);
-  const signIn = await f.store.execute("login", {
-    email: "a@example.test",
+  const logged = await f.store.execute("login", {
+    email: "piloto@example.test",
     password,
   });
-  const expired = await f.request(signIn.sessionToken, "summary", {
-    workspaceId,
+  const expired = (
+    await f.request(logged.sessionToken, "summary", { workspaceId })
+  ).license;
+  assert.equal(expired.active, false);
+  assert.equal(expired.endsAt, term.endsAt);
+  assert.deepEqual(f.store.grantPilot(grant), term);
+  const renewed = f.store.grantPilot({
+    ...grant,
+    reference: "EDU-002",
+    days: 7,
   });
-  assert.equal(expired.license.active, false);
-  assert.equal(expired.license.endsAt, renewalTerm.endsAt);
+  assert.equal(renewed.startsAt, term.endsAt);
+  assert.equal(f.store.pilots().length, 2);
+  assert.deepEqual(f.store.pendingOrders(), []);
+  assert.deepEqual(f.store.ledger(), []);
+  assert.deepEqual(f.store.overview().reconciledGross, []);
+  const db = new DatabaseSync(f.path, { readOnly: true });
+  try {
+    assert.equal(
+      db
+        .prepare(
+          "SELECT count(*) n FROM workspace_events WHERE action='pilot_granted' AND actor='OPS'",
+        )
+        .get()?.n,
+      2,
+    );
+  } finally {
+    db.close();
+  }
 });
 
-test("ampliación escolar prorrateada sin adelantar vencimiento, suspensión y reactivación", async (t) => {
-  const f = fixture(t),
-    a = await f.account("doc@example.test");
-  async function createOrder(token: string, quantity: number) {
-    return f.request(token, "order", {
-      workspaceId,
-      planId: "school-month",
-      quantity,
-    });
+test("la migración v2 conserva la licencia y el pago históricos e impide solapar un piloto", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "lectura-historico-"));
+  const path = join(dir, "base.sqlite");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const clock = Date.UTC(2026, 10, 1);
+  const base = openAccounts(path, () => clock, null);
+  const email = "historico@example.test";
+  const user = await base.execute("register", {
+    email,
+    password,
+    adult: true,
+    inviteCode: base.issue("invite", email),
+  });
+  const rpc = {
+    sessionToken: user.sessionToken,
+    operation: "create",
+    input: { name: "Hogar", kind: "family" },
+  };
+  const { workspaceId } = await base.execute("workspace", rpc);
+  base.close();
+  const raw = new DatabaseSync(path);
+  try {
+    raw.exec(
+      "DROP VIEW workspace_access_terms; DROP TABLE workspace_pilots; PRAGMA user_version=2;",
+    );
+    raw
+      .prepare(
+        "INSERT INTO workspace_orders(id,workspace_id,plan_id,quantity,seats,amount_minor,currency,type,status,created_at,quote_until,payment_ref,operator,paid_at,starts_at,ends_at) VALUES('old',?,'family-month',1,3,1990,'PEN','cycle','paid',?,?,'REGISTRO-ANTERIOR','OPERADOR',?,?,?)",
+      )
+      .run(workspaceId, clock, clock + 100, clock, clock, clock + 86400000);
+    raw
+      .prepare(
+        "INSERT INTO workspace_cycles VALUES('old',?,'family-month',3,?,?,1)",
+      )
+      .run(workspaceId, clock, clock + 86400000);
+  } finally {
+    raw.close();
   }
-  const { workspaceId } = await f.request(a.sessionToken, "create", {
-    name: "Escuela",
+  const migrated = openAccounts(path, () => clock, null);
+  try {
+    assert.equal(migrated.ledger()[0].reference, "REGISTRO-ANTERIOR");
+    assert.equal(migrated.overview().reconciledGross[0].amountMinor, 1990);
+    assert.equal(migrated.overview().activePilotLicenses, 0);
+    const summary = await migrated.execute("workspace", {
+      ...rpc,
+      operation: "summary",
+      input: { workspaceId },
+    });
+    assert.equal(summary.license.source, "paid");
+    assert.equal(summary.license.active, true);
+    assert.equal(summary.orders[0].status, "paid");
+    assert.throws(
+      () =>
+        migrated.grantPilot({
+          workspaceId,
+          seats: 3,
+          days: 1,
+          reference: "PRUEBA",
+          operator: "TEST",
+        }),
+      /license_overlap/,
+    );
+    assert.equal(migrated.pilots().length, 0);
+  } finally {
+    migrated.close();
+  }
+});
+
+test("la CLI privada concede una referencia y expone auditoría sin activar pagos", async (t) => {
+  const f = fixture(t);
+  const account = await f.account("cli@example.test");
+  const { workspaceId } = await f.request(account.sessionToken, "create", {
+    name: "Participantes",
     kind: "school",
   });
-  const first = await createOrder(a.sessionToken, 1);
-  const term = f.store.settle({
-    ...first,
-    currency: "PEN",
-    amountMinor: 12000,
-    reference: "primero",
-    operator: "ops",
-  });
-  f.setTime((term.startsAt + term.endsAt) / 2);
-  const { sessionToken } = await f.store.execute("login", {
-    email: "doc@example.test",
-    password,
-  });
-  const addition = await createOrder(sessionToken, 2);
-  const quote = (await f.request(sessionToken, "summary", { workspaceId }))
-    .orders[0];
-  assert.equal(quote.type, "expansion");
-  assert.equal(quote.amountMinor, 6000);
-  const expanded = f.store.settle({
-    ...addition,
-    currency: "PEN",
-    amountMinor: 6000,
-    reference: "segundo",
-    operator: "ops",
-  });
-  assert.equal(expanded.endsAt, term.endsAt);
-  assert.equal(
-    (await f.request(sessionToken, "summary", { workspaceId })).license
-      .capacity,
-    50,
+  const args = {
+    workspaceId,
+    seats: 18,
+    days: 14,
+    reference: "GRUPO-X",
+    operator: "SUPERVISOR",
+  };
+  const run = (name: string, data?: Data) =>
+    spawnSync(process.execPath, ["servidor-cuentas/billing.mjs", name], {
+      env: { ...process.env, LEECONTIGO_IDENTITY_DB: f.path },
+      input: data ? JSON.stringify(data) : undefined,
+      encoding: "utf8",
+    });
+  const issued = run("grant-pilot", args);
+  assert.equal(issued.status, 0, issued.stderr);
+  assert.deepEqual(
+    JSON.parse(issued.stdout),
+    JSON.parse(run("grant-pilot", args).stdout),
   );
-  f.store.setSuspension(workspaceId, true, "OPS");
-  assert.equal(f.store.overview().licensedSeats, 0);
-  await assert.rejects(createOrder(sessionToken, 2), /workspace_suspended/);
-  f.store.setSuspension(workspaceId, false, "OPS");
-  assert.equal(f.store.overview().licensedSeats, 50);
+  assert.equal(JSON.parse(run("pilots").stdout)[0].reference, args.reference);
+  assert.deepEqual(JSON.parse(run("ledger").stdout), []);
+  assert.notEqual(run("settle", args).status, 0);
 });
 
 test("solo un adulto con el correo invitado puede ingresar, los permisos se aplican por espacio", async (t) => {
@@ -247,7 +305,7 @@ test("solo un adulto con el correo invitado puede ingresar, los permisos se apli
       planId: "school-month",
       quantity: 1,
     }),
-    /forbidden/,
+    /invalid_input/,
   );
   await f.request(owner.sessionToken, "remove-member", {
     workspaceId,
@@ -260,26 +318,6 @@ test("solo un adulto con el correo invitado puede ingresar, los permisos se apli
   await assert.rejects(
     f.request(stranger.sessionToken, "invite", accepted),
     /forbidden/,
-  );
-  const cancelled = await f.request(owner.sessionToken, "order", {
-    workspaceId,
-    planId: "school-month",
-    quantity: 1,
-  });
-  await f.request(owner.sessionToken, "cancel-order", {
-    workspaceId,
-    ...cancelled,
-  });
-  assert.throws(
-    () =>
-      f.store.settle({
-        ...cancelled,
-        currency: "PEN",
-        amountMinor: 12000,
-        reference: "x",
-        operator: "ops",
-      }),
-    /order_closed/,
   );
 });
 
@@ -349,7 +387,7 @@ test("la migración v1 conserva cuentas y sesiones y agrega los espacios sin inv
   });
   old.close();
   const raw = new DatabaseSync(path);
-  raw.exec("PRAGMA foreign_keys=OFF");
+  raw.exec("PRAGMA foreign_keys=OFF; DROP VIEW workspace_access_terms");
   for (const table of raw
     .prepare(
       "SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('accounts','sessions','codes','rate_limits')",
@@ -398,17 +436,12 @@ test("los cupos de familia se comprueban al crear y reponer; archivar permite ot
   const profile = (alias: string) =>
     edu("profile", { alias, level: "inicial" });
   await assert.rejects(profile("Luna"), /license_inactive/);
-  const draft = await f.request(owner.sessionToken, "order", {
+  f.store.grantPilot({
     workspaceId,
-    planId: "family-month",
-    quantity: 1,
-  });
-  f.store.settle({
-    ...draft,
-    reference: "ejemplo-realidad-sintetica",
-    operator: "pruebas",
-    amountMinor: 1990,
-    currency: "PEN",
+    seats: 3,
+    days: 30,
+    reference: "CASA-1",
+    operator: "TEST",
   });
   const luna = await profile("Luna");
   await profile("Faro");
@@ -431,52 +464,19 @@ test("los cupos de familia se comprueban al crear y reponer; archivar permite ot
   assert.equal(f.store.overview().assignedSeats, 3);
 });
 
-test("un pedido vencido, suspendido o cancelado no activa la licencia", async (t) => {
-  const f = fixture(t),
-    owner = await f.account("titular@example.test");
-  const { workspaceId } = await f.request(owner.sessionToken, "create", {
-    name: "Comunidad",
-    kind: "school",
-  });
-  const draft = await f.request(owner.sessionToken, "order", {
-    workspaceId,
-    planId: "school-month",
-    quantity: 1,
-  });
-  const transfer = {
-    ...draft,
-    reference: "registro-de-prueba",
-    operator: "pruebas",
-    amountMinor: 12000,
-    currency: "PEN",
-  };
-  f.store.setSuspension(workspaceId, true, "ops");
-  assert.throws(() => f.store.settle(transfer), /workspace_suspended/);
-  f.store.setSuspension(workspaceId, false, "ops");
-  f.setTime(f.now() + 8 * 86400000);
-  assert.throws(() => f.store.settle(transfer), /order_closed/);
-  assert.equal(f.store.pendingOrders().length, 0);
-  assert.equal(f.store.ledger().length, 0);
-});
-
-test("la revocación de restauración exige confirmación y retira todos los accesos de adultos y alumnos en v2", async (t) => {
+test("la revocación de restauración exige confirmación y retira todos los accesos de adultos y alumnos en v3", async (t) => {
   const f = fixture(t, async () => {}),
     owner = await f.account("propietaria@example.test");
   const { workspaceId } = await f.request(owner.sessionToken, "create", {
     name: "Lecturas",
     kind: "family",
   });
-  const draft = await f.request(owner.sessionToken, "order", {
+  f.store.grantPilot({
     workspaceId,
-    planId: "family-month",
-    quantity: 1,
-  });
-  f.store.settle({
-    ...draft,
-    reference: "banco-fixture",
-    operator: "pruebas",
-    amountMinor: 1990,
-    currency: "PEN",
+    seats: 3,
+    days: 30,
+    reference: "CASA-2",
+    operator: "TEST",
   });
   f.store.issue("recover", "propietaria@example.test");
   await f.request(owner.sessionToken, "invite", {
@@ -541,5 +541,6 @@ test("la revocación de restauración exige confirmación y retira todos los acc
     audit.close();
   }
   assert.equal(f.store.overview().assignedSeats, 2);
-  assert.equal(f.store.ledger().length, 1);
+  assert.equal(f.store.ledger().length, 0);
+  assert.equal(f.store.pilots().length, 1);
 });

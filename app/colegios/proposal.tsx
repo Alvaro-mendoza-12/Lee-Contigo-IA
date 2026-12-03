@@ -20,7 +20,7 @@ export function SchoolProposal({ contact }: { contact?: string }) {
     contact && valid
       ? `mailto:${contact}?${new URLSearchParams({
           subject: "Consulta institucional sobre el piloto de lectura",
-          body: `Quisiera evaluar el piloto de cuatro semanas para ${classrooms} aula(s). El importe de referencia antes de impuestos es ${estimate}. ¿Podemos revisar disponibilidad y condiciones?`,
+          body: `Quisiera consultar plazas de piloto gratuitas para ${classrooms} aula(s) durante cuatro semanas.`,
         })
           .toString()
           .replaceAll("+", "%20")}`
@@ -29,9 +29,10 @@ export function SchoolProposal({ contact }: { contact?: string }) {
     <section className={styles.quote} aria-labelledby="estimate-title">
       <h2 id="estimate-title">Prepara una propuesta para dirección</h2>
       <p>
-        Precio propuesto del piloto en Perú: <strong>S/ 120 por aula</strong>{" "}
-        por las cuatro semanas, antes de impuestos. La institución y el equipo
-        confirman fechas, precio final y alcance antes de contratar.
+        Referencia de una futura oferta en Perú:{" "}
+        <strong>S/ 120 por aula</strong> por cuatro semanas, antes de impuestos.
+        El piloto actual utiliza plazas gratuitas. Esta propuesta sirve para
+        conversar con dirección.
       </p>
       <label className={styles.field}>
         Número de aulas

@@ -1,5 +1,28 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError } from "./store.mjs";
+import { initializeWeeklyReading, weeklyReading } from "./weekly-reading.mjs";
+
+export function migrateLearningLibrary(db) {
+  const columns = db
+    .prepare("PRAGMA table_info(learning_materials)")
+    .all()
+    .map((row) => row.name);
+  if (!columns.includes("author"))
+    db.exec(
+      "ALTER TABLE learning_materials ADD COLUMN author TEXT REFERENCES accounts(id) ON DELETE SET NULL",
+    );
+  if (!columns.includes("withdrawn_at"))
+    db.exec("ALTER TABLE learning_materials ADD COLUMN withdrawn_at INTEGER");
+  if (!columns.includes("fingerprint"))
+    db.exec("ALTER TABLE learning_materials ADD COLUMN fingerprint TEXT");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS learn_task_material_profile ON learning_tasks(material_id,profile_id);
+    CREATE INDEX IF NOT EXISTS learn_library_scope ON learning_materials(workspace_id,author,withdrawn_at);
+    CREATE UNIQUE INDEX IF NOT EXISTS learn_library_content ON learning_materials(workspace_id,author,fingerprint)
+      WHERE withdrawn_at IS NULL AND fingerprint IS NOT NULL;
+  `);
+  initializeWeeklyReading(db);
+}
 
 export function initializeLearning(db) {
   db.exec(`
@@ -27,6 +50,7 @@ export function initializeLearning(db) {
     CREATE INDEX IF NOT EXISTS learn_tasks_profile ON learning_tasks(profile_id);
     CREATE INDEX IF NOT EXISTS learn_materials_workspace ON learning_materials(workspace_id);
   `);
+  migrateLearningLibrary(db);
 }
 
 function fail(status, key) {
@@ -104,6 +128,44 @@ export function createLearning(db, now, commercial) {
         if (!groups.some((g) => g.id === id)) fail(404, "not_found");
         return id;
       };
+      if (operation === "weekly-report" || operation === "weekly-save")
+        return weeklyReading(
+          db,
+          now(),
+          operation,
+          getProfile(),
+          access.active,
+          input,
+        );
+      const materialForAdult = () => {
+        const item = db
+          .prepare(
+            `SELECT id,title,level,passage,question,choices,correct,hint FROM learning_materials
+          WHERE workspace_id=? AND id=? AND withdrawn_at IS NULL AND (?=1 OR author=?)`,
+          )
+          .get(ws, text(input.materialId, 64), Number(owner), subject);
+        if (!item) fail(404, "not_found");
+        return { ...item, choices: JSON.parse(item.choices) };
+      };
+      if (operation === "material") return { material: materialForAdult() };
+      if (operation === "withdraw-material") {
+        if (input.confirm !== true) fail(400, "confirmation_required");
+        const { id } = materialForAdult();
+        db.prepare(
+          "DELETE FROM learning_tasks WHERE material_id=? AND completed_at IS NULL",
+        ).run(id);
+        if (
+          db
+            .prepare("SELECT 1 FROM learning_tasks WHERE material_id=? LIMIT 1")
+            .get(id)
+        ) {
+          db.prepare(
+            `UPDATE learning_materials SET title='Lectura retirada',passage='',question='',choices='[]',correct=0,hint='',
+            fingerprint=NULL,author=NULL,withdrawn_at=? WHERE id=?`,
+          ).run(now(), id);
+        } else db.prepare("DELETE FROM learning_materials WHERE id=?").run(id);
+        return { ok: true };
+      }
       if (operation === "dashboard") {
         const team = owner
           ? db
@@ -120,6 +182,13 @@ export function createLearning(db, now, commercial) {
           groups,
           profiles,
           team,
+          materials: db
+            .prepare(
+              `SELECT id,title,level,CASE WHEN author=? THEN 'mine'
+            WHEN author IS NULL THEN 'unattributed' ELSE 'workspace' END AS origin FROM learning_materials
+            WHERE workspace_id=? AND withdrawn_at IS NULL AND (?=1 OR author=?) ORDER BY rights_at DESC,rowid DESC`,
+            )
+            .all(subject, ws, Number(owner), subject),
         };
       }
       if (operation === "report") {
@@ -146,7 +215,7 @@ export function createLearning(db, now, commercial) {
           fail(403, "forbidden");
         db.prepare("DELETE FROM learning_profiles WHERE id=?").run(profile.id);
         db.prepare(
-          `DELETE FROM learning_materials WHERE workspace_id=? AND NOT EXISTS
+          `DELETE FROM learning_materials WHERE workspace_id=? AND withdrawn_at IS NOT NULL AND NOT EXISTS
           (SELECT 1 FROM learning_tasks WHERE material_id=learning_materials.id)`,
         ).run(ws);
         return { ok: true };
@@ -255,52 +324,72 @@ export function createLearning(db, now, commercial) {
         ).run(hash(code), now() + 15 * 60_000, profile.id);
         return { code };
       }
-      if (operation !== "assign") fail(400, "invalid_input");
+      if (!["assign", "save-material", "reuse-material"].includes(operation))
+        fail(400, "invalid_input");
       if (input.rights !== true) fail(400, "rights_required");
       const groupId = input.groupId ? ownGroup(input.groupId) : null;
-      const targets = groupId
-        ? profiles.filter((p) => p.groupId === groupId && !p.archived)
-        : [getProfile()].filter((p) => !p.archived);
-      if (!targets.length) fail(409, "empty_target");
-      if (
-        db
+      if (groupId && input.profileId) fail(400, "invalid_input");
+      const targets =
+        operation === "save-material"
+          ? []
+          : groupId
+            ? profiles.filter((p) => p.groupId === groupId && !p.archived)
+            : [getProfile()].filter((p) => !p.archived);
+      if (!targets.length && operation !== "save-material")
+        fail(409, "empty_target");
+      let id;
+      if (operation === "reuse-material") id = materialForAdult().id;
+      else {
+        const choices = Array.isArray(input.choices)
+          ? input.choices.map((item) => text(item, 160))
+          : [];
+        if (
+          choices.length !== 3 ||
+          new Set(choices.map((item) => item.toLowerCase())).size !== 3 ||
+          !Number.isInteger(input.correct) ||
+          input.correct < 0 ||
+          input.correct > 2
+        )
+          fail(400, "invalid_input");
+        const fields = [
+          text(input.title, 100),
+          text(input.passage, 12000, 12),
+          text(input.question, 250, 4),
+          JSON.stringify(choices),
+          input.correct,
+          text(input.hint, 250, 4),
+          level(input.level),
+        ];
+        const fingerprint = hash(JSON.stringify(fields));
+        id = db
           .prepare(
-            "SELECT count(*) AS n FROM learning_materials WHERE workspace_id=?",
+            "SELECT id FROM learning_materials WHERE workspace_id=? AND author=? AND fingerprint=? AND withdrawn_at IS NULL",
           )
-          .get(ws).n >= 500
-      )
-        fail(409, "limit_reached");
-      const choices = Array.isArray(input.choices)
-        ? input.choices.map((item) => text(item, 160))
-        : [];
-      if (
-        choices.length !== 3 ||
-        new Set(choices.map((item) => item.toLowerCase())).size !== 3 ||
-        !Number.isInteger(input.correct) ||
-        input.correct < 0 ||
-        input.correct > 2
-      )
-        fail(400, "invalid_input");
-      const id = randomUUID();
-      db.prepare(
-        "INSERT INTO learning_materials VALUES(?,?,?,?,?,?,?,?,?,?)",
-      ).run(
-        id,
-        ws,
-        text(input.title, 100),
-        text(input.passage, 12000, 12),
-        text(input.question, 250, 4),
-        JSON.stringify(choices),
-        input.correct,
-        text(input.hint, 250, 4),
-        level(input.level),
-        now(),
-      );
+          .get(ws, subject, fingerprint)?.id;
+        if (!id) {
+          if (
+            db
+              .prepare(
+                "SELECT count(*) AS n FROM learning_materials WHERE workspace_id=? AND withdrawn_at IS NULL",
+              )
+              .get(ws).n >= 500
+          )
+            fail(409, "limit_reached");
+          id = randomUUID();
+          db.prepare(
+            `INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at,author,fingerprint)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+          ).run(id, ws, ...fields, now(), subject, fingerprint);
+        }
+      }
       const insert = db.prepare(
-        "INSERT INTO learning_tasks(id,profile_id,material_id) VALUES(?,?,?)",
+        `INSERT INTO learning_tasks(id,profile_id,material_id)
+        SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM learning_tasks WHERE profile_id=? AND material_id=?)`,
       );
-      for (const p of targets) insert.run(randomUUID(), p.id, id);
-      return { assigned: targets.length };
+      let assigned = 0;
+      for (const p of targets)
+        assigned += insert.run(randomUUID(), p.id, id, p.id, id).changes;
+      return { materialId: id, assigned };
     });
   }
 
@@ -363,7 +452,7 @@ export function createLearning(db, now, commercial) {
         const task = db
           .prepare(
             `SELECT t.id,t.attempts,t.completed_at,m.correct FROM learning_tasks t
-          JOIN learning_materials m ON m.id=t.material_id WHERE t.id=? AND t.profile_id=? AND m.workspace_id=?`,
+          JOIN learning_materials m ON m.id=t.material_id WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL`,
           )
           .get(text(input.taskId, 64), profile.id, profile.workspace_id);
         if (!task) fail(404, "not_found");
@@ -380,11 +469,20 @@ export function createLearning(db, now, commercial) {
         return { ok: true };
       }
       if (operation !== "student-work") fail(400, "invalid_input");
+      if (input.checkOnly === true) {
+        const visible = db
+          .prepare(
+            `SELECT t.id FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
+          WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC`,
+          )
+          .all(profile.id, profile.workspace_id);
+        return { revision: hash(visible.map((t) => t.id).join(",")) };
+      }
       const tasks = db
         .prepare(
           `SELECT t.id,m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt
         FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
-        WHERE t.profile_id=? AND m.workspace_id=? ORDER BY t.rowid DESC`,
+        WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC`,
         )
         .all(profile.id, profile.workspace_id);
       const selected = input.taskId
@@ -397,13 +495,14 @@ export function createLearning(db, now, commercial) {
           .prepare(
             `SELECT m.passage,m.question,m.choices,
         CASE WHEN t.attempts>0 THEN m.hint END AS hint FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
-        WHERE t.id=? AND t.profile_id=? AND m.workspace_id=?`,
+        WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL`,
           )
           .get(selected.id, profile.id, profile.workspace_id);
       return {
         alias: profile.alias,
         level: profile.level,
         tasks,
+        revision: hash(tasks.map((t) => t.id).join(",")),
         activity: detail
           ? { ...selected, ...detail, choices: JSON.parse(detail.choices) }
           : null,

@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="es-PE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' file: 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>Registro del piloto · LeeContigo</title>
+    <style>
+      :root {
+        font:
+          16px/1.45 "Atkinson Hyperlegible Next",
+          system-ui,
+          sans-serif;
+        color: #20352b;
+        background: #f5f6ef;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        max-width: 76rem;
+        margin: auto;
+        padding: clamp(0.75rem, 3vw, 2.5rem);
+      }
+      h1,
+      h2,
+      h3 {
+        line-height: 1.16;
+      }
+      h1 {
+        margin: 0 0 0.45rem;
+        font-size: clamp(2rem, 4vw, 3.2rem);
+      }
+      header p,
+      p {
+        max-width: 85ch;
+      }
+      h2 {
+        font-size: 1.38rem;
+      }
+      section,
+      details {
+        padding: 1rem 1.15rem;
+        margin: 1.1rem 0;
+        background: white;
+        border: 1px solid #bfcec3;
+        border-radius: 0.55rem;
+      }
+      summary {
+        font-weight: 700;
+        cursor: pointer;
+      }
+      label {
+        display: grid;
+        gap: 0.22rem;
+        font-weight: 600;
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: inherit;
+        padding: 0.42rem 0.55rem;
+        border: 1px solid #657b6c;
+        border-radius: 0.32rem;
+        max-width: 100%;
+        background: white;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        background: #ecf3e9;
+      }
+      button.primary {
+        background: #1d503b;
+        color: white;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #b16a21;
+        outline-offset: 2px;
+      }
+      .row {
+        display: flex;
+        gap: 0.65rem;
+        align-items: end;
+        flex-wrap: wrap;
+        margin: 0.7rem 0;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+        gap: 0.7rem 1rem;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+        gap: 0.65rem;
+      }
+      .cards div {
+        border-left: 3px solid #3b7355;
+        padding: 0.55rem;
+        background: #eef3ec;
+      }
+      .cards strong {
+        display: block;
+        font-size: 1.22rem;
+      }
+      .scroll {
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.94rem;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 0.45rem;
+        border-bottom: 1px solid #d3dcd4;
+        white-space: nowrap;
+      }
+      caption {
+        text-align: left;
+        font-weight: 650;
+        margin: 0.7rem 0;
+      }
+      fieldset {
+        border: 0;
+        padding: 0.65rem 0;
+        margin: 0;
+      }
+      legend {
+        font-weight: 700;
+        padding: 0;
+      }
+      small,
+      .tip {
+        color: #405449;
+      }
+      #mensaje {
+        min-height: 1.4rem;
+        font-weight: 650;
+      }
+      #error {
+        color: #8d3127;
+        font-weight: 700;
+      }
+      .files {
+        flex-wrap: wrap;
+      }
+      .files label {
+        font-size: 0.92rem;
+      }
+      button,
+      summary,
+      input[type="file"] {
+        touch-action: manipulation;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Registro del piloto comercial</h1>
+      <p>
+        La plataforma está en demostración gratuita. Registra su uso y las
+        cortesías por cohorte, canal y mes. El registro también permite analizar
+        ventas futuras respaldadas por abonos reales. Cada fila reúne cifras
+        agregadas. Descarga el CSV para conservar el trabajo al cerrar esta
+        página.
+      </p>
+    </header>
+    <section aria-labelledby="resumen">
+      <h2 id="resumen">Resultados de los cierres</h2>
+      <div class="row">
+        <label>Plan<select id="planFiltro"></select></label
+        ><label>Canal<select id="canalFiltro"></select></label
+        ><label>Origen de cohorte<input id="origenFiltro" type="month" /></label
+        ><label>Hasta el mes<input id="hasta" type="month" /></label>
+      </div>
+      <div class="cards" id="resumenDemo"></div>
+      <h3>Actividad comercial conciliada</h3>
+      <div id="cards" class="cards"></div>
+      <p id="lectura"></p>
+      <div class="scroll"><table id="decision"></table></div>
+      <p class="tip">
+        Las tasas muestran numerador y denominador. La recuperación simple del
+        CAC usa el margen neto de costos directos por cuenta-mes. La decisión de
+        inversión requiere revisar la retención, la proyección de margen a 24
+        meses con bajas duplicadas y la caja disponible.
+      </p>
+    </section>
+    <section>
+      <h2>Registrar o corregir una fila</h2>
+      <p>
+        En una demo usa el mes del primer contacto gratuito. Para una futura
+        cohorte comercial usa el mes de la primera oferta hecha al adulto.
+        Cuenta cada comprador una sola vez, en su canal de origen. Introduce las
+        altas en el mes del primer pago conciliado. Las renovaciones se asignan
+        al mes en que venció el contrato.
+      </p>
+      <form id="form">
+        <div class="grid">
+          <label
+            >Mes de origen de la cohorte<input
+              type="month"
+              id="cohorte"
+              required /></label
+          ><label>Plan<select id="plan"></select></label
+          ><label>Canal<select id="canal"></select></label
+          ><label
+            >Mes del registro<input type="month" id="mes" required /></label
+          ><label
+            >Estado<select id="cierre">
+              <option value="demo">Demo y cortesías gratuitas</option>
+              <option value="abierto">Borrador con datos pendientes</option>
+              <option value="cerrado">Cerrado y contrastado</option>
+            </select></label
+          >
+        </div>
+        <fieldset id="bloqueDemo">
+          <legend>Uso gratuito y su costo medido</legend>
+          <div id="camposDemo" class="grid"></div>
+        </fieldset>
+        <fieldset id="bloqueCompradores">
+          <legend>Compradores y cobros</legend>
+          <div id="counts" class="grid"></div>
+        </fieldset>
+        <fieldset id="bloqueCostes">
+          <legend>Ingreso y costos atribuibles al mes</legend>
+          <div id="amounts" class="grid"></div>
+        </fieldset>
+        <p id="avisoDemo">
+          Las demos, cuentas de cortesía y sesiones gratuitas no generan ventas
+          ni renovaciones. Para dar seguimiento a un canal comercial futuro
+          selecciona su estado y registra solo operaciones respaldadas.
+        </p>
+        <p class="tip">
+          Una celda vacía significa que falta el dato. Al cerrar, completa cada
+          importe con el extracto, comprobante, factura o registro de horas. Usa
+          cero cuando lo hayas comprobado.
+        </p>
+        <div class="row">
+          <button class="primary" id="guardar">Agregar fila</button
+          ><button id="cancelar" type="button" hidden>
+            Salir de la edición
+          </button>
+          <button id="eliminar" type="button" hidden>Eliminar esta fila</button>
+        </div>
+      </form>
+      <p id="error" role="alert"></p>
+      <p id="mensaje" role="status"></p>
+      <div class="scroll"><table id="lista"></table></div>
+    </section>
+    <section>
+      <h2>Archivos y contraste de caja</h2>
+      <div class="row">
+        <button id="plantilla">Descargar plantilla vacía</button
+        ><button id="exportar">Descargar registro CSV</button>
+      </div>
+      <div class="row files">
+        <label
+          >Importar registro CSV<input
+            id="importar"
+            accept=".csv,text/csv"
+            type="file" /></label
+        ><button id="aplicar" disabled>Confirmar importación</button>
+      </div>
+      <p id="pendiente"></p>
+      <div class="row">
+        <label
+          >Cargar control de caja del servidor<input
+            id="control"
+            type="file"
+            accept=".csv,text/csv"
+        /></label>
+      </div>
+      <p id="estadoControl"></p>
+      <div class="scroll"><table id="diferencias"></table></div>
+    </section>
+    <details>
+      <summary>Cómo preparar y leer el cierre</summary>
+      <p>
+        Usa la fila de demo para sumar sesiones guiadas, cuentas de cortesía
+        distintas, sesiones de lectura gratuitas y su costo. Estos totales
+        permanecen fuera de ventas, CAC y margen pagado. Si en el futuro se
+        atribuye parte de ese gasto a una campaña real, reclasifícalo en la
+        contabilidad para que se cuente una sola vez. Conserva el soporte de la
+        asignación.
+      </p>
+      <p>
+        Asigna las ofertas, altas y costos a una sola combinación de plan y
+        canal. Mantén esa atribución para su historial. Si una familia cambia de
+        plan, conserva la cohorte de origen para analizar retención. El control
+        del servidor agrupa por el plan que se cobró. Reconcilia las
+        reclasificaciones entre planes en la contabilidad externa y explica
+        cualquier diferencia antes de usar los resultados.
+      </p>
+      <p>
+        Incluye ofertas rechazadas y el tiempo comercial aunque ningún comprador
+        pague. Las altas son compradores con primer pago efectivo. Una
+        ampliación escolar incrementa cobros y jamás el número de compradores
+        nuevos. Para obtener tasas de renovación definitivas, actualiza la fila
+        de vencimientos tras resolver pagos tardíos y devoluciones. Una familia
+        anual es elegible a partir del aniversario. Calcula cuentas-mes sumando
+        la fracción de servicio prestado a cada cuenta, con máximo uno por
+        cuenta y mes. No se necesitan identificadores personales.
+      </p>
+      <p>
+        El cobro bruto corresponde a dinero recibido, incluidos impuestos.
+        Registra devoluciones en su mes de caja. Para el ingreso devengado usa
+        el valor del servicio prestado en el mes, neto de impuestos y
+        devoluciones, con los ajustes que correspondan a la contabilidad del
+        titular. Reparte el ingreso de una anualidad entre sus meses de
+        servicio. En comisión registra la parte atribuible al mismo periodo.
+        Asigna a tecnología las facturas por uso, a soporte las horas observadas
+        por costo real y a contenido los derechos variables. Registra el costo
+        fijo, el impuesto sobre utilidades y el gasto financiero por separado en
+        la contabilidad. El margen bruto de este registro mide servicio, antes
+        de esas partidas.
+      </p>
+      <p>
+        Para una revisión comercial se exigen dos cohortes mensuales
+        independientes con diez familias o dos centros pagadores cada una, el
+        mismo mínimo de decisiones de renovación en cada cohorte, al menos tres
+        meses distintos con vencimientos, 20 decisiones familiares o cuatro
+        escolares, margen bruto mínimo del 60 % y recuperación simple del CAC de
+        hasta tres meses en hogar o seis en colegio. La retención de referencia
+        del modelo moderado es 91 % para hogares mensuales, 65 % en aniversario
+        familiar y 90 % en colegios. Los umbrales son criterios de decisión, con
+        muestras pequeñas. Un cierre favorable habilita la revisión de
+        sensibilidad y protección infantil del informe empresarial.
+      </p>
+      <p>
+        La importación valida todas las filas antes de aplicarlas. Conserva las
+        filas ausentes y sustituye las que coinciden por cohorte, plan, canal y
+        mes. Mantén la copia de trabajo en una carpeta privada del titular fuera
+        del repositorio. La herramienta trabaja en la memoria de este navegador
+        y requiere descargar el CSV para continuar otro día.
+        <a href="negocio-empresarial.md">Informe comercial</a> ·
+        <a href="modelo-empresarial.html">Modelo de hipótesis</a> ·
+        <a href="validacion-comercial.md">Instrucciones del titular</a>
+      </p>
+    </details>
+    <script src="metricas-cohortes.js"></script>
+    <script>
+      "use strict";
+      const core = globalThis.Cohortes,
+        byId = (id) => document.getElementById(id);
+      const nowParts = new Intl.DateTimeFormat("es-PE", {
+        timeZone: "America/Lima",
+        year: "numeric",
+        month: "2-digit",
+      }).formatToParts(new Date());
+      const today =
+        nowParts.find((p) => p.type === "year").value +
+        "-" +
+        nowParts.find((p) => p.type === "month").value;
+      let rows = [],
+        control = null,
+        pending = null,
+        editing = null,
+        revision = 0,
+        fileVersion = 0,
+        compareVersion = 0,
+        unsaved = false;
+      const formatter = new Intl.NumberFormat("es-PE", {
+        maximumFractionDigits: 2,
+      });
+      const num = (v) => (v === null ? "Sin dato" : formatter.format(v)),
+        pen = (v) => (v === null ? "Sin dato" : "S/ " + num(v)),
+        percent = (v) => (v === null ? "Sin dato" : num(100 * v) + " %");
+      function optionList(id, map, first) {
+        const select = byId(id);
+        if (first) select.add(new Option(first, ""));
+        for (const [v, label] of Object.entries(map))
+          select.add(new Option(label, v));
+      }
+      function makeNumber(name, label, container, step) {
+        const field = document.createElement("input");
+        field.type = "number";
+        field.id = name;
+        field.step = step;
+        if (name !== "ingreso") field.min = "0";
+        const wrap = document.createElement("label");
+        wrap.append(label, field);
+        byId(container).append(wrap);
+      }
+      function signal(message, error = false) {
+        byId("error").textContent = error ? message : "";
+        byId("mensaje").textContent = error ? "" : message;
+      }
+      function table(id, caption, headers, data) {
+        const tbl = byId(id);
+        tbl.replaceChildren();
+        const title = tbl.createCaption();
+        title.textContent = caption;
+        const head = tbl.createTHead().insertRow();
+        for (const h of headers) {
+          const th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = h;
+          head.append(th);
+        }
+        const body = tbl.createTBody();
+        for (const line of data) {
+          const row = body.insertRow();
+          for (const value of line) {
+            const cell = row.insertCell();
+            if (value instanceof Node) cell.append(value);
+            else cell.textContent = value;
+          }
+        }
+      }
+      function action(label, fn) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = label;
+        btn.addEventListener("click", fn);
+        return btn;
+      }
+      function mode() {
+        const demo = byId("cierre").value === "demo";
+        byId("bloqueDemo").hidden = !demo;
+        byId("avisoDemo").hidden = !demo;
+        byId("bloqueCompradores").hidden = demo;
+        byId("bloqueCostes").hidden = demo;
+      }
+      function resetForm() {
+        editing = null;
+        byId("form").reset();
+        for (const option of byId("cierre").options) option.disabled = false;
+        byId("cohorte").value = today;
+        byId("mes").value = today;
+        byId("guardar").textContent = "Agregar fila";
+        byId("cancelar").hidden = true;
+        byId("eliminar").hidden = true;
+        mode();
+      }
+      function edit(r) {
+        editing = core.key(r);
+        for (const f of core.fields) byId(f).value = r[f] ?? "";
+        for (const option of byId("cierre").options)
+          option.disabled = (option.value === "demo") !== (r.cierre === "demo");
+        byId("guardar").textContent = "Guardar corrección";
+        byId("cancelar").hidden = false;
+        byId("eliminar").hidden = false;
+        mode();
+        byId("cohorte").focus();
+      }
+      function mutate(next) {
+        rows = next;
+        unsaved = true;
+        revision++;
+        pending = null;
+        byId("pendiente").textContent = "";
+        byId("aplicar").disabled = true;
+        render();
+      }
+      function render() {
+        const plan = byId("planFiltro").value,
+          channel = byId("canalFiltro").value,
+          origin = byId("origenFiltro").value,
+          until = byId("hasta").value || today;
+        const visible = rows.filter(
+          (r) =>
+            (!plan || r.plan === plan) &&
+            (!channel || r.canal === channel) &&
+            (!origin || r.cohorte === origin) &&
+            r.mes <= until,
+        );
+        const s = core.summarize(visible);
+        const demoCards = byId("resumenDemo");
+        demoCards.replaceChildren();
+        for (const [label, value] of [
+          ["Demos guiadas", num(s.demos)],
+          ["Cuentas gratuitas nuevas", num(s.cortesias)],
+          ["Sesiones gratuitas", num(s.sesiones_demo)],
+          ["Costo de uso gratuito", pen(s.gasto_demo)],
+        ]) {
+          const box = document.createElement("div"),
+            strong = document.createElement("strong");
+          strong.textContent = value;
+          box.append(label, strong);
+          demoCards.append(box);
+        }
+        const cards = byId("cards");
+        cards.replaceChildren();
+        for (const [label, value] of [
+          ["Cierres / borradores", s.closed + " / " + s.open],
+          [
+            "Conversión",
+            percent(s.conversion) + " · " + s.altas + "/" + s.ofertas,
+          ],
+          [
+            "Renovación cobrada",
+            percent(s.retention) + " · " + s.renuevan + "/" + s.vencen,
+          ],
+          ["Cobros / devoluciones", pen(s.bruto) + " / " + pen(s.devoluciones)],
+          ["Ingreso devengado", pen(s.ingreso)],
+          ["Costos directos", pen(s.direct)],
+          ["Margen en soles y %", pen(s.gross) + " · " + percent(s.margin)],
+          ["CAC por comprador", pen(s.cac)],
+          ["Gasto de captación", pen(s.captacion)],
+          ["Cuenta-meses servidos", num(s.cuentas_mes)],
+          [
+            "Recuperación simple",
+            s.payback === null ? "Sin dato" : num(s.payback) + " meses",
+          ],
+        ]) {
+          const box = document.createElement("div"),
+            strong = document.createElement("strong");
+          strong.textContent = value;
+          box.append(label, strong);
+          cards.append(box);
+        }
+        byId("lectura").textContent =
+          s.closed === 0
+            ? "Aún no hay cierres contrastados en esta selección."
+            : s.altas === 0
+              ? "Los cierres seleccionados aún no registran compradores nuevos."
+              : "El margen acumulado " +
+                (s.recovered === null
+                  ? "se compara con captación cuando hay gasto medido."
+                  : s.recovered
+                    ? "cubre el gasto de captación registrado."
+                    : "todavía no cubre el gasto de captación registrado.");
+        const diff =
+          control === null ? [] : core.cashDifferences(rows, control);
+        const mismatches = diff.filter((v) => v.pagos || v.bruto);
+        const eligiblePlans = plan ? [plan] : Object.keys(core.plans);
+        table(
+          "decision",
+          "Decisión por plan en la selección",
+          [
+            "Plan",
+            "Cohortes con muestra",
+            "Meses con vencimientos",
+            "Vencimientos",
+            "Retención objetivo",
+            "Estado",
+          ],
+          eligiblePlans.map((p) => {
+            const result = core.qualify(visible, p, today);
+            return [
+              core.plans[p],
+              result.adequate +
+                " / 2 (≥" +
+                result.min +
+                " altas y vencimientos c/u)",
+              result.windows + " / 3",
+              result.summary.vencen + " / " + 2 * result.min,
+              percent(result.target),
+              result.status.startsWith("Revisar inversión") && mismatches.length
+                ? "Resolver diferencias de caja"
+                : result.status,
+            ];
+          }),
+        );
+        table(
+          "lista",
+          "Filas de la selección · " + visible.length,
+          [
+            "Origen",
+            "Plan",
+            "Canal",
+            "Mes",
+            "Estado",
+            "Altas",
+            "Cobros brutos",
+            "Editar",
+          ],
+          visible
+            .slice()
+            .sort((a, b) => core.key(a).localeCompare(core.key(b)))
+            .map((r) => [
+              r.cohorte,
+              core.plans[r.plan],
+              core.channels[r.canal],
+              r.mes,
+              r.cierre,
+              num(r.altas),
+              pen(r.bruto),
+              action("Editar", () => edit(r)),
+            ]),
+        );
+        byId("estadoControl").textContent =
+          control === null
+            ? "Carga el CSV agregado PEN para contrastar todos los cierres, sin filtros."
+            : (mismatches.length
+                ? mismatches.length +
+                  " combinaciones difieren. Revisa cobros, mes y plan antes de tomar decisiones."
+                : control.length
+                  ? "Los abonos y céntimos de todas las combinaciones coinciden."
+                  : "El control está vacío y no hay abonos en los cierres.") +
+              " Comprueba siempre la procedencia del extracto.";
+        table(
+          "diferencias",
+          "Diferencias de caja · registro menos servidor",
+          ["Mes y plan", "Diferencia de abonos", "Diferencia de importe"],
+          mismatches.map((v) => [v.key, v.pagos, pen(v.bruto)]),
+        );
+      }
+      function saveFile(content, name) {
+        const address = URL.createObjectURL(
+          new Blob([content], { type: "text/csv;charset=utf-8" }),
+        );
+        const a = document.createElement("a");
+        a.href = address;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(address), 1000);
+      }
+      optionList("plan", core.plans);
+      optionList("planFiltro", core.plans, "Todos");
+      optionList("canal", core.channels);
+      optionList("canalFiltro", core.channels, "Todos");
+      for (const [key, label] of Object.entries(core.demoFields))
+        makeNumber(key, label, "camposDemo", key === "gasto_demo" ? 0.01 : 1);
+      byId("cierre").addEventListener("change", mode);
+      for (const [key, label] of Object.entries(core.counts))
+        makeNumber(key, label, "counts", 1);
+      makeNumber(
+        "cuentas_mes",
+        "Cuentas-mes de servicio prestado",
+        "counts",
+        0.01,
+      );
+      for (const [key, label] of Object.entries(core.money))
+        makeNumber(key, label, "amounts", 0.01);
+      for (const f of ["cohorte", "mes", "origenFiltro", "hasta"])
+        byId(f).max = today;
+      byId("hasta").value = today;
+      resetForm();
+      render();
+      for (const f of ["planFiltro", "canalFiltro", "origenFiltro", "hasta"])
+        byId(f).addEventListener("change", render);
+      byId("form").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const record = Object.fromEntries(
+          core.fields.map((k) => [
+            k,
+            byId(k).closest("fieldset")?.hidden ? "" : byId(k).value,
+          ]),
+        );
+        try {
+          const old = rows.find((r) => core.key(r) === editing);
+          if (old && (old.cierre === "demo") !== (record.cierre === "demo"))
+            throw Error(
+              "Conserva la demo en su propio registro. Una venta futura requiere una fila distinta y un abono real.",
+            );
+          if (
+            rows.some(
+              (r) =>
+                core.key(r) === core.key(record) && core.key(r) !== editing,
+            )
+          )
+            throw Error("Esta fila ya existe. Usa Editar en la tabla.");
+          const next = core.validate(
+            [...rows.filter((r) => core.key(r) !== editing), record],
+            today,
+          );
+          mutate(next);
+          resetForm();
+          signal(
+            "Fila guardada en memoria. Descarga el registro para conservarla.",
+          );
+        } catch (e) {
+          signal(e.message, true);
+        }
+      });
+      byId("cancelar").addEventListener("click", () => {
+        resetForm();
+        signal("Edición cancelada.");
+      });
+      byId("eliminar").addEventListener("click", () => {
+        if (
+          !editing ||
+          !window.confirm("¿Eliminar esta fila del registro en memoria?")
+        )
+          return;
+        try {
+          const next = core.validate(
+            rows.filter((r) => core.key(r) !== editing),
+            today,
+          );
+          mutate(next);
+          resetForm();
+          signal("Fila eliminada. Descarga el registro actualizado.");
+        } catch (err) {
+          signal(err.message, true);
+        }
+      });
+      byId("plantilla").addEventListener("click", () =>
+        saveFile(core.toCsv([]), "plantilla-cohortes.csv"),
+      );
+      byId("exportar").addEventListener("click", () => {
+        saveFile(core.toCsv(rows), "registro-cohortes.csv");
+        unsaved = false;
+        signal("Comprueba que la descarga quedó guardada en tu equipo.");
+      });
+      byId("importar").addEventListener("change", async (e) => {
+        const attempt = ++fileVersion,
+          base = revision;
+        pending = null;
+        byId("aplicar").disabled = true;
+        byId("pendiente").textContent = "";
+        try {
+          const file = e.target.files[0];
+          if (!file) return;
+          if (file.size > 2000000) throw Error("El archivo supera 2 MB.");
+          const contents = await file.text();
+          if (attempt !== fileVersion || base !== revision) return;
+          const parsed = core.fromCsv(contents, today, rows);
+          pending = parsed;
+          byId("pendiente").textContent =
+            parsed.length +
+            " filas en el registro combinado. La importación conserva las claves ausentes y actualiza las coincidentes.";
+          byId("aplicar").disabled = false;
+          signal("Importación lista para confirmar.");
+        } catch (err) {
+          if (attempt === fileVersion) signal(err.message, true);
+        } finally {
+          if (attempt === fileVersion) e.target.value = "";
+        }
+      });
+      byId("aplicar").addEventListener("click", () => {
+        if (!pending) return;
+        mutate(pending);
+        resetForm();
+        signal("Registro importado.");
+      });
+      byId("control").addEventListener("change", async (e) => {
+        const attempt = ++compareVersion;
+        try {
+          const file = e.target.files[0];
+          if (!file) return;
+          if (file.size > 2000000) throw Error("El archivo supera 2 MB.");
+          const contents = await file.text();
+          if (attempt !== compareVersion) return;
+          control = core.controlCsv(contents, today);
+          render();
+          signal("Control de caja cargado.");
+        } catch (err) {
+          if (attempt === compareVersion) {
+            control = null;
+            render();
+            signal(err.message, true);
+          }
+        } finally {
+          if (attempt === compareVersion) e.target.value = "";
+        }
+      });
+      window.addEventListener("beforeunload", (event) => {
+        if (unsaved) {
+          event.preventDefault();
+          event.returnValue = "";
+        }
+      });
+    </script>
+  </body>
+</html>

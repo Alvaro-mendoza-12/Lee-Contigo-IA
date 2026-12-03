@@ -5,9 +5,11 @@ import {
   stages,
   type Dashboard,
   type LearningProfile,
+  type LibraryMaterial,
   type TaskResult,
 } from "@/lib/learning";
 import { AssignmentForm, SchoolForm, StageChoice } from "./forms";
+import { MaterialLibrary } from "./material-library";
 import styles from "./learning.module.css";
 
 export const metadata = {
@@ -35,7 +37,11 @@ function nextStep(profile: LearningProfile) {
 export default async function Classroom({
   searchParams,
 }: {
-  searchParams: Promise<{ espacio?: string; perfil?: string }>;
+  searchParams: Promise<{
+    espacio?: string;
+    perfil?: string;
+    material?: string;
+  }>;
 }) {
   const query = await searchParams;
   const list = await workspaceRequest("list");
@@ -50,6 +56,16 @@ export default async function Classroom({
       })
     : null;
   const data: Dashboard | null = reply?.ok ? await reply.json() : null;
+  const materialReply =
+    space && data && query.material
+      ? await adultServiceRequest("learning", {
+          operation: "material",
+          input: { workspaceId: space.id, materialId: query.material },
+        })
+      : null;
+  const material: LibraryMaterial | null = materialReply?.ok
+    ? (await materialReply.json()).material
+    : null;
   const profile = data?.profiles.find((p) => p.id === query.perfil);
   const reportResponse =
     profile && space
@@ -113,12 +129,14 @@ export default async function Classroom({
                 </Link>
               ))}
             <Link href="/aprender">Entrada de estudiantes</Link>
-            <a href={"/aula/informe?espacio="+encodeURIComponent(space.id)}>Descargar resumen de lectores (CSV)</a>
+            <a href={"/aula/informe?espacio=" + encodeURIComponent(space.id)}>
+              Descargar resumen de lectores (CSV)
+            </a>
           </nav>
           {!data.active && (
             <p className={styles.notice}>
-              La licencia está inactiva. Puedes consultar el avance guardado y
-              gestionar los perfiles.
+              El piloto está inactivo. Puedes consultar el avance guardado,
+              archivar perfiles y retirar materiales.
             </p>
           )}
           <section className={styles.card}>
@@ -127,18 +145,26 @@ export default async function Classroom({
               <h2>{family ? "Lectores de la familia" : "Lectores y grupos"}</h2>
             </div>
             <p>
-              {active.length} {active.length === 1 ? "lector activo" : "lectores activos"} ·{" "}
-              {finished} {finished === 1 ? "actividad terminada" : "actividades terminadas"}
+              {active.length}{" "}
+              {active.length === 1 ? "lector activo" : "lectores activos"} ·{" "}
+              {finished}{" "}
+              {finished === 1
+                ? "actividad terminada"
+                : "actividades terminadas"}
             </p>
             {data.groups.length > 0 && (
               <ul className={styles.groups}>
                 {data.groups.map((g) => {
                   const members = active.filter((p) => p.groupId === g.id);
-                  return <li key={g.id}>
-                    <strong>{g.name}</strong> · {g.course} ·{" "}
-                    {members.length} {members.length === 1 ? "lector" : "lectores"} ·{" "}
-                    Actividades terminadas: {members.reduce((n,p) => n+p.finished,0)} de {members.reduce((n,p) => n+p.assigned,0)}
-                  </li>;
+                  return (
+                    <li key={g.id}>
+                      <strong>{g.name}</strong> · {g.course} · {members.length}{" "}
+                      {members.length === 1 ? "lector" : "lectores"} ·{" "}
+                      Actividades terminadas:{" "}
+                      {members.reduce((n, p) => n + p.finished, 0)} de{" "}
+                      {members.reduce((n, p) => n + p.assigned, 0)}
+                    </li>
+                  );
                 })}
               </ul>
             )}
@@ -255,7 +281,23 @@ export default async function Classroom({
           {profile && (
             <section key={profile.id} id="perfil" className={styles.card}>
               <h2>Progreso de {profile.alias}</h2>
-              <a href={"/aula/informe?"+new URLSearchParams({espacio:space.id,perfil:profile.id})}>Descargar informe de este lector (CSV)</a>
+              <Link
+                href={
+                  "/aula/semana?" +
+                  new URLSearchParams({ espacio: space.id, perfil: profile.id })
+                }
+              >
+                Plan y avance semanal
+              </Link>
+              {" · "}
+              <a
+                href={
+                  "/aula/informe?" +
+                  new URLSearchParams({ espacio: space.id, perfil: profile.id })
+                }
+              >
+                Descargar informe de este lector (CSV)
+              </a>
               <p>
                 <strong>{stages[profile.level].name}</strong> ·{" "}
                 {stages[profile.level].ages}. El nivel se elige por las
@@ -389,7 +431,14 @@ export default async function Classroom({
               </details>
             </section>
           )}
-          {active.length > 0 && data.active && (
+          <MaterialLibrary
+            key={space.id}
+            space={space.id}
+            data={data}
+            material={material}
+            missing={Boolean(query.material && !material)}
+          />
+          {data.active && (
             <section className={styles.card}>
               <div className={styles.heading}>
                 <NotebookPen aria-hidden="true" />
@@ -399,7 +448,7 @@ export default async function Classroom({
                 Elige una lectura preparada o comparte un fragmento propio. Cada
                 actividad incluye una pregunta y una pista.
               </p>
-              <AssignmentForm space={space.id} data={data} />
+              <AssignmentForm key={space.id} space={space.id} data={data} />
             </section>
           )}
         </>

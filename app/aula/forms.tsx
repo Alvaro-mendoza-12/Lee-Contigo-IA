@@ -1,8 +1,29 @@
 "use client";
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import { updateLearning, type FormResult } from "./actions";
 import { samples, stages, type Dashboard, type Stage } from "@/lib/learning";
 import styles from "./learning.module.css";
+import { PdfFragment } from "./pdf-fragment";
+
+export function DestinationOptions({ data }: { data: Dashboard }) {
+  const active = data.profiles.filter((p) => !p.archived);
+  return (
+    <>
+      {active.map((p) => (
+        <option key={p.id} value={"profile:" + p.id}>
+          {p.alias} · {stages[p.level].name}
+        </option>
+      ))}
+      {data.groups
+        .filter((g) => active.some((p) => p.groupId === g.id))
+        .map((g) => (
+          <option key={g.id} value={"group:" + g.id}>
+            Grupo completo · {g.name}
+          </option>
+        ))}
+    </>
+  );
+}
 
 export function SchoolForm({
   operation,
@@ -64,26 +85,40 @@ export function AssignmentForm({
   data: Dashboard;
 }) {
   const active = data.profiles.filter((p) => !p.archived);
+  const [chosenTarget, setChosenTarget] = useState<string | null>(null);
+  const target =
+    chosenTarget === "library" ||
+    (chosenTarget &&
+      active.some(
+        (p) =>
+          chosenTarget === "profile:" + p.id ||
+          (p.groupId && chosenTarget === "group:" + p.groupId),
+      ))
+      ? chosenTarget
+      : active.length
+        ? "profile:" + active[0].id
+        : "library";
   const [model, setModel] = useState<Stage | "custom">("custom");
   const [fileError, setFileError] = useState("");
+  const passageRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const template = model === "custom" ? null : samples[model];
   return (
-    <SchoolForm operation="assign" space={space} button="Asignar lectura">
+    <SchoolForm
+      operation="assign"
+      space={space}
+      button={target === "library" ? "Guardar material" : "Asignar lectura"}
+    >
       <label>
         Para quién
-        <select name="target" required>
-          {active.map((p) => (
-            <option key={p.id} value={"profile:" + p.id}>
-              {p.alias} · {stages[p.level].name}
-            </option>
-          ))}
-          {data.groups
-            .filter((g) => active.some((p) => p.groupId === g.id))
-            .map((g) => (
-              <option key={g.id} value={"group:" + g.id}>
-                Grupo completo · {g.name}
-              </option>
-            ))}
+        <select
+          name="target"
+          required
+          value={target}
+          onChange={(e) => setChosenTarget(e.target.value)}
+        >
+          <DestinationOptions data={data} />
+          <option value="library">Solo guardar en mi biblioteca</option>
         </select>
       </label>
       <label>
@@ -92,7 +127,9 @@ export function AssignmentForm({
           value={model}
           onChange={(e) => setModel(e.target.value as typeof model)}
         >
-          <option value="custom">Mi texto o archivo .txt</option>
+          <option value="custom">
+            Mi texto, archivo .txt o fragmento de PDF
+          </option>
           {Object.entries(samples).map(([key, s]) => (
             <option key={key} value={key}>
               {s.title} · {stages[key as Stage].name}
@@ -115,6 +152,7 @@ export function AssignmentForm({
           Texto de lectura
           <textarea
             name="passage"
+            ref={passageRef}
             rows={5}
             maxLength={12000}
             defaultValue={template?.passage}
@@ -126,6 +164,7 @@ export function AssignmentForm({
             O adjunta un fragmento .txt
             <input
               name="file"
+              ref={fileRef}
               type="file"
               accept=".txt,text/plain"
               aria-describedby="material-policy"
@@ -143,6 +182,22 @@ export function AssignmentForm({
               }}
             />
           </label>
+        )}
+        {!template && (
+          <PdfFragment
+            onUse={(fragment) => {
+              const field = passageRef.current;
+              if (!field) return false;
+              const joined = [field.value.trimEnd(), fragment.trim()]
+                .filter(Boolean)
+                .join("\n\n");
+              if (joined.length > 12000) return false;
+              field.value = joined;
+              if (fileRef.current) fileRef.current.value = "";
+              setFileError("");
+              return true;
+            }}
+          />
         )}
         {model === "custom" && fileError && <p role="alert">{fileError}</p>}
         <p id="material-policy">

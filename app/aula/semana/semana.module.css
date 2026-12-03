@@ -1,0 +1,42 @@
+.question {
+  margin: 0.8rem 0;
+  border-inline-start: 0.3rem solid var(--forest);
+  background: var(--sage);
+  padding: 1rem 1.2rem;
+  font-weight: 700;
+  line-height: 1.55;
+  border-radius: 0.4rem;
+}
+.history {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+.week {
+  background: var(--sage);
+  border-radius: 0.8rem;
+  padding: 1rem;
+}
+.week dl {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0.75rem 0;
+}
+.week dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.week dd {
+  font-weight: 800;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.week ul {
+  padding-left: 1.25rem;
+}
+@media print {
+  .week {
+    break-inside: avoid;
+  }
+}

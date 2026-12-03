@@ -1,0 +1,137 @@
+import { IdentityError } from "./store.mjs";
+
+// Monday at midnight in Peru (UTC-5). Keep the same week for every adult of the pilot.
+const day = 86_400_000;
+const limaOffset = 5 * 3_600_000;
+const week = 7 * day;
+
+export function readingWeek(timestamp) {
+  const local = new Date(timestamp - limaOffset);
+  const monday = new Date(
+    Date.UTC(
+      local.getUTCFullYear(),
+      local.getUTCMonth(),
+      local.getUTCDate() - ((local.getUTCDay() + 6) % 7),
+    ),
+  );
+  return {
+    id: monday.toISOString().slice(0, 10),
+    start: monday.getTime() + limaOffset,
+  };
+}
+
+export function initializeWeeklyReading(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS reading_week_targets (
+      profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
+      week_id TEXT NOT NULL,
+      target INTEGER NOT NULL CHECK (target BETWEEN 1 AND 5),
+      PRIMARY KEY(profile_id,week_id)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS reading_week_observations (
+      profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
+      week_id TEXT NOT NULL,
+      skill TEXT NOT NULL CHECK (skill IN ('sonidos','vocabulario','evidencia')),
+      support TEXT NOT NULL CHECK (support IN ('juntos','independiente')),
+      PRIMARY KEY(profile_id,week_id,skill)
+    ) STRICT;
+  `);
+}
+
+// The caller resolves the profile against the adult's own groups or family and opens the transaction.
+export function weeklyReading(
+  db,
+  timestamp,
+  operation,
+  profile,
+  active,
+  input,
+) {
+  const current = readingWeek(timestamp);
+  if (operation === "weekly-save") {
+    if (!active || profile.archived) throw new IdentityError(403, "read_only");
+    if (input.weekId !== current.id)
+      throw new IdentityError(409, "week_changed");
+    if (input.part === "target") {
+      if (input.target === null) {
+        db.prepare(
+          "DELETE FROM reading_week_targets WHERE profile_id=? AND week_id=?",
+        ).run(profile.id, current.id);
+      } else {
+        if (
+          !Number.isInteger(input.target) ||
+          input.target < 1 ||
+          input.target > 5
+        )
+          throw new IdentityError(400, "invalid_input");
+        db.prepare(
+          `INSERT INTO reading_week_targets(profile_id,week_id,target) VALUES(?,?,?)
+          ON CONFLICT(profile_id,week_id) DO UPDATE SET target=excluded.target`,
+        ).run(profile.id, current.id, input.target);
+      }
+    } else if (
+      input.part === "observation" &&
+      ["sonidos", "vocabulario", "evidencia"].includes(input.skill)
+    ) {
+      if (input.support === null) {
+        db.prepare(
+          "DELETE FROM reading_week_observations WHERE profile_id=? AND week_id=? AND skill=?",
+        ).run(profile.id, current.id, input.skill);
+      } else {
+        if (!["juntos", "independiente"].includes(input.support))
+          throw new IdentityError(400, "invalid_input");
+        db.prepare(
+          `INSERT INTO reading_week_observations(profile_id,week_id,skill,support) VALUES(?,?,?,?)
+          ON CONFLICT(profile_id,week_id,skill) DO UPDATE SET support=excluded.support`,
+        ).run(profile.id, current.id, input.skill, input.support);
+      }
+    } else {
+      throw new IdentityError(400, "invalid_input");
+    }
+    return { ok: true };
+  }
+  const weeks = Array.from({ length: 4 }, (_, i) => ({
+    id: readingWeek(current.start - i * week).id,
+    target: null,
+    alone: 0,
+    hinted: 0,
+    review: 0,
+    observations: [],
+  }));
+  const byWeek = new Map(weeks.map((row) => [row.id, row]));
+  const earliest = current.start - 3 * week;
+  const results = db
+    .prepare(
+      `SELECT completed_at,attempts,understood FROM learning_tasks
+    WHERE profile_id=? AND completed_at BETWEEN ? AND ?`,
+    )
+    .all(profile.id, earliest, timestamp);
+  for (const task of results) {
+    const row = byWeek.get(readingWeek(task.completed_at).id);
+    if (!task.understood) row.review++;
+    else if (task.attempts === 1) row.alone++;
+    else row.hinted++;
+  }
+  for (const record of db
+    .prepare(
+      "SELECT week_id,target FROM reading_week_targets WHERE profile_id=? AND week_id BETWEEN ? AND ?",
+    )
+    .all(profile.id, weeks[3].id, current.id)) {
+    byWeek.get(record.week_id).target = record.target;
+  }
+  for (const record of db
+    .prepare(
+      "SELECT week_id,skill,support FROM reading_week_observations WHERE profile_id=? AND week_id BETWEEN ? AND ? ORDER BY skill",
+    )
+    .all(profile.id, weeks[3].id, current.id)) {
+    byWeek
+      .get(record.week_id)
+      .observations.push({ skill: record.skill, support: record.support });
+  }
+  return {
+    alias: profile.alias,
+    level: profile.level,
+    editable: Boolean(active && !profile.archived),
+    weeks,
+  };
+}

@@ -1,41 +1,38 @@
-# Operar las licencias de LeeContigo
+# Operar los pilotos gratuitos de LeeContigo
 
-El comprador crea un espacio de familia o colegio desde su cuenta adulta. El panel calcula el precio en el servidor y genera un pedido pendiente. El operador comprueba el abono en el extracto bancario o en el sistema de su proveedor y registra la conciliación desde el servidor privado. Ese paso habilita las plazas. La biblioteca de lectura libre continúa disponible durante todo el proceso.
+La persona adulta crea su espacio de familia o colegio. El operador acuerda la duración y los cupos, verifica el identificador del espacio con su titular y concede el acceso desde el servidor privado. La pantalla de planes permite explorar una muestra. Las licencias piloto tienen origen `pilot` y el historial de cobros previos conserva su origen `paid`.
 
-## Catálogo y ciclos
+## Conceder acceso
 
-Los precios iniciales son hipótesis comerciales en soles. El catálogo compartido por la web y el servicio contiene los **importes finales** en céntimos. Cada pedido guarda los valores que aceptó el comprador. Una solicitud familiar permite tres perfiles, con cobro mensual de S/ 19,90 o anual de S/ 199,00. Una solicitud escolar permite de uno a cien bloques de 25 plazas a S/ 120,00 por bloque y mes. Comparar margen, uso y renovaciones efectivas durante el piloto. [Catálogo operativo](../servidor-cuentas/offers.json) · [Análisis de mercado](mercado-beta.md)
+La CLI requiere acceso local a la base persistente de cuentas de LeeContigo. Establece `LEECONTIGO_IDENTITY_DB` en la ruta absoluta de esa base y ejecuta la CLI con la cuenta de servicio autorizada. El enlace «Solicitar plazas gratuitas al equipo» del panel incluye el identificador del espacio en el mensaje de correo. Usa un identificador de operador trazable y una referencia de autorización única. Conserva los datos de menores y los nombres de familias fuera de esos campos.
 
-- **Inicio y renovación.** La primera conciliación inicia el periodo. Una renovación anticipada comienza al vencer el ciclo pagado. El aniversario usa UTC y conserva el día original cuando un mes corto termina antes. Un ciclo iniciado el 31 de enero de 2027 vence el 28 de febrero y su renovación vence el 31 de marzo. Después de una interrupción, el siguiente abono inicia un ciclo nuevo.
-- **Ampliación escolar.** Durante un ciclo activo, solicitar más bloques del mismo plan cotiza las plazas adicionales por el tiempo restante. El servidor redondea el importe hacia arriba al céntimo y mantiene el vencimiento original. La cotización dura hasta 24 horas o hasta el vencimiento del ciclo, lo que ocurra antes. Las otras cotizaciones vencen en siete días. El comprador puede cancelar un pedido pendiente y pedir una nueva cotización.
-- **Cambio y reducción.** Cambiar entre mensual y anual o reducir bloques genera un pedido para el próximo ciclo. El centro debe archivar los perfiles que excedan las plazas solicitadas antes de solicitar y regularizar la reducción. Hasta que comience un ciclo futuro más pequeño, una nueva asignación debe caber tanto en el periodo activo como en el ya pagado. Solo se puede prepagar una renovación futura por espacio.
-- **Vencimiento.** El servicio evalúa las fechas en cada acceso. El estudiante accede al trabajo asignado con una licencia vigente. El adulto conserva el acceso a pedidos y resultados ya registrados. Archivar un perfil libera su plaza. Reponerlo vuelve a comprobar el cupo desde la misma transacción.
-- **Renovación y cancelación.** Cada ciclo requiere una solicitud y un pago expresos. Para terminar al vencimiento basta con dejar de renovar. Un pedido pendiente se puede cancelar desde el panel. Un pago fuera de plazo o con otro importe queda para revisión humana. El operador comprueba con el comprador si procede devolución o nueva cotización.
+1. Ejecuta `node servidor-cuentas/billing.mjs grant-pilot` desde la raíz. Entrega un objeto JSON por entrada estándar, sustituyendo el identificador ilustrativo por el del espacio autorizado.
+2. Comprueba la salida con `source`, `workspaceId`, `reference`, `operator`, `seats`, `startsAt` y `endsAt`. Las fechas son milisegundos UTC desde el epoch. La concesión y su evento `pilot_granted` se guardan en una transacción.
+3. Pide al titular actualizar su panel. La capacidad cubre perfiles de estudiantes activos. Archivar un perfil libera la plaza y restaurarlo requiere un cupo disponible.
 
-## Conciliación y seguimiento
+```json
+{"workspaceId":"<ID del espacio>","seats":25,"days":30,"reference":"PILOTO-001","operator":"OPS-01"}
+```
 
-Usar la CLI bajo la cuenta de servicio autorizada, con `LEECONTIGO_IDENTITY_DB` apuntando a la ruta absoluta y persistente de la base de LeeContigo. La API pública del panel carece de operación para confirmar un cobro. El parámetro `operator` identifica al responsable que firma la conciliación bajo los controles de acceso del host.
+La concesión empieza en el instante del comando y dura entre 1 y 365 días de 24 horas. El operador selecciona entre 1 y 3 plazas para una familia o entre 1 y 2500 para un colegio. La capacidad concedida debe alcanzar para los perfiles activos existentes. El acceso a tareas se cierra al llegar al vencimiento. El equipo adulto conserva los resultados y puede continuar con el mismo espacio tras una nueva concesión.
 
-| Comando desde la raíz | Entrada | Resultado |
+Repetir la referencia original con el mismo espacio, cupos, operador y plazo devuelve las fechas iniciales, incluso después del vencimiento. Un cambio de datos bajo esa misma referencia devuelve `pilot_reference_conflict`. Una concesión que se solape con otro piloto o un periodo histórico pagado devuelve `license_overlap`. Para renovar, ejecuta la concesión al vencer con la nueva referencia autorizada. El historial de concesiones permite identificar cuándo y quién otorgó cada periodo.
+
+| Comando de `node servidor-cuentas/billing.mjs` | Entrada | Resultado |
 | --- | --- | --- |
-| `node servidor-cuentas/billing.mjs pending` | Ninguna | Cotizaciones pendientes vigentes con ID, importe y moneda. |
-| `node servidor-cuentas/billing.mjs settle` | Objeto JSON por stdin con `orderId`, `currency`, `amountMinor`, `operator`, `reference` y, opcionalmente, `receiptRef` | Conciliación atómica y fechas UTC en milisegundos. |
-| `node servidor-cuentas/billing.mjs ledger` | Ninguna | Historial de pagos conciliados con pedido, referencia, operador, importe, moneda, fechas y comprobante externo si se registró. |
-| `node servidor-cuentas/billing.mjs receipt` | JSON con `orderId`, `receiptRef` y `operator` | Vincula el comprobante fiscal emitido después de conciliar. Reenviar la misma referencia es seguro. |
-| `node servidor-cuentas/billing.mjs decline` | JSON con `orderId` y `operator` | Cierra un pedido pendiente al confirmar que falló el pago. Se conserva el evento de rechazo sin activar plazas. |
-| `node servidor-cuentas/billing.mjs overview` | Ninguna | Familias y colegios, licencias vigentes, plazas contratadas y ocupadas, pedidos pendientes y cobros brutos históricos por moneda. |
-| `node servidor-cuentas/billing.mjs suspend` o `resume` | JSON con `workspaceId` y `operator` | Pausa o restablece el acceso a la licencia; conserva los periodos y sus fechas. |
-| `node servidor-cuentas/billing.mjs transfer-owner` | JSON con `workspaceId`, `email` de la nueva cuenta verificada y `operator` | Entrega la titularidad. El titular anterior conserva rol de acompañante o docente hasta que el nuevo titular lo retire. |
+| `grant-pilot` | JSON del ejemplo | Concesión gratuita con cupos y vencimiento. |
+| `pilots` | Ninguna | Historial de pilotos y operadores con las fechas UTC. |
+| `overview` | Ninguna | Familias, colegios, licencias vigentes, `activePilotLicenses`, plazas y ocupación. `reconciledGross` solo suma cobros históricos por moneda. |
+| `ledger` | Ninguna | Consulta del libro anterior de cobros conciliados. |
+| `pending` | Ninguna | Consulta histórica de pedidos pendientes todavía dentro de su cotización. |
+| `suspend` o `resume` | JSON con `workspaceId` y `operator` | Pausa o restablece el acceso dentro de sus fechas originales. |
+| `transfer-owner` | JSON con `workspaceId`, `email` y `operator` | Cambia la titularidad a la cuenta verificada. El titular anterior conserva rol de acompañante o docente hasta que el nuevo titular lo retire. |
 
-1. Identificar el pedido en `pending`. Acordar con el comprador el medio de pago empresarial y comunicarle el ID por el canal adulto verificado. El repositorio no contiene cuentas bancarias de cobro.
-2. Comprobar el abono liquidado, importe y moneda en el sistema financiero. Comparar con el pedido, verificar que siga vigente y registrar el identificador confirmado. Una captura enviada por el comprador requiere contrastación con el extracto.
-3. Entregar a `settle` el ID del pedido y el importe en unidades menores. Para S/ 120,00 usar `amountMinor: 12000` y `currency: "PEN"`. Usar una referencia única, por ejemplo con identificador del canal y su referencia de operación. Los identificadores admiten letras ASCII, cifras y `._:/-`; omitir números de tarjeta, datos personales y credenciales.
-4. Contrastar la respuesta con el historial del panel. El mismo pedido y la misma referencia se pueden reenviar tras un corte de conexión. Una segunda referencia para el mismo pedido, una referencia usada en otro pedido, una cotización vencida o un importe incorrecto se rechazan. Cada abono y su activación se escriben en una sola transacción SQLite.
-5. Emitir el comprobante válido con el sistema de facturación del operador. `receiptRef` enlaza una referencia externa disponible en el momento de conciliar. El historial es operativo. La emisión tributaria, devoluciones, contracargos, conciliación automática y cargos recurrentes quedan en los sistemas financieros externos. El agregado del operador expresa **cobros brutos conciliados**, antes de comisiones, impuestos y devoluciones; calcular el ingreso neto con los extractos y comprobantes reales.
+Las cuentas de adultos pueden consultar desde el panel el historial que les corresponde. La API de espacios rechaza las operaciones de compra, cancelación, conciliación y concesión. Los pilotos se guardan en `workspace_pilots`. Una concesión deja en cero su contribución a ventas, caja y MRR.
 
 ## Invitaciones y envío de correo
 
-El rol propietario administra los cobros y los permisos. Un colegio incorpora docentes. Una familia incorpora acompañantes. Las invitaciones se vinculan al correo normalizado del adulto y caducan en 72 horas. Reenviarlas sustituye el código del espacio anterior. El código de espacio requiere una sesión autenticada en la cuenta del destinatario.
+El titular del espacio administra los permisos. Un colegio incorpora docentes. Una familia incorpora acompañantes. Las invitaciones se vinculan al correo normalizado del adulto y caducan en 72 horas. Reenviarlas sustituye el código del espacio anterior. El código de espacio requiere una sesión autenticada en la cuenta del destinatario.
 
 La entrega automática usa la interfaz local de un MTA compatible con Sendmail. Configurar estas variables **en el proceso del servicio de cuentas** y reiniciarlo.
 
@@ -47,18 +44,18 @@ La entrega automática usa la interfaz local de un MTA compatible con Sendmail. 
 
 El operador debe configurar el relay, autenticación del dominio y gestión de rebotes con su proveedor de correo. Una salida exitosa del MTA indica aceptación en cola. Verificar la recepción con un buzón adulto controlado antes de anunciar altas por correo.
 
-Con correo disponible, el comprador puede solicitar su alta y el propietario puede invitar a otra persona directamente. El servicio entrega en privado el código de registro cuando hace falta y el código de espacio si hay una invitación. El comprador no recibe códigos que puedan abrir la cuenta del destinatario. Si una entrega falla antes de ser aceptada por el MTA, sus códigos nuevos se invalidan. Se limitan envíos por destinatario, remitente y globalmente. Una solicitud de alta de una cuenta existente recibe una respuesta genérica.
+Con correo disponible, el titular puede solicitar su alta y el propietario puede invitar a otra persona directamente. El servicio entrega en privado el código de registro cuando hace falta y el código de espacio si hay una invitación. El titular no recibe códigos que puedan abrir la cuenta del destinatario. Si una entrega falla antes de ser aceptada por el MTA, sus códigos nuevos se invalidan. Se limitan envíos por destinatario, remitente y globalmente. Una solicitud de alta de una cuenta existente recibe una respuesta genérica.
 
-Sin MTA configurado, la invitación de espacio ofrece un código para entregar al adulto mediante su correo verificado. Quien todavía no tenga cuenta completa primero el alta individual con el operador. La invitación del comprador por sí sola no verifica la titularidad de un buzón nuevo. La recuperación de contraseña continúa por el canal de verificación del operador. [Operación de cuentas](cuentas-beta.md)
+Sin MTA configurado, la invitación de espacio ofrece un código para entregar al adulto mediante su correo verificado. Quien todavía no tenga cuenta completa primero el alta individual con el operador. La invitación del titular por sí sola no verifica la titularidad de un buzón nuevo. La recuperación de contraseña continúa por el canal de verificación del operador. [Operación de cuentas](cuentas-beta.md)
 
 Al retirar un docente o acompañante se eliminan sus asignaciones de grupos o perfiles en ese espacio. Al borrar una cuenta titular se suspenden sus espacios. Verificar la representación del sustituto y transferir la titularidad antes de reactivar el servicio. Los pedidos conciliados se conservan para la gestión comercial. Establecer con el operador los plazos aplicables de retención y supresión de expedientes educativos y comprobantes.
 
 ## Migración y restauración
 
-La versión 2 del esquema añade espacios, membresías, pedidos, periodos, invitaciones y tablas educativas. El servicio reconoce el `application_id` propio, ejecuta la migración v1 → v2 en una transacción y conserva credenciales y sesiones adultas. Abrir una base existente no concede licencias ni crea compras.
+El servicio reconoce su identificador SQLite y migra a esquema v3 en una transacción. La v1 conserva sus cuentas y sesiones. La v2 conserva sus espacios, cobros, fechas de ciclos, permisos y asignaciones. Se incorporan las tablas de piloto, la biblioteca y el seguimiento semanal. Al arrancar, cada espacio conserva los derechos de acceso que ya tenía.
 
-Antes de desplegar, hacer una copia consistente con SQLite Backup o `.backup` y probar su restauración con una ruta aislada de la base real. En modo WAL, copiar únicamente el archivo principal con el proceso escribiendo puede dejar fuera transacciones aún en el WAL. Reservar una ventana breve de escritura para la migración y conservar acceso restringido al respaldo. Para volver al binario v1, detener las escrituras y restaurar conjuntamente binario anterior y copia v1. Las operaciones registradas en v2 desde la copia requieren conciliación antes de reabrir el acceso.
+Antes de migrar, crea una copia consistente mediante SQLite Backup o `.backup` y prueba la apertura con la versión nueva usando otra ruta. Comprueba `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, los recuentos y los vencimientos. Con WAL activo, una copia suelta del archivo principal puede omitir cambios pendientes. Conserva respaldo y binario previos bajo acceso restringido. Si necesitas volver a la versión anterior, detén escrituras, guarda la base v3 completa y restaura como pareja la versión anterior y su copia compatible. Reconcilia los cambios posteriores sobre una copia antes de reabrir el servicio.
 
-**Al restaurar un respaldo para la versión 2**, mantén el servicio de la copia detenido y apunta `LEECONTIGO_IDENTITY_DB` únicamente a su ruta aislada. Ejecuta `node servidor-cuentas/admin.mjs revoke-restored --confirm`. En una transacción, la orden vacía `sessions`, `codes`, `enrollment_codes` y `workspace_invitations`, y elimina las huellas y caducidades de entrada y sesión de todos los perfiles de `learning_profiles`. De ese modo los códigos consumidos después de la copia y las sesiones revocadas no vuelven a ser válidos. El registro comercial, los perfiles y los materiales se conservan. Aplica de nuevo las bajas, suspensiones, retiros de miembros, cambios de contraseñas y permisos registrados después de la copia; concilia pedidos e importes contra extractos reales antes de admitir tráfico. Para una vuelta completa a software y copia v1, su esquema tiene solo `sessions` y `codes` como credenciales temporales; vacíalas dentro de una transacción SQLite en esa copia, antes de conectarla.
+Antes de poner en servicio una base restaurada v3, mantén detenidos los procesos que escriben en ella. Apunta `LEECONTIGO_IDENTITY_DB` a la copia restaurada y ejecuta `node servidor-cuentas/admin.mjs revoke-restored --confirm`. Una transacción revoca las sesiones adultas, códigos de cuenta, inscripciones, invitaciones y credenciales de entrada o sesión de los perfiles. Aplica las bajas, suspensiones, transferencias, recuperaciones de contraseña y retiros de permisos posteriores a la copia. Coteja también las concesiones de piloto, fechas y cupos con el registro operativo antes de restablecer accesos.
 
-Pruebas locales con datos sintéticos: `node --experimental-strip-types --test tests/commercial-workspaces.test.ts tests/identity-service.test.ts`. Para validar un despliegue se puede comprobar `/healthz` y abrir un espacio de prueba **sin conciliar pagos ficticios en el libro real**.
+Las pruebas en bases temporales se ejecutan con `node --experimental-strip-types --test tests/commercial-workspaces.test.ts tests/identity-service.test.ts`.

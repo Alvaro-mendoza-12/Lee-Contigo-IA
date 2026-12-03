@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { supportEmail, supportLink } from "@/lib/support";
 import styles from "./privacy.module.css";
 export const metadata = { title: "Privacidad y uso de IA" };
 export default function Privacy() {
@@ -46,12 +47,12 @@ export default function Privacy() {
           </p>
           <p>
             La cookie de sesión dura hasta 30 minutos. Al cerrar sesión, se
-            retira del navegador y se pide al servidor que revoque el acceso.
-            Si el servidor está desconectado, verás un aviso y la sesión
-            caducará a su hora. Para cambiar una contraseña
-            olvidada, pide un código de recuperación a quien administra el
-            piloto. El código de invitación dura 72 horas y el de recuperación
-            15 minutos. Cada uno se usa una vez.
+            retira del navegador y se pide al servidor que revoque el acceso. Si
+            el servidor está desconectado, verás un aviso y la sesión caducará a
+            su hora. Para cambiar una contraseña olvidada, pide un código de
+            recuperación a quien administra el piloto. El código de invitación
+            dura 72 horas y el de recuperación 15 minutos. Cada uno se usa una
+            vez.
           </p>
           <p>
             Abrir o cerrar sesión no crea un perfil del niño ni separa los
@@ -61,25 +62,37 @@ export default function Privacy() {
           </p>
           <h2>Perfiles familiares y escolares</h2>
           <p>
-            Cuando un adulto crea un espacio con licencia, el servidor guarda sus
-            miembros, pedidos, plazas y periodos de acceso. El adulto usa un alias
+            Cuando un adulto crea un espacio con licencia, el servidor guarda
+            sus miembros, plazas, concesiones de piloto y periodos de acceso. La
+            muestra de pago funciona en el navegador. El adulto usa un alias
             para cada lector. Evita introducir nombres completos, fechas de
             nacimiento, direcciones o datos de salud en perfiles y materiales.
           </p>
           <p>
-            El aula recuerda los grupos, niveles, materiales, actividades asignadas
-            y resultados de comprensión en el servidor de LeeContigo. Los adultos
-            autorizados del espacio pueden consultarlos. Comparte el código de
-            lector únicamente con quien vaya a realizar sus actividades. Cada
-            familia o colegio debe acordar las autorizaciones antes de usar el
-            servicio con menores. Para acceso, corrección o baja, contacta por el
-            canal adulto que atiende tu piloto.
+            El aula recuerda los grupos, niveles, materiales, actividades
+            asignadas y resultados de comprensión en el servidor de LeeContigo.
+            El adulto puede guardar una meta semanal de actividades y
+            observaciones sobre tres habilidades. Los adultos autorizados del
+            espacio pueden consultarlos. Comparte el código de lector únicamente
+            con quien vaya a realizar sus actividades. Cada familia o colegio
+            debe acordar las autorizaciones antes de usar el servicio con
+            menores. Para acceso, corrección o baja, contacta por el canal
+            adulto que atiende tu piloto. El buzón de soporte es{" "}
+            <a href={supportLink("Privacidad en LeeContigo")}>{supportEmail}</a>
+            .
           </p>
           <p>
-            Adjunta solo textos propios o autorizados para ese grupo y revisa su
-            contenido antes de asignarlos. Las actividades del aula se presentan
-            directamente al lector. Los materiales del aula se mantienen fuera de
-            los servicios de IA y del catálogo público.
+            Al retirar un material de la biblioteca privada se quita el texto y
+            las actividades pendientes. Las actividades ya terminadas conservan
+            sus resultados con un título neutro en los informes.
+          </p>
+          <p>
+            Si eliges un PDF, el libro se abre en tu dispositivo y puedes
+            revisar el fragmento antes de añadirlo a la actividad. Adjunta solo
+            textos propios o autorizados para ese grupo y revisa su contenido
+            antes de asignarlos. Las actividades del aula se presentan
+            directamente al lector. Los materiales del aula se mantienen fuera
+            de los servicios de IA y del catálogo público.
           </p>
           <h2>Qué ocurre en la biblioteca de visitante</h2>
           <p>

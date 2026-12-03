@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { supportLink, supportEmail } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
 import { AccountForm } from "./login-form";
+import { PanelForm } from "@/app/panel/forms";
 import { logoutAdult } from "./actions";
 import styles from "./cuenta.module.css";
 
@@ -52,7 +54,9 @@ export default async function AdultAccountPage({
               Tu sesión está abierta. Puedes preparar un cuento y leerlo en
               familia o en el aula.
             </p>
-            <Link href="/panel" className="button">Mi espacio lector</Link>
+            <Link href="/panel" className="button">
+              Mi espacio lector
+            </Link>
             <Link href="/crear" className="inline-link">
               Preparar un cuento
             </Link>
@@ -118,10 +122,42 @@ export default async function AdultAccountPage({
               </>
             )}
             <AccountForm mode={mode} key={mode} />
+            {mode === "register" && (
+              <details>
+                <summary>Solicitar mi código de alta</summary>
+                <p>
+                  Si tu grupo usa invitaciones asistidas, escribe al buzón de
+                  soporte. Si tiene correo automático habilitado, puedes
+                  solicitar aquí tu código.
+                </p>
+                <PanelForm
+                  operation="enroll"
+                  label="Solicitar código por correo"
+                >
+                  <label>
+                    Correo para el alta
+                    <input
+                      type="email"
+                      name="email"
+                      maxLength={254}
+                      required
+                      autoComplete="email"
+                    />
+                  </label>
+                  <label>
+                    <input type="checkbox" name="adult" value="yes" required />
+                    Soy una persona adulta.
+                  </label>
+                </PanelForm>
+              </details>
+            )}
           </>
         )}
         <div className={styles.links}>
           <Link href="/planes">Planes para familias y colegios</Link>
+          <a href={supportLink("Soporte de cuenta de LeeContigo")}>
+            Soporte · {supportEmail}
+          </a>
           <Link href="/aprender">Entrar con un código de lector</Link>
           <Link href="/biblioteca">Ir a la biblioteca</Link>
           <Link href="/privacidad">Cómo cuidamos los datos</Link>

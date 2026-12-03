@@ -1,0 +1,94 @@
+import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { openAccount, grantPilot } from "./helpers/comercial";
+
+test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirarlo de una pantalla infantil abierta", async ({
+  page,
+  browser,
+}) => {
+  const title = "Árbol del patio";
+  await openAccount(page, "biblioteca-" + randomUUID() + "@example.test");
+  await page.getByLabel("Nombre del espacio").fill("Familia del patio");
+  await page.getByLabel("Tipo de espacio").selectOption("family");
+  await page.getByRole("button", { name: "Crear espacio" }).click();
+  await expect(page).toHaveURL(/[?&]espacio=/);
+  await grantPilot(page, 3);
+  await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
+  await page.getByLabel("Material de partida").selectOption("fluidez");
+  await page.getByLabel("Título del material").fill(title);
+  await page
+    .getByRole("checkbox", { name: /Es material de LeeContigo/ })
+    .check();
+  await page.getByRole("button", { name: "Guardar material" }).click();
+  await expect(
+    page.getByText("Material guardado en la biblioteca."),
+  ).toBeVisible();
+  await page.getByLabel("Buscar por título").fill("arbol");
+  await page.getByLabel("Filtrar por etapa").selectOption("inicial");
+  await expect(page.getByText("0 materiales disponibles")).toBeVisible();
+  await page.getByLabel("Filtrar por etapa").selectOption("fluidez");
+  await page.getByRole("link", { name: title }).click();
+  const material = page.locator("#material-elegido");
+  await expect(material.getByRole("heading", { name: title })).toBeVisible();
+  const materialUrl = page.url();
+  await material.getByText("Revisar texto, pregunta y pista").click();
+  await expect(
+    material.getByText(/Un camino por donde pasar \(respuesta correcta\)/),
+  ).toBeVisible();
+  await page.getByText("Añadir lector", { exact: true }).click();
+  await page.getByLabel("Alias del lector").fill("Tucán");
+  await page.getByRole("button", { name: "Guardar lector" }).click();
+  await expect(
+    material.getByLabel("Destinatario de esta asignación"),
+  ).toBeVisible();
+  await material.getByRole("checkbox", { name: /Tengo permiso/ }).check();
+  await material.getByRole("button", { name: "Asignar este material" }).click();
+  await expect(material.getByText("Lectura asignada.")).toBeVisible();
+  await material.getByRole("checkbox", { name: /Tengo permiso/ }).check();
+  await material.getByRole("button", { name: "Asignar este material" }).click();
+  await expect(
+    material.getByText("Los lectores elegidos ya tenían esta actividad."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Ver progreso de Tucán" }).click();
+  await page
+    .getByRole("button", { name: "Crear código de estudiante" })
+    .click();
+  const code = await page
+    .locator("strong")
+    .filter({ hasText: /^[0-9A-F]{4}( [0-9A-F]{4}){3}$/ })
+    .innerText();
+  const studentContext = await browser.newContext();
+  try {
+    const child = await studentContext.newPage();
+    await child.goto(new URL("/aprender", page.url()).href);
+    await child.getByLabel("Código de estudiante").fill(code);
+    await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
+    const activityLink = child.getByRole("link", { name: title });
+    await expect(activityLink).toHaveCount(1);
+    await activityLink.click();
+    await expect(child).toHaveURL(/[?&]actividad=/);
+    const activityUrl = child.url();
+    await expect(child.getByText(/^Al salir del huerto/)).toBeVisible();
+    await page.goto(materialUrl);
+    await material.getByText("Retirar material de circulación").click();
+    await material
+      .getByRole("checkbox", { name: /Quiero retirar este material/ })
+      .check();
+    await material.getByRole("button", { name: "Confirmar retirada" }).click();
+    await expect(
+      page.getByText("Ese material ya no está disponible para tu cuenta."),
+    ).toBeVisible();
+    await child.bringToFront();
+    await expect(
+      child.getByRole("heading", { name: "Esta lectura no está disponible" }),
+    ).toBeVisible({ timeout: 25_000 });
+    await child.goto(activityUrl);
+    await expect(child.getByText(/^Al salir del huerto/)).toHaveCount(0);
+    await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
+    await expect(
+      child.getByText(/Tu acompañante puede prepararte una lectura/),
+    ).toBeVisible();
+  } finally {
+    await studentContext.close();
+  }
+});

@@ -1,0 +1,202 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { adultServiceRequest } from "@/lib/workspace-client";
+import {
+  nextConversation,
+  weekLabel,
+  weeklySkills,
+  type WeeklyReport,
+  type Skill,
+} from "@/lib/weekly-plan";
+import { stages } from "@/lib/learning";
+import { WeeklyForm } from "./forms";
+import styles from "../learning.module.css";
+import reportStyles from "./semana.module.css";
+
+export const metadata = {
+  title: "Plan y avance semanal",
+  robots: { index: false, follow: false },
+};
+export const dynamic = "force-dynamic";
+
+export default async function WeekPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ espacio?: string; perfil?: string }>;
+}) {
+  const { espacio, perfil } = await searchParams;
+  const reply =
+    espacio && perfil
+      ? await adultServiceRequest("learning", {
+          operation: "weekly-report",
+          input: { workspaceId: espacio, profileId: perfil },
+        })
+      : null;
+  if (reply?.status === 401) redirect("/cuenta");
+  if (!reply?.ok || !espacio || !perfil)
+    return (
+      <article className={styles.shell}>
+        <h1>Plan y avance semanal</h1>
+        <p>
+          {reply && reply.status >= 500
+            ? "No se pudo cargar el plan. Inténtalo de nuevo en unos minutos."
+            : "Elige un lector de tu aula para consultar su plan."}
+        </p>
+        <Link href="/aula">Volver al aula</Link>
+      </article>
+    );
+  const report: WeeklyReport = await reply.json();
+  const current = report.weeks[0];
+  const practice = nextConversation(report);
+  const context = {
+    workspaceId: espacio,
+    profileId: perfil,
+    weekId: current.id,
+  };
+  const prefix = "Semana del " + weekLabel(current.id);
+  const count = current.alone + current.hinted + current.review;
+  return (
+    <article className={styles.shell}>
+      <nav className={styles.nav}>
+        <Link href={"/aula?" + new URLSearchParams({ espacio, perfil })}>
+          ← Volver al perfil
+        </Link>
+      </nav>
+      <header className={styles.header}>
+        <h1>La semana de {report.alias}</h1>
+        <p>
+          {prefix} · {stages[report.level].name}
+        </p>
+      </header>
+      <section className={styles.card}>
+        <h2>Lo que practicó</h2>
+        <p>
+          {count === 0
+            ? "Todavía no hay actividades terminadas esta semana."
+            : count === 1
+              ? "Terminó una actividad esta semana."
+              : "Terminó " + count + " actividades esta semana."}
+          {current.target
+            ? " La meta acordada es " +
+              current.target +
+              (current.target === 1 ? " actividad." : " actividades.")
+            : ""}
+        </p>
+        <p>
+          El historial cuenta las actividades asignadas en el aula. Puedes
+          registrar por separado lo que observaron al conversar.
+        </p>
+        {report.editable && (
+          <details className={styles.disclosure}>
+            <summary>
+              {current.target
+                ? "Cambiar la meta semanal"
+                : "Elegir una meta semanal"}
+            </summary>
+            <WeeklyForm {...context} part="target" label="Guardar meta">
+              <label>
+                Actividades para esta semana
+                <select name="target" defaultValue={current.target ?? ""}>
+                  <option value="">Sin meta</option>
+                  {[1, 2, 3, 4, 5].map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </WeeklyForm>
+          </details>
+        )}
+      </section>
+      <section className={styles.card}>
+        <h2>Una conversación para la próxima lectura</h2>
+        <p>
+          <strong>{practice.label}</strong>
+        </p>
+        <blockquote className={reportStyles.question}>
+          {practice.question}
+        </blockquote>
+        <p>{practice.activity}</p>
+        {report.editable && (
+          <details className={styles.disclosure}>
+            <summary>Registrar lo observado al leer juntos</summary>
+            <p>
+              Escoge una habilidad que hayan practicado. Puedes corregir o
+              quitar tu observación durante esta semana.
+            </p>
+            {(Object.keys(weeklySkills) as Skill[]).map((skill) => {
+              const existing = current.observations.find(
+                (o) => o.skill === skill,
+              );
+              return (
+                <details key={skill} className={styles.disclosure}>
+                  <summary>{weeklySkills[skill].label}</summary>
+                  <WeeklyForm
+                    {...context}
+                    part="observation"
+                    label="Guardar observación"
+                  >
+                    <input type="hidden" name="skill" value={skill} />
+                    <label>
+                      Qué observaste
+                      <select
+                        name="support"
+                        defaultValue={existing?.support ?? ""}
+                      >
+                        <option value="">Sin observación</option>
+                        <option value="juntos">Lo practicamos con ayuda</option>
+                        <option value="independiente">
+                          Lo explicó por su cuenta
+                        </option>
+                      </select>
+                    </label>
+                  </WeeklyForm>
+                </details>
+              );
+            })}
+          </details>
+        )}
+      </section>
+      <section className={styles.card}>
+        <h2>Últimas cuatro semanas</h2>
+        <p>
+          Las semanas empiezan el lunes, según la hora de Perú. Cada resultado
+          corresponde a una pregunta de la actividad.
+        </p>
+        <div className={reportStyles.history}>
+          {report.weeks.map((row) => (
+            <section key={row.id} className={reportStyles.week}>
+              <h3>Semana del {weekLabel(row.id)}</h3>
+              <dl>
+                <div>
+                  <dt>Al primer intento</dt>
+                  <dd>{row.alone}</dd>
+                </div>
+                <div>
+                  <dt>Después de una pista</dt>
+                  <dd>{row.hinted}</dd>
+                </div>
+                <div>
+                  <dt>Para volver a conversar</dt>
+                  <dd>{row.review}</dd>
+                </div>
+              </dl>
+              {row.target && <p>Meta acordada: {row.target}</p>}
+              {row.observations.length > 0 && (
+                <ul>
+                  {row.observations.map((o) => (
+                    <li key={o.skill}>
+                      {weeklySkills[o.skill].label} ·{" "}
+                      {o.support === "juntos" ? "con ayuda" : "por su cuenta"}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      </section>
+    </article>
+  );
+}

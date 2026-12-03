@@ -26,9 +26,8 @@ try {
       "overview",
       "pending",
       "ledger",
-      "settle",
-      "receipt",
-      "decline",
+      "grant-pilot",
+      "pilots",
       "suspend",
       "resume",
       "transfer-owner",
@@ -36,7 +35,7 @@ try {
   )
     throw new IdentityError(400, "invalid_command");
   process.umask(0o077);
-  const input = ["overview", "pending", "ledger"].includes(action)
+  const input = ["overview", "pending", "ledger", "pilots"].includes(action)
     ? {}
     : await readInput();
   const store = openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
@@ -45,9 +44,8 @@ try {
     if (action === "overview") result = store.overview();
     else if (action === "pending") result = store.pendingOrders();
     else if (action === "ledger") result = store.ledger();
-    else if (action === "settle") result = store.settle(input);
-    else if (action === "receipt" || action === "decline")
-      result = store.updatePaymentRecord(action, input);
+    else if (action === "grant-pilot") result = store.grantPilot(input);
+    else if (action === "pilots") result = store.pilots();
     else if (action === "transfer-owner")
       result = store.transferOwner(
         input.workspaceId,

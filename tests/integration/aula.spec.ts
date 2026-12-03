@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { openAccount, operator } from "./helpers/comercial";
+import { handoutPdf } from "./helpers/pdf";
+import { openAccount, grantPilot } from "./helpers/comercial";
 
 test("la familia asigna un fragmento de cuaderno, el lector practica con pista y el adulto revisa su avance", async ({
   page,
@@ -11,21 +12,7 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await page.getByLabel("Nombre del espacio").fill("Familia Nido");
   await page.getByLabel("Tipo de espacio").selectOption("family");
   await page.getByRole("button", { name: "Crear espacio" }).click();
-  await page.getByRole("button", { name: "Registrar pedido" }).click();
-  await expect(page.getByText(/Pendiente de pago/)).toBeVisible();
-  const orderId = await page.locator("li code").first().innerText();
-  operator(
-    "billing",
-    "settle",
-    JSON.stringify({
-      orderId,
-      reference: "PRUEBA-" + suffix,
-      currency: "PEN",
-      amountMinor: 1990,
-      operator: "qa-local",
-    }),
-  );
-  await page.reload();
+  await grantPilot(page, 3);
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
   await page.getByText("Añadir lector", { exact: true }).click();
   await page.getByLabel("Alias del lector").fill("Colibrí");
@@ -33,6 +20,28 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await expect(
     page.getByRole("heading", { name: "Preparar una actividad" }),
   ).toBeVisible();
+  await page.getByText("Extraer texto de un libro o cuaderno PDF").click();
+  const uploads: string[] = [];
+  page.on("request", (req) => {
+    if (req.postDataBuffer()?.includes(Buffer.from("%PDF-")))
+      uploads.push(req.url());
+  });
+  await page
+    .getByLabel("Elegir PDF en este dispositivo")
+    .setInputFiles({
+      name: "cuaderno.pdf",
+      mimeType: "application/pdf",
+      buffer: handoutPdf(),
+    });
+  await page.getByRole("button", { name: "Extraer esta página" }).click();
+  await expect(page.getByLabel("Fragmento extraído para revisar")).toHaveValue(
+    /Luna descubre un puente/,
+  );
+  await page.getByRole("button", { name: "Añadir fragmento al texto" }).click();
+  await expect(
+    page.getByLabel("Texto de lectura", { exact: true }),
+  ).toHaveValue(/Luna descubre un puente/);
+  await page.getByLabel("Texto de lectura", { exact: true }).fill("");
   await page.getByLabel("Título del material").fill("El puente del cuaderno");
   await page.getByLabel("O adjunta un fragmento .txt").setInputFiles({
     name: "lectura.txt",
@@ -110,6 +119,34 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await expect(
     page.getByText("Resolvió la pregunta con pista", { exact: true }),
   ).toBeVisible();
+  await page.getByRole("link", { name: "Plan y avance semanal" }).click();
+  await expect(
+    page.getByText("Terminó una actividad esta semana.", { exact: false }),
+  ).toBeVisible();
+  await page.getByText("Elegir una meta semanal").click();
+  await page.getByLabel("Actividades para esta semana").selectOption("2");
+  await page.getByRole("button", { name: "Guardar meta" }).click();
+  await expect(page.getByText("Meta actualizada.")).toBeVisible();
+  await page.getByText("Registrar lo observado al leer juntos").click();
+  await page
+    .locator("summary")
+    .filter({ hasText: "Justificar una idea con el texto" })
+    .click();
+  await page
+    .getByLabel("Qué observaste")
+    .filter({ visible: true })
+    .selectOption("independiente");
+  await page
+    .getByRole("button", { name: "Guardar observación" })
+    .filter({ visible: true })
+    .click();
+  await expect(page.getByText("Observación actualizada.")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByText(/La meta acordada es 2 actividades/),
+  ).toBeVisible();
+  await expect(page.getByText(/Propongan otra interpretación/)).toBeVisible();
+  expect(uploads).toEqual([]);
   const csv = await page.request.get(exportUrl.href);
   expect(csv.status()).toBe(200);
   expect(csv.headers()["cache-control"]).toContain("no-store");

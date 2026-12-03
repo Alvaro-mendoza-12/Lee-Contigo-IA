@@ -1,6 +1,7 @@
 import Link from "next/link";
 import offers from "@/servidor-cuentas/offers.json";
-import { PanelForm } from "@/app/panel/forms";
+import { PaymentPreview } from "@/components/payment-preview";
+import { supportEmail, supportLink } from "@/lib/support";
 import styles from "@/app/panel/panel.module.css";
 
 export const dynamic = "force-dynamic";
@@ -11,11 +12,6 @@ export const metadata = {
     "Compara las licencias de la beta de LeeContigo para familias y aulas en Perú.",
 };
 export default function Plans() {
-  const contact = process.env.LEECONTIGO_PILOT_EMAIL?.trim();
-  const contactUrl =
-    contact && /^[\w.+-]+@[\w.-]+\.[a-z]{2,}$/i.test(contact)
-      ? "mailto:" + contact + "?subject=Alta%20de%20LeeContigo"
-      : null;
   return (
     <article className={styles.page}>
       <Link className={styles.back} href="/acompanar">
@@ -64,51 +60,26 @@ export default function Plans() {
         ))}
       </div>
       <div className={styles.grid}>
+        <PaymentPreview />
         <section className={styles.card}>
-          <h2>Contratar en el piloto</h2>
+          <h2>Participar en el piloto</h2>
           <p>
-            Estos son los importes totales propuestos en soles para Perú. Entra
-            con tu cuenta adulta, crea un espacio y registra el pedido. El
-            equipo activa las plazas tras confirmar el pago. La renovación es
-            manual.
+            El equipo invita a familias y colegios y asigna plazas gratuitas con
+            fecha de vencimiento. Usa el correo de una persona adulta al
+            solicitar acceso.
           </p>
           <Link href="/panel" className={styles.primary}>
             Entrar a mi espacio
           </Link>
           <p>
-            <Link href="/colegios">
-              Ver la propuesta de piloto acompañado para colegios
-            </Link>
+            <a href={supportLink("Solicitar acceso al piloto de LeeContigo")}>
+              Solicitar acceso a {supportEmail}
+            </a>
           </p>
-        </section>
-        <section className={styles.card}>
-          <h2>Solicitar mi cuenta adulta</h2>
-          <p>
-            Usa el correo de la persona que acompañará al lector o contratará
-            para su institución.
-          </p>
-          <PanelForm operation="enroll" label="Solicitar código por correo">
-            <label>
-              Mi correo adulto
-              <input
-                type="email"
-                name="email"
-                autoComplete="email"
-                maxLength={254}
-                required
-              />
-            </label>
-            <label>
-              <input type="checkbox" name="adult" value="yes" required />
-              Soy mayor de edad.
-            </label>
-          </PanelForm>
           <p>
             <Link href="/cuenta?accion=alta">Ya tengo mi código de alta</Link>
           </p>
-          {contactUrl && (
-            <a href={contactUrl}>Contactar con el equipo del piloto</a>
-          )}
+          <Link href="/colegios">Ver la propuesta para colegios</Link>
         </section>
       </div>
       <p>

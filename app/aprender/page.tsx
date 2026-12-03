@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { learnerRequest } from "./session";
 import { StudentForm } from "./student-form";
+import { LiveLibrary } from "./live-library";
 import { stages, type ChildWork } from "@/lib/learning";
 import styles from "../aula/learning.module.css";
 export const metadata = {
@@ -77,90 +78,96 @@ export default async function LearningRoom({
         </section>
       ) : (
         <>
-          <section className={styles.card}>
-            <h2>Mis actividades</h2>
-            {work.tasks.length ? (
-              <ul className={styles.roster}>
-                {work.tasks.map((t) => (
-                  <li key={t.id}>
-                    <Link
-                      href={"/aprender?actividad=" + encodeURIComponent(t.id)}
-                      aria-current={current?.id === t.id ? "page" : undefined}
-                    >
-                      {t.title}
-                    </Link>
-                    <small>
-                      {t.completedAt
-                        ? "Terminada"
-                        : t.attempts
-                          ? "En práctica"
-                          : "Para leer"}
-                    </small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>
-                Tu acompañante puede prepararte una lectura. Mientras tanto,{" "}
-                <Link href="/">explora los cuentos</Link>.
-              </p>
-            )}
-          </section>
-          {current && (
-            <section className={styles.card} aria-labelledby="titulo-actividad">
-              <h2 id="titulo-actividad">{current.title}</h2>
-              <p className={styles.story}>{current.passage}</p>
-              {current.completedAt ? (
-                <div role="status" className={styles.notice}>
-                  <strong>
-                    {current.understood
-                      ? "¡Lo descubriste!"
-                      : "Lectura terminada"}
-                  </strong>
-                  <p>
-                    {current.understood
-                      ? "Cuenta en voz alta qué parte del texto te ayudó."
-                      : "Puedes volver a leerlo con tu acompañante y contarle qué parte te hizo pensar."}
-                  </p>
-                </div>
+          <LiveLibrary key={work.revision} revision={work.revision}>
+            <section className={styles.card}>
+              <h2>Mis actividades</h2>
+              {work.tasks.length ? (
+                <ul className={styles.roster}>
+                  {work.tasks.map((t) => (
+                    <li key={t.id}>
+                      <Link
+                        prefetch={false}
+                        href={"/aprender?actividad=" + encodeURIComponent(t.id)}
+                        aria-current={current?.id === t.id ? "page" : undefined}
+                      >
+                        {t.title}
+                      </Link>
+                      <small>
+                        {t.completedAt
+                          ? "Terminada"
+                          : t.attempts
+                            ? "En práctica"
+                            : "Para leer"}
+                      </small>
+                    </li>
+                  ))}
+                </ul>
               ) : (
-                <>
-                  {current.hint && (
-                    <p className={styles.notice} role="status">
-                      <strong>Una pista para ti. </strong>
-                      {current.hint}
-                    </p>
-                  )}
-                  <StudentForm
-                    key={current.id + ":" + current.attempts}
-                    action="submit"
-                    button="Comprobar mi respuesta"
-                  >
-                    <input type="hidden" name="taskId" value={current.id} />
-                    <input
-                      type="hidden"
-                      name="revision"
-                      value={current.attempts}
-                    />
-                    <fieldset className={styles.options}>
-                      <legend>{current.question}</legend>
-                      {current.choices.map((label, i) => (
-                        <label className={styles.choice} key={i}>
-                          <input
-                            name="choice"
-                            type="radio"
-                            value={i}
-                            required
-                          />
-                          {label}
-                        </label>
-                      ))}
-                    </fieldset>
-                  </StudentForm>
-                </>
+                <p>
+                  Tu acompañante puede prepararte una lectura. Mientras tanto,{" "}
+                  <Link href="/">explora los cuentos</Link>.
+                </p>
               )}
             </section>
-          )}
+            {current && (
+              <section
+                className={styles.card}
+                aria-labelledby="titulo-actividad"
+              >
+                <h2 id="titulo-actividad">{current.title}</h2>
+                <p className={styles.story}>{current.passage}</p>
+                {current.completedAt ? (
+                  <div role="status" className={styles.notice}>
+                    <strong>
+                      {current.understood
+                        ? "¡Lo descubriste!"
+                        : "Lectura terminada"}
+                    </strong>
+                    <p>
+                      {current.understood
+                        ? "Cuenta en voz alta qué parte del texto te ayudó."
+                        : "Puedes volver a leerlo con tu acompañante y contarle qué parte te hizo pensar."}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    {current.hint && (
+                      <p className={styles.notice} role="status">
+                        <strong>Una pista para ti. </strong>
+                        {current.hint}
+                      </p>
+                    )}
+                    <StudentForm
+                      key={current.id + ":" + current.attempts}
+                      action="submit"
+                      button="Comprobar mi respuesta"
+                    >
+                      <input type="hidden" name="taskId" value={current.id} />
+                      <input
+                        type="hidden"
+                        name="revision"
+                        value={current.attempts}
+                      />
+                      <fieldset className={styles.options}>
+                        <legend>{current.question}</legend>
+                        {current.choices.map((label, i) => (
+                          <label className={styles.choice} key={i}>
+                            <input
+                              name="choice"
+                              type="radio"
+                              value={i}
+                              required
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </fieldset>
+                    </StudentForm>
+                  </>
+                )}
+              </section>
+            )}
+          </LiveLibrary>
           <StudentForm action="logout" button="Salir de mi espacio" />
         </>
       )}

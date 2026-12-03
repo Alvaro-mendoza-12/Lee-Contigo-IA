@@ -32,6 +32,19 @@ export type LearningGroup = {
   course: string;
   teacher: string | null;
 };
+export type MaterialSummary = {
+  id: string;
+  title: string;
+  level: Stage;
+  origin: "mine" | "workspace" | "unattributed";
+};
+export type LibraryMaterial = Omit<MaterialSummary, "origin"> & {
+  passage: string;
+  question: string;
+  choices: string[];
+  correct: number;
+  hint: string;
+};
 export type Dashboard = {
   role: "owner" | "guardian" | "teacher";
   kind: "school" | "family";
@@ -39,6 +52,7 @@ export type Dashboard = {
   groups: LearningGroup[];
   profiles: LearningProfile[];
   team: { subject: string; email: string }[];
+  materials: MaterialSummary[];
 };
 export type TaskResult = {
   title: string;
@@ -49,6 +63,7 @@ export type TaskResult = {
 };
 export type ChildTask = TaskResult & { id: string };
 export type ChildWork = {
+  revision: string;
   alias: string;
   level: Stage;
   tasks: ChildTask[];

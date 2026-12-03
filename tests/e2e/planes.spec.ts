@@ -14,7 +14,17 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
   await expect(
     page.getByRole("heading", { name: "Colegio por aula" }),
   ).toBeVisible();
-  await expect(page.getByText(/La renovación es manual/)).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Pagar · solo demostración" }),
+  ).toBeDisabled();
+  await page.getByLabel("Plan de muestra").selectOption("school-month");
+  await page.getByLabel("Bloques de 25 lectores").fill("2");
+  await expect(
+    page.getByRole("region", { name: "Muestra de pago" }),
+  ).toContainText("240");
+  await expect(
+    page.getByRole("link", { name: /Solicitar acceso a administracion/ }),
+  ).toHaveAttribute("href", /^mailto:administracion@novvinapp\.com/);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

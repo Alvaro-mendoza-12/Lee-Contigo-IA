@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { randomUUID } from "node:crypto";
+import { PaymentPreview } from "@/components/payment-preview";
+import { supportLink } from "@/lib/support";
 import { redirect } from "next/navigation";
 import { workspaceRequest } from "@/lib/workspace-client";
 import { PanelForm } from "./forms";
@@ -16,15 +17,6 @@ type Workspace = {
   name: string;
   kind: "family" | "school";
   role: Role;
-};
-type Offer = {
-  id: string;
-  label: string;
-  kind: string;
-  unitSeats: number;
-  unitPriceMinor: number;
-  currency: string;
-  period: string;
 };
 type Order = {
   id: string;
@@ -44,6 +36,7 @@ type Summary = {
   workspace: Workspace;
   license: {
     active: boolean;
+    source: "paid" | "pilot" | null;
     suspended: boolean;
     capacity: number;
     used: number;
@@ -55,9 +48,7 @@ type Summary = {
 const roles = { owner: "Titular", teacher: "Docente", guardian: "Acompañante" };
 const feedback: Record<string, string> = {
   create: "Tu espacio está creado.",
-  order: "Pedido registrado. Consulta su referencia y el importe.",
   accept: "Ya formas parte de este espacio.",
-  "cancel-order": "Pedido cancelado.",
   "remove-member": "Acceso retirado.",
   "revoke-invite": "Invitación revocada.",
 };
@@ -141,115 +132,30 @@ function Membership({ data }: { data: Summary }) {
   );
 }
 
-function Billing({ data, offers }: { data: Summary; offers: Offer[] }) {
-  const { workspace, orders } = data;
-  const pending = orders.some((o) => o.status === "pending");
+function PreviousOrders({ orders }: { orders: Order[] }) {
+  if (!orders.length) return null;
   return (
     <section className={styles.card}>
-      <h2>Pedidos y renovación</h2>
-      <p>
-        La contratación del piloto es asistida. Elige tu periodo y revisa el
-        pedido antes de transferir. Cada renovación requiere un nuevo pago.
-      </p>
-      {!pending && !data.license.suspended && (
-        <PanelForm operation="order" label="Registrar pedido">
-          <WorkspaceField id={workspace.id} />
-          <input type="hidden" name="requestId" value={randomUUID()} />
-          <label>
-            Modalidad
-            <select name="planId">
-              {offers
-                .filter((o) => o.kind === workspace.kind)
-                .map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.label} · {money(o.unitPriceMinor)} · {o.unitSeats} plazas
-                  </option>
-                ))}
-            </select>
-          </label>
-          {workspace.kind === "school" ? (
-            <label>
-              Bloques de 25 plazas deseados en total
-              <input
-                type="number"
-                name="quantity"
-                min={1}
-                max={100}
-                defaultValue={Math.max(
-                  1,
-                  Math.ceil(data.license.capacity / 25),
-                )}
-                required
-              />
-            </label>
-          ) : (
-            <input type="hidden" name="quantity" value="1" />
-          )}
-        </PanelForm>
-      )}
-      {orders.length > 0 && (
-        <ul className={styles.rows}>
-          {orders.map((order) => (
-            <li key={order.id}>
-              <div>
-                <b>
-                  {money(order.amountMinor)} ·{" "}
-                  {order.status === "paid"
-                    ? "Pago conciliado"
-                    : order.status === "cancelled"
-                      ? "Cancelado"
-                      : "Pendiente de pago"}
-                </b>
-                <small>
-                  {date(order.createdAt)} ·{" "}
-                  {order.type === "expansion"
-                    ? "Ampliación"
-                    : "Periodo contratado"}{" "}
-                  · {order.seats} plazas
-                </small>
-                <small>
-                  Pedido <code>{order.id}</code>
-                </small>
-                {order.startsAt && order.endsAt && (
-                  <small>
-                    Periodo del {date(order.startsAt)} al {date(order.endsAt)}
-                  </small>
-                )}
-                {order.receiptRef && (
-                  <small>Referencia de conciliación {order.receiptRef}</small>
-                )}
-                {order.status === "pending" && (
-                  <>
-                    <small>
-                      Propuesta válida hasta{" "}
-                      {new Intl.DateTimeFormat("es-PE", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                        timeZone: "America/Lima",
-                      }).format(order.quoteUntil)}{" "}
-                      (hora de Lima)
-                    </small>
-                    <p>
-                      Comparte la referencia del pedido con el equipo adulto que
-                      te invitó. Confirma con él los datos de pago y solicita el
-                      comprobante. Podrás usar las plazas cuando el equipo
-                      concilie el ingreso.
-                    </p>
-                    <PanelForm
-                      operation="cancel-order"
-                      label="Cancelar este pedido"
-                      subtle
-                    >
-                      <WorkspaceField id={workspace.id} />
-                      <input type="hidden" name="orderId" value={order.id} />
-                    </PanelForm>
-                  </>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <h2>Historial del espacio</h2>
+      <ul className={styles.rows}>
+        {orders.map((o) => (
+          <li key={o.id}>
+            <span>
+              <b>
+                {money(o.amountMinor)} ·{" "}
+                {o.status === "paid"
+                  ? "Conciliado"
+                  : o.status === "cancelled"
+                    ? "Cancelado"
+                    : "Pedido histórico pendiente"}
+              </b>
+              <small>
+                {date(o.createdAt)} · {o.seats} plazas · {o.id}
+              </small>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -273,9 +179,8 @@ export default async function Panel({
         <Link href="/biblioteca">Abrir la biblioteca</Link>
       </article>
     );
-  const { workspaces, offers } = (await response.json()) as {
+  const { workspaces } = (await response.json()) as {
     workspaces: Workspace[];
-    offers: Offer[];
   };
   const selected =
     workspaces.find((w) => w.id === query.espacio) ?? workspaces[0];
@@ -332,6 +237,25 @@ export default async function Panel({
                 {data.workspace.kind === "family" ? "Familia" : "Colegio"}
               </span>
               <h2>{data.workspace.name}</h2>
+              {data.license.source === "pilot" && (
+                <strong>Licencia de piloto gratuita</strong>
+              )}
+              {!data.license.active &&
+                !data.license.suspended &&
+                data.workspace.role === "owner" && (
+                  <p>
+                    <a
+                      href={supportLink(
+                        "Solicitar plazas de piloto de LeeContigo",
+                        "Solicito acceso al piloto para el espacio " +
+                          data.workspace.id +
+                          ".",
+                      )}
+                    >
+                      Solicitar plazas gratuitas al equipo
+                    </a>
+                  </p>
+                )}
               <p>
                 {data.license.active
                   ? `${data.license.used} de ${data.license.capacity} plazas ocupadas`
@@ -356,8 +280,14 @@ export default async function Panel({
           </section>
           {data.workspace.role === "owner" && (
             <div className={styles.grid}>
-              <Billing key={"pedido-"+data.workspace.id} data={data} offers={offers} />
-              <Membership key={"miembros-"+data.workspace.id} data={data} />
+              <div>
+                <PaymentPreview
+                  key={data.workspace.id}
+                  kind={data.workspace.kind}
+                />
+                <PreviousOrders orders={data.orders} />
+              </div>
+              <Membership key={"miembros-" + data.workspace.id} data={data} />
             </div>
           )}
         </>
@@ -366,8 +296,8 @@ export default async function Panel({
         <div className={styles.card}>
           <h2>Crear un espacio</h2>
           <p>
-            Elige quién acompañará al grupo. Podrás revisar el precio antes de
-            pedir una licencia.
+            Elige quién acompañará al grupo. El titular puede solicitar plazas
+            gratuitas para el piloto.
           </p>
           <PanelForm operation="create" label="Crear espacio">
             <label>
