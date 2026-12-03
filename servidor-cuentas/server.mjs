@@ -14,19 +14,19 @@ function send(res, status, data) {
   res.end(data ? JSON.stringify(data) : undefined);
 }
 
-async function readBody(req) {
+async function readBody(req, maxBytes = maxBody) {
   if (
     req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !==
     "application/json"
   )
     throw new IdentityError(415, "invalid_input");
-  if (Number(req.headers["content-length"]) > maxBody)
+  if (Number(req.headers["content-length"]) > maxBytes)
     throw new IdentityError(413, "invalid_input");
   const chunks = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > maxBody) throw new IdentityError(413, "invalid_input");
+    if (size > maxBytes) throw new IdentityError(413, "invalid_input");
     chunks.push(chunk);
   }
   try {
@@ -63,15 +63,19 @@ export function identityServer(accounts, secret) {
           )
         )
           throw new IdentityError(401, "unauthorized_service");
-        const route = /^\/v1\/(register|recover|login|session|logout)$/.exec(
-          req.url ?? "",
-        );
+        const route =
+          /^\/v1\/(register|recover|login|session|logout|enroll|workspace|learning)$/.exec(
+            req.url ?? "",
+          );
         if (!route) throw new IdentityError(404, "not_found");
         if (req.method !== "POST") {
           res.setHeader("Allow", "POST");
           throw new IdentityError(405, "invalid_input");
         }
-        const data = await accounts.execute(route[1], await readBody(req));
+        const data = await accounts.execute(
+          route[1],
+          await readBody(req, route[1] === "learning" ? 65536 : maxBody),
+        );
         send(res, data ? 200 : 204, data);
       } catch (error) {
         if (!req.complete) {

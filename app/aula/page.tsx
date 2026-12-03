@@ -1,0 +1,409 @@
+import Link from "next/link";
+import { BookOpen, UsersRound, NotebookPen } from "lucide-react";
+import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
+import {
+  stages,
+  type Dashboard,
+  type LearningProfile,
+  type TaskResult,
+} from "@/lib/learning";
+import { AssignmentForm, SchoolForm, StageChoice } from "./forms";
+import styles from "./learning.module.css";
+
+export const metadata = {
+  title: "Aula de lectura",
+  robots: { index: false, follow: false },
+};
+type Space = { id: string; name: string; kind: string };
+function route(space: string, profile?: string) {
+  return (
+    "/aula?" +
+    new URLSearchParams(
+      profile ? { espacio: space, perfil: profile } : { espacio: space },
+    )
+  );
+}
+function nextStep(profile: LearningProfile) {
+  if (!profile.finished)
+    return "Empiecen con una lectura corta. Escuchen cómo explica su idea y señalen juntos una frase.";
+  if (profile.finished > profile.understood)
+    return "Retomen una actividad marcada para conversar. Lean el pasaje en voz alta y busquen juntos la frase que da una pista.";
+  if (profile.finished >= 3)
+    return "Prueben un texto nuevo de la misma etapa. Si puede explicar su respuesta con evidencia, conversen sobre el siguiente reto.";
+  return stages[profile.level].skill;
+}
+export default async function Classroom({
+  searchParams,
+}: {
+  searchParams: Promise<{ espacio?: string; perfil?: string }>;
+}) {
+  const query = await searchParams;
+  const list = await workspaceRequest("list");
+  const spaces: Space[] = list.ok ? (await list.json()).workspaces : [];
+  const space = query.espacio
+    ? spaces.find((s) => s.id === query.espacio)
+    : spaces[0];
+  const reply = space
+    ? await adultServiceRequest("learning", {
+        operation: "dashboard",
+        input: { workspaceId: space.id },
+      })
+    : null;
+  const data: Dashboard | null = reply?.ok ? await reply.json() : null;
+  const profile = data?.profiles.find((p) => p.id === query.perfil);
+  const reportResponse =
+    profile && space
+      ? await adultServiceRequest("learning", {
+          operation: "report",
+          input: { workspaceId: space.id, profileId: profile.id },
+        })
+      : null;
+  const report: { tasks: TaskResult[] } | null = reportResponse?.ok
+    ? await reportResponse.json()
+    : null;
+  const family = data?.kind === "family";
+  const active = data?.profiles.filter((p) => !p.archived) ?? [];
+  const finished = data?.profiles.reduce((sum, p) => sum + p.finished, 0) ?? 0;
+  return (
+    <div className={styles.shell}>
+      <header className={styles.header}>
+        <BookOpen aria-hidden="true" size={30} />
+        <h1>{family ? "Lecturas en familia" : "Aula de lectura"}</h1>
+        <p>
+          {data
+            ? space?.name
+            : "Prepara lecturas y acompaña los descubrimientos de cada lector."}
+        </p>
+      </header>
+      {!data || !space ? (
+        <section className={styles.card}>
+          <h2>
+            {list.status === 401
+              ? "Entra con tu cuenta de adulto"
+              : !list.ok || (reply && !reply.ok)
+                ? "El aula no está disponible"
+                : "Elige un espacio de lectura"}
+          </h2>
+          <p>
+            {list.status === 401
+              ? "Las familias y los docentes preparan las actividades desde su cuenta."
+              : !list.ok || (reply && !reply.ok)
+                ? "Comprueba tu acceso y vuelve a intentarlo."
+                : "Puedes abrir un espacio autorizado desde tu panel."}
+          </p>
+          <Link
+            className="button"
+            href={list.status === 401 ? "/cuenta" : "/panel"}
+          >
+            {list.status === 401 ? "Ir a mi cuenta" : "Ir a mi panel"}
+          </Link>
+        </section>
+      ) : (
+        <>
+          <nav aria-label="Espacios de lectura" className={styles.nav}>
+            <Link href="/panel">Mi panel</Link>
+            {spaces.length > 1 &&
+              spaces.map((s) => (
+                <Link
+                  key={s.id}
+                  href={route(s.id)}
+                  aria-current={s.id === space.id ? "page" : undefined}
+                >
+                  {s.name}
+                </Link>
+              ))}
+            <Link href="/aprender">Entrada de estudiantes</Link>
+            <a href={"/aula/informe?espacio="+encodeURIComponent(space.id)}>Descargar resumen de lectores (CSV)</a>
+          </nav>
+          {!data.active && (
+            <p className={styles.notice}>
+              La licencia está inactiva. Puedes consultar el avance guardado y
+              gestionar los perfiles.
+            </p>
+          )}
+          <section className={styles.card}>
+            <div className={styles.heading}>
+              <UsersRound aria-hidden="true" />
+              <h2>{family ? "Lectores de la familia" : "Lectores y grupos"}</h2>
+            </div>
+            <p>
+              {active.length} {active.length === 1 ? "lector activo" : "lectores activos"} ·{" "}
+              {finished} {finished === 1 ? "actividad terminada" : "actividades terminadas"}
+            </p>
+            {data.groups.length > 0 && (
+              <ul className={styles.groups}>
+                {data.groups.map((g) => {
+                  const members = active.filter((p) => p.groupId === g.id);
+                  return <li key={g.id}>
+                    <strong>{g.name}</strong> · {g.course} ·{" "}
+                    {members.length} {members.length === 1 ? "lector" : "lectores"} ·{" "}
+                    Actividades terminadas: {members.reduce((n,p) => n+p.finished,0)} de {members.reduce((n,p) => n+p.assigned,0)}
+                  </li>;
+                })}
+              </ul>
+            )}
+            {!data.profiles.length && (
+              <p>
+                {family
+                  ? "Crea un perfil con un alias para preparar su primera lectura."
+                  : "Crea un grupo, añade un lector con un alias y asígnale su primera actividad."}
+              </p>
+            )}
+            {data.profiles.length > 0 && (
+              <ul className={styles.roster}>
+                {data.profiles.map((p) => (
+                  <li key={p.id}>
+                    <div>
+                      <strong>{p.alias}</strong>
+                      <small>
+                        {p.archived ? "Perfil archivado" : stages[p.level].name}{" "}
+                        · {p.finished} de {p.assigned} actividades terminadas
+                      </small>
+                    </div>
+                    <Link href={route(space.id, p.id) + "#perfil"}>
+                      Ver progreso<span className="sr-only"> de {p.alias}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {data.active && !family && (
+              <details className={styles.disclosure}>
+                <summary>Crear grupo o curso</summary>
+                <SchoolForm
+                  space={space.id}
+                  operation="group"
+                  button="Guardar grupo"
+                >
+                  <label>
+                    Nombre del grupo
+                    <input name="name" required maxLength={64} />
+                  </label>
+                  <label>
+                    Curso
+                    <input name="course" required maxLength={80} />
+                  </label>
+                  {data.team.length > 0 && (
+                    <label>
+                      Docente responsable
+                      <select name="responsible">
+                        <option value="">Yo</option>
+                        {data.team.map((m) => (
+                          <option value={m.subject} key={m.subject}>
+                            {m.email}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </SchoolForm>
+              </details>
+            )}
+            {data.active && (family || data.groups.length > 0) && (
+              <details className={styles.disclosure}>
+                <summary>Añadir lector</summary>
+                <SchoolForm
+                  space={space.id}
+                  operation="profile"
+                  button="Guardar lector"
+                >
+                  <label>
+                    Alias del lector
+                    <input
+                      name="alias"
+                      placeholder="Por ejemplo, Colibrí"
+                      minLength={2}
+                      maxLength={32}
+                      autoComplete="off"
+                      required
+                    />
+                  </label>
+                  <p>
+                    Elige un apodo. Cada etapa puede cambiarse según cómo lee
+                    hoy.
+                  </p>
+                  <StageChoice />
+                  {!family && (
+                    <label>
+                      Grupo
+                      <select name="groupId" required>
+                        {data.groups.map((g) => (
+                          <option value={g.id} key={g.id}>
+                            {g.name} · {g.course}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {family && data.team.length > 0 && (
+                    <label>
+                      Adulto que acompaña
+                      <select name="responsible">
+                        <option value="">Yo</option>
+                        {data.team.map((m) => (
+                          <option value={m.subject} key={m.subject}>
+                            {m.email}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </SchoolForm>
+              </details>
+            )}
+          </section>
+          {profile && (
+            <section key={profile.id} id="perfil" className={styles.card}>
+              <h2>Progreso de {profile.alias}</h2>
+              <a href={"/aula/informe?"+new URLSearchParams({espacio:space.id,perfil:profile.id})}>Descargar informe de este lector (CSV)</a>
+              <p>
+                <strong>{stages[profile.level].name}</strong> ·{" "}
+                {stages[profile.level].ages}. El nivel se elige por las
+                habilidades que está practicando.
+              </p>
+              <p>{nextStep(profile)}</p>
+              {report ? (
+                report.tasks.length > 0 ? (
+                  <ul className={styles.roster}>
+                    {report.tasks.map((t, i) => (
+                      <li key={i}>
+                        <span>{t.title}</span>
+                        <small>
+                          {t.completedAt
+                            ? t.understood
+                              ? "Resolvió la pregunta" +
+                                (t.attempts === 2 ? " con pista" : "")
+                              : "Para conversar juntos"
+                            : t.attempts
+                              ? "En práctica con pista"
+                              : "Pendiente"}
+                        </small>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>Aún no tiene actividades asignadas.</p>
+                )
+              ) : (
+                <p>
+                  No se pudo recuperar el detalle. Vuelve a abrir el perfil.
+                </p>
+              )}
+              {!profile.archived && data.active && (
+                <>
+                  <SchoolForm
+                    space={space.id}
+                    profile={profile.id}
+                    operation="entry"
+                    button="Crear código de estudiante"
+                  />
+                  <p>
+                    El lector escribe su código en la{" "}
+                    <Link href="/aprender">entrada de estudiantes</Link>. Crear
+                    otro cierra el acceso anterior.
+                  </p>
+                  <details className={styles.disclosure}>
+                    <summary>Ajustar etapa</summary>
+                    <SchoolForm
+                      space={space.id}
+                      profile={profile.id}
+                      operation="level"
+                      button="Guardar etapa"
+                    >
+                      <StageChoice initial={profile.level} />
+                    </SchoolForm>
+                  </details>
+                </>
+              )}
+              <details className={styles.disclosure}>
+                <summary>Gestionar perfil</summary>
+                {data.active &&
+                  data.role === "owner" &&
+                  (family ? data.team.length > 0 : data.groups.length > 1) && (
+                    <SchoolForm
+                      operation="transfer"
+                      space={space.id}
+                      profile={profile.id}
+                      button="Actualizar responsable"
+                    >
+                      <p>
+                        El cambio conserva sus actividades y cierra sus accesos
+                        anteriores.
+                      </p>
+                      {family ? (
+                        <label>
+                          Adulto responsable
+                          <select name="responsible">
+                            <option value="">Yo</option>
+                            {data.team.map((m) => (
+                              <option key={m.subject} value={m.subject}>
+                                {m.email}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      ) : (
+                        <label>
+                          Mover al grupo
+                          <select
+                            name="groupId"
+                            defaultValue={profile.groupId ?? ""}
+                          >
+                            {data.groups.map((g) => (
+                              <option key={g.id} value={g.id}>
+                                {g.name} · {g.course}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </SchoolForm>
+                  )}
+                <SchoolForm
+                  operation={profile.archived ? "restore" : "archive"}
+                  space={space.id}
+                  profile={profile.id}
+                  button={
+                    profile.archived ? "Reactivar lector" : "Archivar lector"
+                  }
+                >
+                  <p>
+                    Archivar libera su plaza, cierra el acceso de estudiante y
+                    conserva su avance.
+                  </p>
+                </SchoolForm>
+                {Boolean(profile.archived) && data.role === "owner" && (
+                  <SchoolForm
+                    operation="delete-profile"
+                    space={space.id}
+                    profile={profile.id}
+                    button="Eliminar perfil y progreso"
+                  >
+                    <label className={styles.check}>
+                      <input type="checkbox" required name="confirm" /> Confirmo
+                      que quiero eliminar definitivamente este perfil y su
+                      progreso.
+                    </label>
+                  </SchoolForm>
+                )}
+              </details>
+            </section>
+          )}
+          {active.length > 0 && data.active && (
+            <section className={styles.card}>
+              <div className={styles.heading}>
+                <NotebookPen aria-hidden="true" />
+                <h2>Preparar una actividad</h2>
+              </div>
+              <p>
+                Elige una lectura preparada o comparte un fragmento propio. Cada
+                actividad incluye una pregunta y una pista.
+              </p>
+              <AssignmentForm space={space.id} data={data} />
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

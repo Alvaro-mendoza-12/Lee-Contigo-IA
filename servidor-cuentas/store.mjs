@@ -8,6 +8,9 @@ import {
 import { isAbsolute } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import { initializeWorkspaces, createWorkspaces } from "./workspaces.mjs";
+import { initializeLearning, createLearning } from "./learning.mjs";
+import { accountMailer } from "./mail.mjs";
 
 const derive = promisify(scrypt);
 const kdf = { N: 32768, r: 8, p: 3, maxmem: 48 * 1024 * 1024 };
@@ -57,7 +60,13 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 1) return;
+    if (marker === appId && version === 2) return;
+    if (marker === appId && version === 1) {
+      initializeWorkspaces(db);
+      initializeLearning(db);
+      db.exec("PRAGMA user_version = 2");
+      return;
+    }
     if (
       marker ||
       version ||
@@ -87,11 +96,14 @@ function initialize(db) {
       PRAGMA application_id = ${appId};
       PRAGMA user_version = 1;
     `);
+    initializeWorkspaces(db);
+    initializeLearning(db);
+    db.exec("PRAGMA user_version = 2");
   });
   db.exec("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON");
 }
 
-export function openAccounts(path, now = Date.now) {
+export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
   if (!path || !isAbsolute(path))
     throw new Error("Se requiere una ruta absoluta para la base propia.");
   const db = new DatabaseSync(path);
@@ -102,6 +114,8 @@ export function openAccounts(path, now = Date.now) {
     throw error;
   }
   let hashing = 0;
+  const commercial = createWorkspaces(db, now, (fn) => transaction(db, fn));
+  const learning = createLearning(db, now, commercial);
   const account = db.prepare(
     "SELECT id,salt,password_hash FROM accounts WHERE email=?",
   );
@@ -120,6 +134,56 @@ export function openAccounts(path, now = Date.now) {
     db.prepare("DELETE FROM codes WHERE expires_at<=?").run(t);
     db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(t);
     db.prepare("DELETE FROM rate_limits WHERE until_ms<=?").run(t);
+    db.prepare("DELETE FROM enrollment_codes WHERE expires_at<=?").run(t);
+    db.prepare("DELETE FROM workspace_invitations WHERE expires_at<=?").run(t);
+    db.prepare("UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL WHERE entry_until<=?").run(t);
+    db.prepare("UPDATE learning_profiles SET session_hash=NULL,session_until=NULL WHERE session_until<=?").run(t);
+  }
+
+  function reserveMail(email, actor) {
+    const retry = transaction(db, () => {
+      prune();
+      const t = now();
+      for (const [bucket, window, max] of [
+        ["mail-global", minute, 25],
+        ["mail-to:" + email, 60 * minute, 3],
+        ["mail-sender:" + actor, 60 * minute, 60],
+      ]) {
+        const v = rate.get(digest(bucket).toString("hex"), t + window);
+        if (v.attempts > max) return v.until_ms - t;
+      }
+      return 0;
+    });
+    if (retry > 0)
+      throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
+  }
+
+  function newEnrollment(email) {
+    if (account.get(email)) return null;
+    const code = randomToken();
+    db.prepare("INSERT INTO enrollment_codes VALUES(?,?,?)").run(
+      digest(code),
+      email,
+      now() + 72 * 60 * minute,
+    );
+    return code;
+  }
+
+  async function sendCodes(email, enrollment, membership) {
+    try {
+      await deliver(email, enrollment, membership);
+    } catch (error) {
+      if (enrollment)
+        db.prepare("DELETE FROM enrollment_codes WHERE digest=?").run(
+          digest(enrollment),
+        );
+      if (membership)
+        db.prepare("DELETE FROM workspace_invitations WHERE digest=?").run(
+          digest(membership),
+        );
+      if (error instanceof IdentityError) throw error;
+      throw new IdentityError(503, "delivery_unavailable");
+    }
   }
 
   function limit(action, email) {
@@ -185,7 +249,14 @@ export function openAccounts(path, now = Date.now) {
       if (typeof code !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(code))
         throw new IdentityError(400, "invalid_code");
       codeHash = digest(code);
-      if (!getCode.get(email, purpose, codeHash, now()))
+      const emailInvite =
+        purpose === "invite" &&
+        db
+          .prepare(
+            "SELECT 1 FROM enrollment_codes WHERE email=? AND digest=? AND expires_at>?",
+          )
+          .get(email, codeHash, now());
+      if (!emailInvite && !getCode.get(email, purpose, codeHash, now()))
         throw new IdentityError(400, "invalid_code");
     }
     if (hashing >= 2) throw new IdentityError(429, "rate_limited", 2);
@@ -209,10 +280,21 @@ export function openAccounts(path, now = Date.now) {
           throw new IdentityError(401, "invalid_credentials");
         return session(current.id);
       }
-      if (!consume.run(email, purpose, codeHash, now()).changes)
-        throw new IdentityError(400, "invalid_code");
+      const redeemed =
+        consume.run(email, purpose, codeHash, now()).changes ||
+        (purpose === "invite" &&
+          db
+            .prepare(
+              "DELETE FROM enrollment_codes WHERE email=? AND digest=? AND expires_at>?",
+            )
+            .run(email, codeHash, now()).changes);
+      if (!redeemed) throw new IdentityError(400, "invalid_code");
       if (purpose === "invite") {
         if (account.get(email)) throw new IdentityError(400, "invalid_code");
+        db.prepare("DELETE FROM enrollment_codes WHERE email=?").run(email);
+        db.prepare("DELETE FROM codes WHERE email=? AND purpose='invite'").run(
+          email,
+        );
         const subject = randomUUID();
         db.prepare(
           "INSERT INTO accounts(id,email,salt,password_hash,adult_declared_at) VALUES (?,?,?,?,?)",
@@ -232,6 +314,52 @@ export function openAccounts(path, now = Date.now) {
   }
 
   async function execute(action, body) {
+    if (["enroll", "workspace", "learning"].includes(action)) {
+      if (!body || typeof body !== "object" || Array.isArray(body))
+        throw new IdentityError(400, "invalid_input");
+      if (action === "enroll") {
+        if (Object.keys(body).length !== 1)
+          throw new IdentityError(400, "invalid_input");
+        if (!deliver) throw new IdentityError(503, "delivery_unavailable");
+        const email = normalizeEmail(body.email);
+        reserveMail(email, "enroll");
+        const code = newEnrollment(email);
+        await sendCodes(email, code, null);
+        return { accepted: true };
+      }
+      const studentOps = ["enter", "student-work", "submit", "student-logout"];
+      const child =
+        action === "learning" && studentOps.includes(body.operation);
+      const authField = child ? "studentToken" : "sessionToken";
+      if (
+        Object.keys(body).some(
+          (k) => ![authField, "operation", "input"].includes(k),
+        ) ||
+        typeof body.operation !== "string"
+      )
+        throw new IdentityError(400, "invalid_input");
+      if (child)
+        return learning.student(body.studentToken, body.operation, body.input);
+      const { subject } = await execute("session", {
+        sessionToken: body.sessionToken,
+      });
+      if (action === "learning")
+        return learning.adult(subject, body.operation, body.input);
+      if (body.operation !== "invite")
+        return commercial.execute(subject, body.operation, body.input);
+      if (!body.input || typeof body.input !== "object")
+        throw new IdentityError(400, "invalid_input");
+      const permission = commercial.access(subject, body.input.workspaceId);
+      if (permission.role !== "owner")
+        throw new IdentityError(403, "forbidden");
+      const email = normalizeEmail(body.input.email);
+      reserveMail(email, subject);
+      const invite = commercial.execute(subject, "invite", body.input);
+      if (!deliver) return { ...invite, delivery: "manual" };
+      const code = newEnrollment(email);
+      await sendCodes(email, code, invite.code);
+      return { expiresAt: invite.expiresAt, delivery: "email" };
+    }
     const fields = {
       register: ["email", "password", "inviteCode", "adult"],
       login: ["email", "password"],
@@ -266,6 +394,7 @@ export function openAccounts(path, now = Date.now) {
   function erase(address) {
     const email = normalizeEmail(address);
     return transaction(db, () => {
+      commercial.forget(email, account.get(email)?.id);
       db.prepare("DELETE FROM codes WHERE email=?").run(email);
       db.prepare("DELETE FROM accounts WHERE email=?").run(email);
       for (const action of ["login", "register", "recover"])
@@ -274,5 +403,78 @@ export function openAccounts(path, now = Date.now) {
         );
     });
   }
-  return { execute, issue, erase, prune, close: () => db.close() };
+  function revokeRestoredAccess() {
+    return transaction(db, () => {
+      db.exec(`DELETE FROM sessions; DELETE FROM codes;
+        DELETE FROM enrollment_codes; DELETE FROM workspace_invitations;
+        UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
+        WHERE entry_hash IS NOT NULL OR entry_until IS NOT NULL OR session_hash IS NOT NULL OR session_until IS NOT NULL;`);
+      db.prepare(
+        "INSERT INTO workspace_events(workspace_id,created_at,action) VALUES(NULL,?,'restore_access_revoked')",
+      ).run(now());
+    });
+  }
+  const pendingOrders = () =>
+    db
+      .prepare(
+        `SELECT o.id,o.workspace_id AS workspaceId,w.name,o.plan_id AS planId,o.amount_minor AS amountMinor,
+    o.currency,o.seats,o.quote_until AS quoteUntil FROM workspace_orders o JOIN workspaces w ON w.id=o.workspace_id
+    WHERE o.status='pending' AND o.quote_until>? ORDER BY o.created_at,o.id`,
+      )
+      .all(now());
+  const ledger = () =>
+    db
+      .prepare(
+        `SELECT id AS orderId,workspace_id AS workspaceId,plan_id AS planId,type,amount_minor AS amountMinor,currency,
+    payment_ref AS reference,receipt_ref AS receiptRef,operator,paid_at AS paidAt,starts_at AS startsAt,ends_at AS endsAt
+    FROM workspace_orders WHERE status='paid' ORDER BY paid_at,id`,
+      )
+      .all();
+  function overview() {
+    return transaction(db, () => {
+      const asOf = now();
+      const workspaces = { family: 0, school: 0 };
+      for (const r of db
+        .prepare("SELECT kind,COUNT(*) n FROM workspaces GROUP BY kind")
+        .all())
+        workspaces[r.kind] = r.n;
+      const active = db
+        .prepare(
+          `SELECT COUNT(*) activeLicenses,COALESCE(SUM(c.seats),0) licensedSeats,
+        COALESCE(SUM((SELECT COUNT(*) FROM learning_profiles p WHERE p.workspace_id=c.workspace_id AND p.archived=0)),0) assignedSeats
+        FROM workspace_cycles c JOIN workspaces w ON w.id=c.workspace_id WHERE c.starts_at<=? AND c.ends_at>? AND w.suspended=0`,
+        )
+        .get(asOf, asOf);
+      return {
+        asOf,
+        workspaces,
+        ...active,
+        pendingOrders: db
+          .prepare(
+            "SELECT COUNT(*) n FROM workspace_orders WHERE status='pending' AND quote_until>?",
+          )
+          .get(asOf).n,
+        reconciledGross: db
+          .prepare(
+            "SELECT currency,SUM(amount_minor) amountMinor,COUNT(*) transactions FROM workspace_orders WHERE status='paid' GROUP BY currency ORDER BY currency",
+          )
+          .all(),
+      };
+    });
+  }
+  return {
+    execute,
+    issue,
+    erase,
+    revokeRestoredAccess,
+    prune,
+    settle: commercial.settle,
+    updatePaymentRecord: commercial.updatePaymentRecord,
+    setSuspension: commercial.setSuspension,
+    transferOwner: commercial.transferOwner,
+    pendingOrders,
+    ledger,
+    overview,
+    close: () => db.close(),
+  };
 }

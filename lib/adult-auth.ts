@@ -63,7 +63,8 @@ export function sessionFromResponse(value: unknown): AdultSession | null {
 
 export async function callIdentity(
   config: AuthConfig,
-  operation: AccountMode | "session" | "logout",
+  operation:
+    AccountMode | "session" | "logout" | "workspace" | "learning" | "enroll",
   body: object,
   send: typeof fetch = fetch,
 ): Promise<Response> {

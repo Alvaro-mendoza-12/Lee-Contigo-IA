@@ -194,6 +194,10 @@ export default function Guide() {
         Consultar el piloto para colegios{" "}
         <ArrowRight size={16} aria-hidden="true" />
       </Link>
+      <div className="guide-cta">
+        <Link className="inline-link" href="/planes">Planes de lectura para familias y colegios</Link>
+        <Link className="inline-link" href="/aprender">Entrar a mis lecturas con mi código</Link>
+      </div>
     </div>
   );
 }

@@ -59,14 +59,37 @@ export default function Privacy() {
             familia usará el dispositivo, cierra la sesión, borra los libros y
             el progreso, o utiliza un perfil de navegador distinto.
           </p>
-          <h2>Qué ocurre durante una lectura</h2>
+          <h2>Perfiles familiares y escolares</h2>
+          <p>
+            Cuando un adulto crea un espacio con licencia, el servidor guarda sus
+            miembros, pedidos, plazas y periodos de acceso. El adulto usa un alias
+            para cada lector. Evita introducir nombres completos, fechas de
+            nacimiento, direcciones o datos de salud en perfiles y materiales.
+          </p>
+          <p>
+            El aula recuerda los grupos, niveles, materiales, actividades asignadas
+            y resultados de comprensión en el servidor de LeeContigo. Los adultos
+            autorizados del espacio pueden consultarlos. Comparte el código de
+            lector únicamente con quien vaya a realizar sus actividades. Cada
+            familia o colegio debe acordar las autorizaciones antes de usar el
+            servicio con menores. Para acceso, corrección o baja, contacta por el
+            canal adulto que atiende tu piloto.
+          </p>
+          <p>
+            Adjunta solo textos propios o autorizados para ese grupo y revisa su
+            contenido antes de asignarlos. Las actividades del aula se presentan
+            directamente al lector. Los materiales del aula se mantienen fuera de
+            los servicios de IA y del catálogo público.
+          </p>
+          <h2>Qué ocurre en la biblioteca de visitante</h2>
           <p>
             Las respuestas seleccionadas y los intentos de las preguntas se usan
             en memoria. No se guardan en una base de datos ni en el
             almacenamiento del navegador. Al recargar o salir se reinicia ese
             recorrido de preguntas. Los puntos, las últimas páginas y los libros
             creados tienen guardados locales distintos, descritos a
-            continuación. No hay cuentas de estudiante.
+            continuación. Los resultados de las actividades asignadas en el aula
+            se guardan por separado en el perfil de lector.
           </p>
           <h2>Puntos y últimas páginas en este navegador</h2>
           <p>

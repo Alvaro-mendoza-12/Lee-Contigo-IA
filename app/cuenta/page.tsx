@@ -52,7 +52,8 @@ export default async function AdultAccountPage({
               Tu sesión está abierta. Puedes preparar un cuento y leerlo en
               familia o en el aula.
             </p>
-            <Link href="/crear" className="button">
+            <Link href="/panel" className="button">Mi espacio lector</Link>
+            <Link href="/crear" className="inline-link">
               Preparar un cuento
             </Link>
             <Link href="/acompanar" className="inline-link">
@@ -120,6 +121,8 @@ export default async function AdultAccountPage({
           </>
         )}
         <div className={styles.links}>
+          <Link href="/planes">Planes para familias y colegios</Link>
+          <Link href="/aprender">Entrar con un código de lector</Link>
           <Link href="/biblioteca">Ir a la biblioteca</Link>
           <Link href="/privacidad">Cómo cuidamos los datos</Link>
         </div>

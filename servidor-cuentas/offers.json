@@ -1,0 +1,29 @@
+[
+  {
+    "id": "family-month",
+    "label": "Familia mensual",
+    "kind": "family",
+    "period": "monthly",
+    "unitSeats": 3,
+    "unitPriceMinor": 1990,
+    "currency": "PEN"
+  },
+  {
+    "id": "family-year",
+    "label": "Familia anual",
+    "kind": "family",
+    "period": "annual",
+    "unitSeats": 3,
+    "unitPriceMinor": 19900,
+    "currency": "PEN"
+  },
+  {
+    "id": "school-month",
+    "label": "Colegio por aula",
+    "kind": "school",
+    "period": "monthly",
+    "unitSeats": 25,
+    "unitPriceMinor": 12000,
+    "currency": "PEN"
+  }
+]

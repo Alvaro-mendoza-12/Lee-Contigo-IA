@@ -1,0 +1,100 @@
+export const stages = {
+  inicial: {
+    name: "Primeras palabras",
+    ages: "Referencia de 6 a 7 años",
+    skill: "Reconocer sonidos, separar sílabas y leer palabras cortas.",
+  },
+  fluidez: {
+    name: "Leer con fluidez",
+    ages: "Referencia de 8 a 9 años",
+    skill: "Releer una frase, deducir vocabulario y explicar lo que sucede.",
+  },
+  interpretacion: {
+    name: "Interpretar textos",
+    ages: "Referencia de 10 a 12 años",
+    skill: "Contrastar ideas y justificar una interpretación con el texto.",
+  },
+} as const;
+export type Stage = keyof typeof stages;
+export type LearningProfile = {
+  id: string;
+  alias: string;
+  level: Stage;
+  groupId: string | null;
+  archived: number;
+  assigned: number;
+  finished: number;
+  understood: number;
+};
+export type LearningGroup = {
+  id: string;
+  name: string;
+  course: string;
+  teacher: string | null;
+};
+export type Dashboard = {
+  role: "owner" | "guardian" | "teacher";
+  kind: "school" | "family";
+  active: boolean;
+  groups: LearningGroup[];
+  profiles: LearningProfile[];
+  team: { subject: string; email: string }[];
+};
+export type TaskResult = {
+  title: string;
+  level: Stage;
+  attempts: number;
+  understood: number;
+  completedAt: number | null;
+};
+export type ChildTask = TaskResult & { id: string };
+export type ChildWork = {
+  alias: string;
+  level: Stage;
+  tasks: ChildTask[];
+  activity:
+    | (ChildTask & {
+        passage: string;
+        question: string;
+        choices: string[];
+        hint: string | null;
+      })
+    | null;
+};
+export const samples = {
+  inicial: {
+    title: "Lola mira la luna",
+    passage:
+      "Lola sale al patio. Mira la luna. Da una palmada con cada sílaba al decir lu-na. Lola dibuja una luna de papel.",
+    question: "¿Qué otra palabra empieza con el sonido «lu» de luna?",
+    choices: ["Lupa", "Mesa", "Pato"],
+    correct: 0,
+    hint: "Di despacio «lu-na» y después cada palabra. Escucha el primer sonido.",
+  },
+  fluidez: {
+    title: "Un sendero entre las hojas",
+    passage:
+      "Al salir del huerto, Inés encontró un sendero cubierto de hojas. Apenas se veía el camino. Barrió una parte con una rama y pudo seguir las huellas del perro hasta su casa.",
+    question: "¿Qué significa «sendero» en esta lectura?",
+    choices: [
+      "Una herramienta del huerto",
+      "Un camino por donde pasar",
+      "Un animal que deja huellas",
+    ],
+    correct: 1,
+    hint: "Relee la segunda frase. Busca otra palabra que nombre el lugar por el que camina Inés.",
+  },
+  interpretacion: {
+    title: "Dos macetas y una pregunta",
+    passage:
+      "Dos macetas recibían la misma cantidad de agua. La planta junto a la ventana creció más. «Es por la luz», dijo Ana. Luis observó que también eran semillas de especies distintas. Propusieron repetir la prueba con semillas iguales.",
+    question: "¿Por qué serviría repetir la prueba con semillas iguales?",
+    choices: [
+      "Para dejar de regar una maceta",
+      "Para asegurar que ambas crezcan igual",
+      "Para comprobar mejor si influye la luz",
+    ],
+    correct: 2,
+    hint: "Piensa qué dos cosas eran distintas en la primera prueba y cuál quieren comparar.",
+  },
+} as const;

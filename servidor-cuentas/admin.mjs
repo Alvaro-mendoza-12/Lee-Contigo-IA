@@ -28,17 +28,20 @@ try {
   const action = args[0];
   if (!(
     (args.length === 1 && ["invite", "recover"].includes(action)) ||
-    (args.length === 2 && action === "erase" && args[1] === "--confirm")
+    (args.length === 2 &&
+      ["erase", "revoke-restored"].includes(action) &&
+      args[1] === "--confirm")
   )) {
     throw new Error(
-      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm",
+      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm | revoke-restored --confirm",
     );
   }
   process.umask(0o077);
-  const address = await readEmail();
+  const address = action === "revoke-restored" ? null : await readEmail();
   const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
   try {
-    if (action === "erase") accounts.erase(address);
+    if (action === "revoke-restored") accounts.revokeRestoredAccess();
+    else if (action === "erase") accounts.erase(address);
     else process.stdout.write(accounts.issue(action, address) + "\n");
   } finally {
     accounts.close();

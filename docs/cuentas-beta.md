@@ -1,6 +1,6 @@
 # Operar las cuentas adultas de LeeContigo
 
-La beta tiene cuentas propias para familias y docentes. El servicio recibe peticiones de la aplicación Next, guarda la identidad en su propio SQLite y escucha en `127.0.0.1`. El operador puede alojarlo en su servidor junto a otras aplicaciones con un usuario de sistema, directorio, puerto y secreto exclusivos. El registro requiere una invitación asociada al correo adulto. Los cuentos, respuestas y marcadores de los niños quedan fuera de esta base.
+La beta tiene cuentas propias para familias y docentes. El servicio recibe peticiones de la aplicación Next, guarda la identidad en su propio SQLite y escucha en `127.0.0.1`. El operador puede alojarlo en su servidor con un usuario de sistema, directorio, puerto y secreto exclusivos. Para registrarse se necesita un código asociado al correo adulto. El recorrido lector abierto conserva el progreso en el navegador. Los espacios contratados guardan perfiles con alias, actividades asignadas y resultados en el servidor. [Licencias, envío de invitaciones y espacios educativos](operacion-licencias.md)
 
 ## Probar la beta en un equipo
 
@@ -111,7 +111,7 @@ La base guarda correo normalizado, UUID de cuenta, fecha de declaración adulta 
 
 El servicio admite hasta 8 intentos por operación y correo en 15 minutos y 80 operaciones de credenciales por minuto entre todas las cuentas. Las operaciones cuentan tanto si tienen éxito como si fallan. Los contadores sobreviven al reinicio. Cada proceso admite dos cálculos simultáneos de contraseña. Un `429` indica en `Retry-After` cuándo reintentar. La consulta de sesión y el cierre son independientes de esos límites. La caducidad se aplica al validar y los registros temporales vencidos se purgan al arrancar, cada minuto en servicio y durante las operaciones de credenciales. La cuenta permanece hasta su baja.
 
-Protege el volumen y cifra las copias con claves de acceso limitado. Para respaldar SQLite en uso, usa la API de copia consistente o la orden `.backup` del cliente SQLite. Define y publica la retención operativa antes del piloto, verifica periódicamente que una copia se restaura y registra quién puede hacerlo. Durante una restauración en una ruta aislada, aplica las bajas solicitadas desde la fecha de la copia y borra las filas de `sessions` y `codes` de la copia restaurada antes de conectarla. Así se evita reactivar accesos antiguos. [SQLite Online Backup](https://sqlite.org/backup.html)
+Protege el volumen y cifra las copias con claves de acceso limitado. Para respaldar SQLite en uso, usa la API de copia consistente o la orden `.backup` del cliente SQLite. Define y publica la retención operativa antes del piloto, verifica periódicamente que una copia se restaura y registra quién puede hacerlo. Antes de conectar una copia restaurada, mantenla aislada, aplica las bajas y los cambios de permisos posteriores a la copia y revoca los accesos recuperados con `admin.mjs revoke-restored --confirm`. La orden elimina sesiones y códigos adultos, invitaciones de espacio y códigos de entrada y sesiones escolares. [Procedimiento de restauración](operacion-licencias.md) · [SQLite Online Backup](https://sqlite.org/backup.html)
 
 ## Aceptación antes del piloto
 

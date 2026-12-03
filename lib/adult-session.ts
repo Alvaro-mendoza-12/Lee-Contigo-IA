@@ -20,13 +20,18 @@ function cookieSettings(appOrigin: string) {
   };
 }
 
-export async function readAdultAccess() {
-  const config = adultAuthConfig();
-  if (!config) return { status: "disabled" } as const;
+export async function currentAdultToken(config: AuthConfig) {
   const token = (await cookies()).get(
     cookieSettings(config.appOrigin).name,
   )?.value;
-  if (!validSessionToken(token)) return { status: "signed-out" } as const;
+  return validSessionToken(token) ? token : null;
+}
+
+export async function readAdultAccess() {
+  const config = adultAuthConfig();
+  if (!config) return { status: "disabled" } as const;
+  const token = await currentAdultToken(config);
+  if (!token) return { status: "signed-out" } as const;
   const response = await callIdentity(config, "session", {
     sessionToken: token,
   });
@@ -44,7 +49,17 @@ export async function getAdultSession() {
 }
 
 export async function startAdultSession(config: AuthConfig, token: string) {
-  (await cookies()).set({
+  const store = await cookies();
+  const settings = cookieSettings(config.appOrigin);
+  store.set({
+    ...settings,
+    name: settings.secure
+      ? "__Host-leecontigo-estudiante"
+      : "leecontigo-estudiante",
+    value: "",
+    maxAge: 0,
+  });
+  store.set({
     ...cookieSettings(config.appOrigin),
     value: token,
     maxAge: sessionSeconds,

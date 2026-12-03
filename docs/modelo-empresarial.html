@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="es-PE">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LeeContigo · Modelo de negocio</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font:
+        16px/1.5 "Segoe UI",
+        Arial,
+        sans-serif;
+      color: #1c342c;
+      background: #eef3ed;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      max-width: 1150px;
+      margin: auto;
+      padding: 1.5rem;
+    }
+    header {
+      padding: 0 0 1rem;
+      border-bottom: 2px solid #35644e;
+    }
+    h1 {
+      font-size: clamp(1.7rem, 4vw, 2.5rem);
+      line-height: 1.12;
+      margin: 0.4rem 0;
+    }
+    h2 {
+      font-size: 1.25rem;
+      margin: 1.3rem 0 0.5rem;
+    }
+    h3 {
+      margin: 0.9rem 0 0.3rem;
+      font-size: 1.05rem;
+    }
+    p {
+      max-width: 85ch;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+    }
+    button,
+    select {
+      padding: 0.45rem 0.8rem;
+      border: 1px solid #526e5e;
+      border-radius: 0.35rem;
+      background: white;
+      color: inherit;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover,
+    select:hover {
+      background: #eef3ed;
+    }
+    :focus-visible {
+      outline: 3px solid #b27b15;
+      outline-offset: 2px;
+    }
+    .control {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+      margin: 1rem 0;
+    }
+    .panel,
+    details {
+      background: white;
+      padding: 0.8rem 1.2rem 1rem;
+      border: 1px solid #cad7cc;
+      border-radius: 0.5rem;
+      margin: 1rem 0;
+    }
+    .nums {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 0.75rem;
+    }
+    .nums div {
+      background: #f1f5ef;
+      border-left: 3px solid #51785c;
+      padding: 0.7rem;
+    }
+    .nums strong {
+      display: block;
+      font-size: 1.25rem;
+    }
+    .scroll {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      padding: 0.38rem 0.5rem;
+      border-bottom: 1px solid #d8e1d9;
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+    caption {
+      text-align: left;
+      font-weight: bold;
+      padding: 0.5rem 0;
+    }
+    th {
+      background: #edf2ed;
+    }
+    details > summary {
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .inputs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 0.55rem 1rem;
+    }
+    .inputs label {
+      display: flex;
+      flex-direction: column;
+      gap: 0.1rem;
+    }
+    .inputs input {
+      padding: 0.4rem 0.5rem;
+      border: 1px solid #87998a;
+      border-radius: 0.3rem;
+      background: #fffbeb;
+      width: 100%;
+    }
+    .inputs input:invalid {
+      border-color: #b63f37;
+    }
+    .warn {
+      font-weight: bold;
+      color: #852c22;
+    }
+    small {
+      display: block;
+    }
+    .tip {
+      color: #40554a;
+    }
+    @media print {
+      body {
+        max-width: none;
+        padding: 0;
+      }
+      .control,
+      details#editar {
+        display: none;
+      }
+      .panel {
+        border: none;
+        padding: 0;
+      }
+      th,
+      td {
+        font-size: 9pt;
+      }
+    }
+  </style>
+  <body>
+    <header>
+      <h1>Rentabilidad de LeeContigo</h1>
+      <p>
+        Ingreso, adquisición y caja de las suscripciones familiares y escolares en Perú. Los valores
+        iniciales son hipótesis de diciembre de 2026 y se pueden editar.
+      </p>
+    </header>
+    <div class="control">
+      <label
+        >Escenario
+        <select id="case">
+          <option value="2">Conservador</option>
+          <option value="3" selected>Moderado</option>
+          <option value="4">Optimista</option>
+        </select></label
+      ><button id="reset" type="button">Restaurar este escenario</button
+      ><button id="export" type="button">Descargar cifras y supuestos (CSV)</button>
+    </div>
+    <noscript
+      >Activa JavaScript para recalcular el modelo. El informe de negocio incluye las cifras de los
+      tres escenarios.</noscript
+    >
+    <p id="invalid" class="warn" hidden role="alert">
+      Completa todos los supuestos con valores válidos para recalcular.
+    </p>
+    <section id="results" aria-live="polite">
+      <div class="panel">
+        <h2>Un mes con la cartera seleccionada</h2>
+        <div class="nums" id="cards"></div>
+        <p class="tip">
+          El resultado estable incluye captación para reponer bajas y trabajo fijo. El ARR anualiza
+          el MRR del mes. Consulta debajo el flujo de caja del primer año.
+        </p>
+        <div class="scroll"><table id="segments"></table></div>
+        <div class="scroll"><table id="targets"></table></div>
+      </div>
+      <div class="panel">
+        <h2>Proyección de los primeros doce meses</h2>
+        <p class="tip">
+          Parte de cero. Cada mes incorpora las altas especificadas y aplica las bajas a los
+          contratos mensuales anteriores. Los anuales reconocen un doceavo mensual y cobran el año
+          por anticipado. Las fracciones de altas representan valores esperados. Caja incluye
+          desarrollo inicial y cobros netos del impuesto supuesto.
+        </p>
+        <div class="scroll"><table id="timeline"></table></div>
+        <p id="funding"></p>
+      </div>
+    </section>
+    <details id="editar" open>
+      <summary>Editar supuestos</summary>
+      <p>
+        Los importes se expresan en soles. Los cambios se conservan en memoria por escenario
+        mientras esta página siga abierta. El archivo CSV conserva las cifras que descargues.
+      </p>
+      <div class="inputs" id="inputs"></div>
+    </details>
+    <details>
+      <summary>Lectura de las cifras y fuentes</summary>
+      <p>
+        Una familia puede tener hasta tres perfiles. Una licencia escolar se contrata en bloques de
+        25. El ARPU divide ingreso de suscripción neto entre lectores activos supuestos, el ingreso
+        por cuenta divide entre familias y colegios pagadores. El margen bruto deduce servicio,
+        soporte, revisión y comisión de pago. La proyección asume pago escolar por transferencia con
+        comisión cero, cobro inmediato, cero devoluciones y doce meses facturables. Un impago reduce
+        caja y una devolución reduce ingreso. El modelo estima caja operativa antes de impuesto
+        sobre utilidades y financiación.
+      </p>
+      <p>
+        El valor por cliente acumula margen esperado por 24 meses sin descuento. Las familias
+        anuales tienen doce meses contratados y deciden renovar al aniversario. En una cartera
+        estable con aniversarios repartidos, la reposición anual esperada por mes es el producto de
+        cuentas anuales por tasa anual de bajas dividido entre doce. La recuperación simple del CAC
+        supone continuidad del cliente durante ese plazo. El equilibrio mixto mantiene las
+        proporciones del escenario y requiere redondear las cantidades comerciales a cuentas
+        completas.
+      </p>
+      <p>
+        Los importes finales de S/ 19,90, S/ 199 y S/ 120 se convierten a ingreso neto según el
+        supuesto fiscal editable. La parte fija de tarjeta, USD 0,20 al cambio presupuestario de S/
+        3,70, equivale a S/ 0,74. La reserva tecnológica por práctica se contrasta con las facturas
+        de proveedores.
+        <a href="https://ayuda.culqi.com/portal/es/kb/articles/cual-es-la-comision-de-culqionline"
+          >Tarifas de Culqi</a
+        >
+        <a
+          href="https://orientacion.sunat.gob.pe/3053-concepto-tasa-y-operaciones-gravadas-igv-empresas"
+          >SUNAT</a
+        >
+        <a href="https://vercel.com/ai-gateway/models/google/gemini-3.8-flash">Texto</a>
+        <a href="https://elevenlabs.io/pricing/api">Voz</a>
+        <a href="https://developers.cloudflare.com/workers-ai/platform/pricing/">Imágenes</a>
+        <a href="https://vercel.com/pricing">Alojamiento</a>
+      </p>
+    </details>
+    <script>
+      "use strict";
+      const assumptions = [
+        ["Familias con suscripción vigente", "families", 60, 250, 900],
+        ["Colegios con suscripción vigente", "schools", 3, 10, 35],
+        ["Bloques por colegio (25 plazas c/u)", "blocks", 1, 2, 3],
+        ["Porcentaje de familias anuales (%)", "annualMix", 15, 30, 40],
+        ["Lectores activos por familia", "readersF", 1.2, 1.5, 1.8],
+        ["Ocupación de plazas escolares (%)", "occupancy", 45, 65, 80],
+        ["Precio familiar mensual total (S/)", "priceF", 19.9, 19.9, 19.9],
+        ["Precio familiar anual total (S/)", "priceA", 199, 199, 199],
+        ["Precio mensual total por bloque (S/)", "priceB", 120, 120, 120],
+        ["Impuesto incluido si corresponde (%)", "tax", 18, 18, 18],
+        ["Cuota variable B2C sobre el cobro (%)", "cardRate", 3.44, 3.44, 3.44],
+        ["Cuota fija B2C por transacción (S/)", "cardFixed", 0.74, 0.74, 0.74],
+        ["Servicio por práctica (S/)", "tech", 0.16, 0.08, 0.04],
+        ["Prácticas mensuales por familia", "prF", 20, 12, 10],
+        ["Prácticas mensuales por bloque", "prB", 100, 100, 100],
+        ["Soporte familiar (min/mes)", "supF", 8, 3, 2],
+        ["Soporte por bloque (min/mes)", "supB", 90, 45, 30],
+        ["Costo por hora de soporte (S/)", "hour", 24, 24, 24],
+        ["Derechos y revisión por familia (S/)", "rightsF", 1.5, 1, 0.75],
+        ["Derechos y revisión por bloque (S/)", "rightsB", 10, 10, 10],
+        ["CAC por familia nueva (S/)", "cacF", 55, 32, 22],
+        ["CAC por colegio nuevo (S/)", "cacB", 360, 180, 140],
+        ["Bajas por mes de familias mensuales (%)", "churnF", 16, 9, 5],
+        ["Bajas de contratos familiares al aniversario (%)", "churnA", 55, 35, 25],
+        ["Bajas por mes entre colegios (%)", "churnB", 20, 10, 6],
+        ["Infraestructura fija y copias (S/mes)", "infra", 350, 300, 600],
+        ["Mantenimiento y personal fijo (S/mes)", "staff", 2400, 2800, 5200],
+        ["Edición y licencias fijas (S/mes)", "edit", 450, 600, 1000],
+        ["Marketing fijo y herramientas (S/mes)", "mkt", 180, 300, 500],
+        ["Resguardo de uso gratuito (S/mes)", "free", 120, 200, 400],
+        ["Desarrollo inicial incremental (S/)", "dev", 6000, 9600, 15000],
+        ["Altas familiares esperadas por mes", "newF", 12, 35, 100],
+        ["Colegios nuevos esperados por mes", "newB", 0.5, 2, 4],
+      ];
+      function calculate(x) {
+        const a = x.annualMix / 100,
+          t = 1 + x.tax / 100,
+          c = x.cardRate / 100,
+          rm = x.churnF / 100,
+          ra = x.churnA / 100,
+          rb = x.churnB / 100;
+        const priceM = x.priceF / t,
+          priceA = x.priceA / 12 / t,
+          priceB = (x.priceB * x.blocks) / t;
+        const feeM = x.priceF * c + x.cardFixed,
+          feeA = (x.priceA * c + x.cardFixed) / 12;
+        const fDirect = x.prF * x.tech + (x.supF * x.hour) / 60 + x.rightsF;
+        const bDirect = x.blocks * (x.prB * x.tech + (x.supB * x.hour) / 60 + x.rightsB);
+        const gmM = priceM - feeM - fDirect,
+          gmA = priceA - feeA - fDirect,
+          gmF = gmM * (1 - a) + gmA * a,
+          gmB = priceB - bDirect;
+        const fPrice = priceM * (1 - a) + priceA * a,
+          sMRR = x.schools * priceB,
+          fMRR = x.families * fPrice,
+          mrr = sMRR + fMRR;
+        const gross = x.families * gmF + x.schools * gmB;
+
+        // En una cartera estable, los aniversarios anuales se distribuyen entre doce meses.
+        const steadyF = gmF - ((1 - a) * rm + (a * ra) / 12) * x.cacF,
+          steadyB = gmB - rb * x.cacB;
+        const fixed = x.infra + x.staff + x.edit + x.mkt + x.free,
+          steady = x.families * steadyF + x.schools * steadyB;
+        const n = x.families + x.schools,
+          readers = x.families * x.readersF + (x.schools * x.blocks * 25 * x.occupancy) / 100;
+        const div = (n, d) => (d > 0 ? n / d : null);
+        const survival = (loss, annual) =>
+          Array.from(
+            { length: 24 },
+            (_, i) => (1 - loss) ** (annual ? Math.floor(i / 12) : i),
+          ).reduce((s, v) => s + v, 0);
+        const lifetimeF = (1 - a) * gmM * survival(rm, false) + a * gmA * survival(ra, true),
+          lifetimeB = gmB * survival(rb, false);
+        const needed = (f, t) => (t > 0 ? Math.ceil(f / t) : null);
+        return {
+          fMRR,
+          sMRR,
+          mrr,
+          arr: mrr * 12,
+          arpa: div(mrr, n),
+          arpu: div(mrr, readers),
+          readers,
+          gross,
+          gm: div(gross, mrr),
+          gmF,
+          gmB,
+          fPrice,
+          priceB,
+          fDirect,
+          bDirect,
+          feeM,
+          feeA,
+          steadyF,
+          steadyB,
+          fixed,
+          steady,
+          outcome: steady - fixed,
+          ltvF: lifetimeF,
+          ltvB: lifetimeB,
+          ratioF: div(lifetimeF, x.cacF),
+          ratioB: div(lifetimeB, x.cacB),
+          payF: div(x.cacF, gmF),
+          payB: div(x.cacB, gmB),
+          breakF: needed(fixed, steadyF),
+          breakB: needed(fixed, steadyB),
+          breakMix: n > 0 ? needed(fixed, steady / n) : null,
+          targetF: [5000, 15000, 50000].map((v) => needed(v, fPrice)),
+          targetB: [5000, 15000, 50000].map((v) => needed(v, priceB)),
+        };
+      }
+      function forecast(x) {
+        const m = calculate(x);
+        const a = x.annualMix / 100;
+        const tax = 1 + x.tax / 100;
+        const gateway = x.cardRate / 100;
+        let monthly = 0,
+          annual = 0,
+          schools = 0,
+          cumCash = 0,
+          earned = 0,
+          outgo = 0;
+        const years = [];
+        for (let month = 1; month <= 12; month++) {
+          const newMonth = x.newF * (1 - a),
+            newAnnual = x.newF * a;
+          monthly = monthly * (1 - x.churnF / 100) + newMonth;
+          // Las cohortes anuales cumplen su primer vencimiento después del mes doce de esta proyección.
+          annual += newAnnual;
+          schools = schools * (1 - x.churnB / 100) + x.newB;
+          const mrr =
+            (monthly * x.priceF + (annual * x.priceA) / 12 + schools * x.priceB * x.blocks) / tax;
+          const charges = monthly * x.priceF + newAnnual * x.priceA;
+          const cash = charges / tax + (schools * x.priceB * x.blocks) / tax;
+          const fee = charges * gateway + (monthly + newAnnual) * x.cardFixed;
+          const direct = (monthly + annual) * m.fDirect + schools * m.bDirect;
+          const cac = x.newF * x.cacF + x.newB * x.cacB;
+          const economicFees = monthly * m.feeM + annual * m.feeA;
+          const operating = mrr - economicFees - direct - cac - m.fixed;
+          const flow = cash - fee - direct - cac - m.fixed - (month === 1 ? x.dev : 0);
+          cumCash += flow;
+          earned += mrr;
+          outgo += operating;
+          years.push({
+            month,
+            monthly,
+            annual,
+            schools,
+            mrr,
+            cash,
+            cac,
+            operating,
+            flow,
+            cumCash,
+            earned,
+            outgo,
+          });
+        }
+        return years;
+      }
+      const plans = ["Conservador", "Moderado", "Optimista"],
+        byId = (id) => document.getElementById(id);
+      const defaults = (c) => Object.fromEntries(assumptions.map((d) => [d[1], d[c]]));
+      const versions = { 2: defaults(2), 3: defaults(3), 4: defaults(4) };
+      const fmt = (n, d = 2) =>
+        n === null
+          ? "Sin equilibrio o no aplicable"
+          : n.toLocaleString("es-PE", { minimumFractionDigits: d, maximumFractionDigits: d });
+      const pen = (n) => "S/ " + fmt(n),
+        count = (n) => fmt(n, 0),
+        rate = (n) => (n === null ? "No disponible" : fmt(100 * n, 1) + " %");
+      const table = (el, title, headers, rows) => {
+        const label = document.createElement("caption");
+        label.textContent = title;
+        const tbl = byId(el);
+        tbl.replaceChildren(label);
+        const tr = tbl.createTHead().insertRow();
+        for (const header of headers) {
+          const th = document.createElement("th");
+          th.scope = "col";
+          th.textContent = header;
+          tr.append(th);
+        }
+        const body = tbl.createTBody();
+        for (const row of rows) {
+          const r = body.insertRow();
+          for (const data of row) r.insertCell().textContent = data;
+        }
+      };
+      function collect() {
+        return versions[byId("case").value];
+      }
+      function render() {
+        const fields = Array.from(byId("inputs").querySelectorAll("input"));
+        const valid = fields.every((f) => f.checkValidity());
+        byId("invalid").hidden = valid;
+        byId("results").hidden = !valid;
+        byId("export").disabled = !valid;
+        if (!valid) return;
+        const x = collect(),
+          m = calculate(x),
+          f = forecast(x),
+          last = f.at(-1),
+          cards = byId("cards");
+        cards.replaceChildren();
+        for (const [label, result] of [
+          ["MRR neto", pen(m.mrr)],
+          ["ARR al ritmo del mes", pen(m.arr)],
+          ["Margen bruto", rate(m.gm)],
+          ["Resultado estable por mes", pen(m.outcome)],
+          ["Ingreso por cuenta pagadora", m.arpa === null ? "No disponible" : pen(m.arpa)],
+          ["ARPU por lector activo", m.arpu === null ? "No disponible" : pen(m.arpu)],
+          ["Costos fijos mensuales", pen(m.fixed)],
+          [
+            "Equilibrio con mezcla actual",
+            m.breakMix === null ? "Sin equilibrio" : count(m.breakMix) + " cuentas",
+          ],
+        ]) {
+          const wrap = document.createElement("div"),
+            num = document.createElement("strong");
+          num.textContent = result;
+          wrap.append(label, num);
+          cards.append(wrap);
+        }
+        table(
+          "segments",
+          "Economía por cliente y canal",
+          ["Indicador", "Familias", "Colegios"],
+          [
+            ["MRR del segmento", pen(m.fMRR), pen(m.sMRR)],
+            ["Ingreso medio por cuenta", pen(m.fPrice), pen(m.priceB)],
+            ["Margen bruto por cuenta", pen(m.gmF), pen(m.gmB)],
+            ["CAC por alta", pen(x.cacF), pen(x.cacB)],
+            ["Recuperación simple (meses)", fmt(m.payF), fmt(m.payB)],
+            ["Margen esperado a 24 meses (LTV)", pen(m.ltvF), pen(m.ltvB)],
+            ["LTV / CAC", fmt(m.ratioF), fmt(m.ratioB)],
+            ["Margen tras reponer bajas", pen(m.steadyF), pen(m.steadyB)],
+            ["Equilibrio vendiendo solo este canal", count(m.breakF), count(m.breakB)],
+          ],
+        );
+        table(
+          "targets",
+          "Cuentas necesarias para alcanzar ingreso mensual neto",
+          ["Objetivo MRR", "Solo familias", "Solo colegios"],
+          [5000, 15000, 50000].map((v, i) => [pen(v), count(m.targetF[i]), count(m.targetB[i])]),
+        );
+        table(
+          "timeline",
+          "Cobro neto y reconocimiento de suscripciones en soles",
+          [
+            "Mes",
+            "Familias",
+            "Colegios",
+            "MRR",
+            "Cobros netos",
+            "Gasto de captación",
+            "Resultado operativo",
+            "Caja acumulada",
+          ],
+          f.map((v) => [
+            v.month,
+            fmt(v.monthly + v.annual, 1),
+            fmt(v.schools, 1),
+            pen(v.mrr),
+            pen(v.cash),
+            pen(v.cac),
+            pen(v.operating),
+            pen(v.cumCash),
+          ]),
+        );
+        byId("funding").textContent =
+          "Ingreso reconocido en doce meses: " +
+          pen(last.earned) +
+          ". Déficit máximo de caja desde cero: " +
+          pen(Math.max(0, -Math.min(...f.map((v) => v.cumCash)))) +
+          ".";
+      }
+      function form() {
+        const panel = byId("inputs"),
+          x = collect();
+        panel.replaceChildren();
+        for (const [label, key] of assumptions) {
+          const wrap = document.createElement("label"),
+            f = document.createElement("input");
+          wrap.append(label);
+          f.type = "number";
+          f.id = "f-" + key;
+          f.required = true;
+          f.step = "any";
+          f.min = key === "blocks" ? "1" : "0";
+          if (
+            ["churnA", "churnB", "churnF", "annualMix", "occupancy", "tax", "cardRate"].includes(
+              key,
+            )
+          )
+            f.max = "100";
+          if (["blocks", "families", "schools"].includes(key)) f.step = "1";
+          if (key === "readersF") f.max = "3";
+          f.value = x[key];
+          f.addEventListener("input", () => {
+            x[key] = f.value === "" ? NaN : Number(f.value);
+            render();
+          });
+          wrap.append(f);
+          panel.append(wrap);
+        }
+        render();
+      }
+      byId("case").addEventListener("change", form);
+      byId("reset").addEventListener("click", () => {
+        const c = byId("case").value;
+        versions[c] = defaults(c);
+        form();
+      });
+      byId("export").addEventListener("click", () => {
+        const x = collect(),
+          m = calculate(x),
+          name = plans[Number(byId("case").value) - 2],
+          clean = (v) => '"' + String(v ?? "No disponible").replaceAll('"', '""') + '"';
+        const rows = [
+          ["Escenario", name],
+          ["Supuesto", "Valor"],
+          ...assumptions.map(([label, key]) => [label, x[key]]),
+          [],
+          ["Escenario estable", "Soles o ratio"],
+          ["MRR", m.mrr],
+          ["ARR", m.arr],
+          ["Ingreso por cuenta", m.arpa],
+          ["Ingreso por lector activo", m.arpu],
+          ["Margen bruto en S/", m.gross],
+          ["Margen bruto como proporción", m.gm],
+          ["Resultado después de reposición", m.outcome],
+          ["Equilibrio en cuentas por mezcla", m.breakMix],
+          ["LTV familiar", m.ltvF],
+          ["LTV colegio", m.ltvB],
+          ["Payback familiar, meses", m.payF],
+          ["Payback colegio, meses", m.payB],
+          [],
+          [
+            "Mes",
+            "Familias mensuales",
+            "Familias anuales",
+            "Colegios",
+            "MRR neto",
+            "Cobros netos",
+            "Captación",
+            "Resultado operativo",
+            "Caja del mes",
+            "Caja acumulada",
+          ],
+          ...forecast(x).map((v) => [
+            v.month,
+            v.monthly,
+            v.annual,
+            v.schools,
+            v.mrr,
+            v.cash,
+            v.cac,
+            v.operating,
+            v.flow,
+            v.cumCash,
+          ]),
+        ];
+        const csv = "\uFEFF" + rows.map((r) => r.map(clean).join(",")).join("\r\n");
+        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "leecontigo-" + name.toLowerCase() + ".csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      });
+      form();
+    </script>
+  </body>
+</html>

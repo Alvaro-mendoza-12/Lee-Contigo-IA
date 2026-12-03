@@ -51,6 +51,7 @@ export default function SchoolsPage() {
       </section>
       <SchoolProposal contact={contact} />
       <div className={styles.links}>
+        <Link href="/planes">Comparar licencias y abrir un espacio escolar</Link>
         <Link href="/acompanar">Probar una lectura acompañada</Link>
         <Link href="/privacidad">Consultar el uso de datos</Link>
       </div>

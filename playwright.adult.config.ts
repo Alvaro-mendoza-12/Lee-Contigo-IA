@@ -26,6 +26,8 @@ const offline = Object.fromEntries(
 
 export default defineConfig({
   testDir: "./tests/integration",
+  // The private identity service admits two simultaneous password derivations.
+  workers: 2,
   outputDir: "./test-results/cuenta",
   timeout: 100_000,
   expect: { timeout: 30_000 },
