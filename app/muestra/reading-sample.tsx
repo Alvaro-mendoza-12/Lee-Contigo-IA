@@ -164,8 +164,8 @@ function SampleActivity({ level }: { level: Stage }) {
   );
 }
 
-export function ReadingSample() {
-  const [level, setLevel] = useState<Stage>("inicial");
+export function ReadingSample({ initialLevel }: { initialLevel: Stage }) {
+  const [level, setLevel] = useState<Stage>(initialLevel);
   return (
     <>
       <fieldset className={styles.readers}>

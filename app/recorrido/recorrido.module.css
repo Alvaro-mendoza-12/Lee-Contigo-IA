@@ -1,0 +1,88 @@
+.try {
+  margin-top: 1rem;
+}
+.example {
+  color: var(--muted);
+  margin: 0 0 1rem;
+}
+.reader,
+.family,
+.school,
+.access {
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  padding: clamp(1.15rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.reader,
+.access {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 1.4rem;
+  background: var(--white);
+}
+.reader h2,
+.pair h2,
+.access h2 {
+  color: var(--forest-dark);
+  font-size: clamp(1.36rem, 2.4vw, 1.85rem);
+  line-height: 1.2;
+  margin: 0.4rem 0 0.65rem;
+}
+.reader svg,
+.pair svg {
+  color: var(--forest-dark);
+}
+.reader p,
+.pair p,
+.access p {
+  margin: 0.5rem 0;
+}
+.fragment {
+  padding: 1rem 1.2rem;
+  border-left: 4px solid var(--forest);
+  background: var(--sage);
+  border-radius: 0 0.75rem 0.75rem 0;
+}
+.fragment blockquote {
+  font-weight: 700;
+  font-size: 1.13rem;
+  line-height: 1.55;
+  margin: 0 0 0.6rem;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+.family {
+  background: var(--mint);
+}
+.school {
+  background: var(--warm);
+}
+.access {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.link {
+  color: var(--forest-dark);
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (max-width: 700px) {
+  .reader,
+  .pair,
+  .access {
+    grid-template-columns: 1fr;
+  }
+  .reader,
+  .access {
+    gap: 0.8rem;
+  }
+}

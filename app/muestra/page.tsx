@@ -9,7 +9,14 @@ export const metadata: Metadata = {
     "Lee un fragmento, prueba una pista y descubre qué puede observar un adulto en tres etapas lectoras.",
 };
 
-export default function SamplePage() {
+export default async function SamplePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ etapa?: string | string[] }>;
+}) {
+  const { etapa } = await searchParams;
+  const initialLevel =
+    etapa === "fluidez" || etapa === "interpretacion" ? etapa : "inicial";
   return (
     <div className={styles.page}>
       <Link className="back-link" href="/planes" prefetch={false}>
@@ -24,11 +31,14 @@ export default function SamplePage() {
           </p>
         </div>
       </header>
-      <ReadingSample />
+      <ReadingSample key={initialLevel} initialLevel={initialLevel} />
       <p className={styles.privacy}>
         La muestra es gratuita. Las respuestas se usan en esta página y se
         borran al cambiar de lector o recargar.
       </p>
+      <Link className="inline-link" href="/recorrido">
+        Ver el recorrido de familias y colegios
+      </Link>
     </div>
   );
 }

@@ -90,3 +90,26 @@ test("probar tres lectores desde los planes, recibir una pista y ver la práctic
     .analyze();
   expect(a11y.violations.map((v) => v.id)).toEqual([]);
 });
+
+test("el recorrido público abre la actividad que acaba de explicar", async ({
+  page,
+}) => {
+  await page.goto("/acompanar");
+  await page
+    .getByRole("link", { name: "Ver cómo funciona en familia y en el colegio" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Cómo funciona LeeContigo" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Probar la lectura de Río" }).click();
+  await expect(
+    page.getByRole("radio", { name: /Río · 8–10 años/ }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("radio", { name: "Un camino por donde pasar" }),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Ver el recorrido de familias y colegios" })
+    .click();
+  await expect(page).toHaveURL(/\/recorrido$/);
+});

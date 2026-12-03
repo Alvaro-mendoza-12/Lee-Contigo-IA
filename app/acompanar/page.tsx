@@ -54,6 +54,10 @@ export default function Guide() {
             <li>Exploren las tres preguntas. El relato sigue a mano.</li>
             <li>Pidan una pista y conversen sobre lo descubierto.</li>
           </ol>
+          <Link className="inline-link" href="/recorrido">
+            Ver cómo funciona en familia y en el colegio{" "}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </section>
         <section className="guide-card">
           <Sparkles size={26} />
