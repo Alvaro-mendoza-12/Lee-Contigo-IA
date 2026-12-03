@@ -7,15 +7,17 @@ export default function Privacy() {
       <span className="small-label">UN ESPACIO PARA LEER CON TRANQUILIDAD</span>
       <h1>Privacidad y uso de IA</h1>
       <p className="legal-lead">
-        Este prototipo permite practicar lectura sin crear una cuenta. No
-        introduzcas datos personales.
+        Puedes leer y practicar sin cuenta infantil. Inventa nombres y lugares
+        cuando prepares un cuento con una persona adulta.
       </p>
       <section className={styles.simple} aria-labelledby="privacy-simple-title">
         <h2 id="privacy-simple-title">Lo más importante</h2>
         <ul>
           <li>Lee sin crear una cuenta.</li>
           <li>No escribas tu nombre, colegio ni dirección.</li>
-          <li>Al crear, pide ayuda a una persona adulta.</li>
+          <li>
+            Para crear con IA, pide a una persona adulta que abra su cuenta.
+          </li>
           <li>Las pistas pueden equivocarse. Compáralas con el cuento.</li>
           <li>
             Tus libros, puntos y página se recuerdan aquí. Puedes borrarlos.
@@ -25,6 +27,31 @@ export default function Privacy() {
       <details className={styles.details}>
         <summary>Para familias y docentes</summary>
         <div className={styles.detailsContent}>
+          <h2>La cuenta de la persona adulta</h2>
+          <p>
+            La biblioteca, las preguntas, las pistas preparadas y la guía para
+            conversar están disponibles como visitante. Para activar la creación
+            con IA, las pistas de proveedores externos o la narración de
+            ElevenLabs, una persona adulta abre su cuenta en este dispositivo.
+            Si el navegador ofrece síntesis de voz, se puede escuchar sin
+            entrar.
+          </p>
+          <p>
+            Durante el acceso, LeeContigo envía tu correo de adulto, contraseña
+            y, si corresponde, segundo factor al servidor de Novvin para
+            comprobar la cuenta. La beta puede restringir el acceso a los
+            correos invitados. LeeContigo no guarda tu contraseña ni envía esas
+            credenciales a los servicios de IA. En tu navegador deja una cookie
+            de sesión de hasta 30 minutos con un identificador seudónimo. Puedes
+            cerrarla desde «Cuenta de adulto». Administra tu cuenta y sus
+            credenciales en Novvin.
+          </p>
+          <p>
+            Abrir o cerrar sesión no crea un perfil del niño ni separa los
+            libros y las marcas de quienes comparten este navegador. Si otra
+            familia usará el dispositivo, cierra la sesión, borra los libros y
+            el progreso, o utiliza un perfil de navegador distinto.
+          </p>
           <h2>Qué ocurre durante una lectura</h2>
           <p>
             Las respuestas seleccionadas y los intentos de las preguntas se usan
@@ -202,13 +229,13 @@ export default function Privacy() {
             seis escenas a la IA y, cuando Cloudflare Workers AI está
             configurado, enviar los párrafos autorizados y la descripción
             ficticia de los personajes a FLUX.1 schnell para generar seis
-            imágenes. No enviamos la idea original, las respuestas ni
-            identificadores del estudiante a Cloudflare. Las imágenes generadas
-            pueden no representar exactamente el relato y no sustituyen su
-            texto. Si el proveedor falla o se agota su cuota, conservamos las
-            composiciones vectoriales. Las imágenes y el plan se guardan con el
-            libro en este navegador durante el periodo indicado. Los libros
-            anteriores conservan sus ilustraciones. Consulta las{" "}
+            imágenes. En esta solicitud de ilustración se envía el relato
+            revisado. Las imágenes generadas pueden no representar exactamente
+            el relato y no sustituyen su texto. Si el proveedor falla o se agota
+            su cuota, conservamos las composiciones vectoriales. Las imágenes y
+            el plan se guardan con el libro en este navegador durante el periodo
+            indicado. Los libros anteriores conservan sus ilustraciones.
+            Consulta las{" "}
             <a
               href="https://developers.cloudflare.com/workers-ai/platform/data-usage/"
               target="_blank"
@@ -278,12 +305,12 @@ export default function Privacy() {
           <h2>Seguridad y datos técnicos</h2>
           <p>
             El alojamiento procesa las solicitudes necesarias para servir la
-            web. El servidor limita solicitudes con una huella temporal de la
-            dirección de conexión; no guarda la dirección original ni la vincula
-            a respuestas. No usamos publicidad, rastreadores de marketing ni
-            cookies de perfilado. Los límites de creación se aplican por
-            instancia y durante un periodo corto; no equivalen a una cuota
-            global ni a un control parental.
+            web. LeeContigo limita temporalmente las llamadas de IA y voz
+            mediante el identificador seudónimo de la cuenta adulta. El acceso a
+            Novvin está sujeto también a sus controles. No usamos publicidad,
+            rastreadores de marketing ni cookies de perfilado. Los límites de
+            creación se aplican por instancia y durante un periodo corto; no
+            equivalen a una cuota global ni a un control parental.
           </p>
           <p>
             Para resolver fallos de IA, los registros técnicos pueden conservar
@@ -305,8 +332,9 @@ export default function Privacy() {
           <p>
             Recargar la página reinicia las respuestas y los intentos. Tus
             libros permanecen en «Mis libros» durante el periodo indicado; usa
-            sus botones de borrado para quitarlos antes. No hay una cuenta que
-            debas eliminar.
+            sus botones de borrado para quitarlos antes. También puedes cerrar
+            la sesión de adulto desde{" "}
+            <Link href="/cuenta">Cuenta de adulto</Link>.
           </p>
         </div>
       </details>

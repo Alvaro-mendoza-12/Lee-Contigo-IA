@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getAdultSession } from "@/lib/adult-session";
 import { narrationInput, resolveNarration } from "@/lib/narration";
 
 export const runtime = "nodejs";
@@ -52,6 +53,8 @@ export async function POST(request: Request) {
     return failure(400);
   }
   if (!input.success) return failure(400);
+  const adult = await getAdultSession();
+  if (!adult) return failure(401);
   const secret = process.env.ELEVENLABS_API_KEY;
   if (!secret) return failure(503);
   const text = resolveNarration(input.data, secret);
@@ -72,9 +75,7 @@ export async function POST(request: Request) {
   const editorial = input.data.source === "catalogue";
   const hit = editorial ? cache.get(key) : undefined;
   if (hit) return audioResponse(hit.audio);
-  const client = createHash("sha256")
-    .update(request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local")
-    .digest("hex");
+  const client = adult.subject;
   const quota = limits.get(client) ?? {
     calls: 0,
     characters: 0,

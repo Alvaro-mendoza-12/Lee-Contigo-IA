@@ -1,4 +1,14 @@
 /* The story workshop and a small, device-local bookshelf. */
+.creator-account-note {
+  margin-block: 12px;
+  line-height: 1.55;
+}
+.creator-account-note a {
+  color: var(--forest-dark);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .creator-toolbar {
   display: flex;
   align-items: center;

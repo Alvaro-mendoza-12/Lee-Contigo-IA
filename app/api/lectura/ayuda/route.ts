@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { getAdultSession } from "@/lib/adult-session";
 import { OpenRouterError } from "@/lib/openrouter";
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { signHelpNarration } from "@/lib/narration";
@@ -63,11 +64,12 @@ export async function POST(request: Request) {
       400,
     );
   const quote = context.selected.slice(0, 180);
+  const adult = await getAdultSession();
   function withAudio(output: ReturnType<typeof preparedReadingHelp>) {
     const secret = process.env.ELEVENLABS_API_KEY;
     return {
       ...output,
-      ...(secret
+      ...(secret && adult
         ? {
             audioAuthorization: signHelpNarration(
               helpNarrationText(output),
@@ -85,6 +87,7 @@ export async function POST(request: Request) {
       reason,
       stage: input.stage,
     });
+  if (!adult) return fallback("guest");
   if (!hasTextAi()) return fallback("not_configured");
   const now = Date.now();
   for (const [id, item] of cache) if (item.until < now) cache.delete(id);
@@ -98,9 +101,7 @@ export async function POST(request: Request) {
       source: "ai",
       stage: input.stage,
     });
-  const client = createHash("sha256")
-    .update(request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local")
-    .digest("hex");
+  const client = adult.subject;
   const limit = limits.get(client) ?? { count: 0, until: now + 600_000 };
   if (++limit.count > 24 || (limits.size >= 5000 && !limits.has(client)))
     return fallback("rate_limited");

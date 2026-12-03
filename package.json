@@ -10,6 +10,7 @@
     "lint": "eslint . --max-warnings=0",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "playwright test",
+    "test:cuenta": "playwright test --config=playwright.adult.config.ts",
     "test:e2e:webkit": "playwright test --config=playwright.webkit.config.ts"
   },
   "dependencies": {

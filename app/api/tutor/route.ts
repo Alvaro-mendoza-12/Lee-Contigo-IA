@@ -1,5 +1,5 @@
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
-import { createHash } from "node:crypto";
+import { getAdultSession } from "@/lib/adult-session";
 
 import { getGatewayFailureDetails } from "@/lib/ai-diagnostics";
 import { getTextAiModel } from "@/lib/ai-models";
@@ -66,6 +66,8 @@ export async function POST(request: Request) {
       },
       status,
     );
+  const adult = await getAdultSession();
+  if (!adult) return prepared("guest");
   if (!hasTextAi()) return prepared("not_configured");
   const key = [
     input.storyId,
@@ -77,22 +79,13 @@ export async function POST(request: Request) {
   const hit = cache.get(key);
   if (hit)
     return reply({ ...hit, quote, source: "ai", support: input.support });
-  // Per-instance, short-lived abuse limit. No raw IP, student answer or identifier is stored.
-  const client = createHash("sha256")
-    .update(request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local")
-    .digest("hex");
+  const client = adult.subject;
   const now = Date.now();
-  let limit = limits.get(client);
-  if (!limit || limit.until < now) {
-    limit = { count: 0, until: now + 600_000 };
-    limits.set(client, limit);
-  }
-  if (limits.size > 5000) {
-    for (const [id, value] of limits) {
-      if (value.until < now) limits.delete(id);
-    }
-  }
-  if (++limit.count > 12) return prepared("rate_limited", 429);
+  for (const [id, value] of limits) if (value.until <= now) limits.delete(id);
+  const limit = limits.get(client) ?? { count: 0, until: now + 600_000 };
+  if (++limit.count > 12 || (limits.size >= 5000 && !limits.has(client)))
+    return prepared("rate_limited", 429);
+  limits.set(client, limit);
   const model = getTextAiModel();
   try {
     const { output } = await generateStructuredText({

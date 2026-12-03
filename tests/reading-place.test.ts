@@ -1,6 +1,11 @@
 import { beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  latestCataloguePlace,
+  storyCatalogue,
+} from "../lib/story-catalogue.ts";
+import { stories } from "../lib/stories.ts";
+import {
   clearReadingPlaces,
   maxReadingPlaces,
   parseReadingPlaces,
@@ -48,6 +53,13 @@ beforeEach(() => {
   define("localStorage", storage);
   define("sessionStorage", new Memory());
   define("window", browser);
+});
+
+test("el catálogo reconoce marcas entre palabras del primer pasaje y descarta las que exceden el texto", () => {
+  const catalogue = storyCatalogue(stories);
+  const place = { ...book, paragraph: 0, word: 3, updatedAt: Date.now() };
+  const places = [{ ...place, word: 0 }, { ...place, word: 5000 }, place];
+  assert.equal(latestCataloguePlace(catalogue, places), place);
 });
 
 test("solo conserva identificadores y una posición, nunca el texto o las respuestas", () => {

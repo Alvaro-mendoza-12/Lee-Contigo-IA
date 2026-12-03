@@ -206,14 +206,23 @@ export function cuentoDesbloqueado(id: string) {
   return !requerido || nivelActual().numero >= requerido.numero;
 }
 
+export function lecturasTerminadas() {
+  const lecturas: { id: string; level: Level }[] = [];
+  for (const recompensa of leer(claveActiva()).recompensas) {
+    const [motivo, id, level] = recompensa.split(":");
+    if (
+      motivo === "cuento-terminado" &&
+      id &&
+      (level === "paso" || level === "reto")
+    )
+      lecturas.push({ id, level });
+  }
+  return lecturas;
+}
+
 // Cuentos terminados en cualquier nivel, según las recompensas ya guardadas.
 export function cuentosLeidos() {
-  const leidos = new Set<string>();
-  for (const recompensa of leer(claveActiva()).recompensas) {
-    const [motivo, id] = recompensa.split(":");
-    if (motivo === "cuento-terminado" && id) leidos.add(id);
-  }
-  return leidos;
+  return new Set(lecturasTerminadas().map(({ id }) => id));
 }
 
 // Mensaje de candado para cada cuento que el nivel indicado aún no abre.

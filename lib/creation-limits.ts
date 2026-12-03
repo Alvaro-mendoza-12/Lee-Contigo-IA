@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 export const CREATIONS_PER_MINUTE = 5;
 const WINDOW_MS = 60_000;
 const MAX_CLIENTS = 5000;
@@ -9,17 +7,11 @@ type Reservation =
   | { allowed: true; release: () => void }
   | { allowed: false; retryAfter: number };
 
-/** A rolling minute in each server instance; no IP address is retained. */
+/** One rolling minute per signed-in adult on this server instance. */
 export function createCreationLimiter() {
   const clients = new Map<string, Attempt[]>();
   return {
-    reserve(request: Request, now = Date.now()): Reservation {
-      const client = createHash("sha256")
-        .update(
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-            "local",
-        )
-        .digest("hex");
+    reserve(client: string, now = Date.now()): Reservation {
       const active = (clients.get(client) ?? []).filter(
         (attempt) => attempt.at > now - WINDOW_MS,
       );

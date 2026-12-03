@@ -13,7 +13,10 @@ import {
   Users,
 } from "lucide-react";
 import { storyCategories, type Level } from "@/lib/story-metadata";
-import type { CatalogueStory } from "@/lib/story-catalogue";
+import {
+  latestCataloguePlace,
+  type CatalogueStory,
+} from "@/lib/story-catalogue";
 import {
   readReadingPlaces,
   readingPlaceEvent,
@@ -67,17 +70,7 @@ export function Library({
   );
   const unread = shelf.filter((story) => !readStories?.has(story.id));
   const read = shelf.filter((story) => readStories?.has(story.id));
-  const recent = places.find((place) => {
-    if (
-      place.source !== "catalogue" ||
-      place.paragraph === 0 ||
-      lockedStories?.[place.id]
-    )
-      return false;
-    const words = entries.find((story) => story.id === place.id)
-      ?.pageWordCounts[place.level][place.paragraph];
-    return words !== undefined && place.word < words;
-  });
+  const recent = latestCataloguePlace(entries, places, lockedStories);
   const recentStory = recent
     ? entries.find((story) => story.id === recent.id)
     : undefined;

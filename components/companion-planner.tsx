@@ -1,17 +1,91 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, HeartHandshake } from "lucide-react";
 import { levels, type Level } from "@/lib/story-metadata";
 import { readingGoals, type ReadingGoal } from "@/lib/reading";
+import {
+  cuentosBloqueados,
+  EVENTO_XP,
+  lecturasTerminadas,
+  modoDemo,
+  nivelActual,
+  NIVEL_RETO,
+  NIVELES,
+} from "@/lib/progreso";
+import { readReadingPlaces, readingPlaceEvent } from "@/lib/reading-place";
+import {
+  latestCataloguePlace,
+  type CatalogueStory,
+} from "@/lib/story-catalogue";
+import styles from "@/app/acompanar/guide.module.css";
 
-export function CompanionPlanner({
-  stories,
-}: {
-  stories: { id: string; title: string }[];
-}) {
+type Recommendation = {
+  title: string;
+  id: string;
+  level: Level;
+  resume: boolean;
+};
+
+function browserPlan(stories: CatalogueStory[]) {
+  const level = nivelActual().numero;
+  const demo = modoDemo();
+  const locked = demo ? {} : cuentosBloqueados(level);
+  const challenge = demo || level >= NIVEL_RETO;
+  const place = latestCataloguePlace(
+    stories,
+    readReadingPlaces(),
+    locked,
+    challenge,
+  );
+  const book =
+    place ??
+    lecturasTerminadas().findLast(
+      (entry) =>
+        !locked[entry.id] &&
+        (entry.level === "paso" || challenge) &&
+        stories.some((story) => story.id === entry.id),
+    );
+  const story = book && stories.find((entry) => entry.id === book.id);
+  const recommendation: Recommendation | null =
+    book && story
+      ? {
+          title: story.title,
+          id: story.id,
+          level: book.level,
+          resume: Boolean(place),
+        }
+      : null;
+  return { locked, challenge, recommendation };
+}
+
+export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
+  const [activity, setActivity] = useState<ReturnType<typeof browserPlan>>(
+    () => ({
+      locked: cuentosBloqueados(1),
+      challenge: false,
+      recommendation: null,
+    }),
+  );
+  useEffect(() => {
+    const update = () => setActivity(browserPlan(stories));
+    update();
+    window.addEventListener("storage", update);
+    window.addEventListener(EVENTO_XP, update);
+    window.addEventListener(readingPlaceEvent, update);
+    return () => {
+      window.removeEventListener("storage", update);
+      window.removeEventListener(EVENTO_XP, update);
+      window.removeEventListener(readingPlaceEvent, update);
+    };
+  }, [stories]);
+  const { recommendation } = activity;
+  const available = stories.filter((story) => !activity.locked[story.id]);
   const [storyId, setStoryId] = useState(stories[0].id);
-  const [level, setLevel] = useState<Level>("paso");
+  const selectedStory =
+    available.find((story) => story.id === storyId) ?? available[0];
+  const [chosenLevel, setLevel] = useState<Level>("paso");
+  const level = activity.challenge ? chosenLevel : "paso";
   const [goal, setGoal] = useState<ReadingGoal>("imaginar");
   const [step, setStep] = useState(0);
   const steps = ["Antes de leer", "Durante la lectura", "Al terminar"];
@@ -33,15 +107,42 @@ export function CompanionPlanner({
           </p>
         </div>
       </div>
+      {recommendation && (
+        <section
+          className={styles.activity}
+          aria-labelledby="companion-activity"
+        >
+          <h3 id="companion-activity">Una actividad para esta lectura</h3>
+          <p>
+            <strong>{recommendation.title}</strong>
+            {recommendation.resume
+              ? " tiene un marcador. Antes de seguir, pregunten «¿qué recuerdas de lo que ya leímos?». Después, busquen juntos una frase que les dé una pista."
+              : " figura como terminado. Inviten a elegir un momento del cuento y a explicar qué cambió entre el comienzo y el final. Pueden volver al texto o dibujar la escena."}
+          </p>
+          <Link
+            className="inline-link"
+            href={`/leer/${recommendation.id}?nivel=${recommendation.level}&juntos=1&objetivo=${recommendation.resume ? "evidencia" : "explicar"}`}
+          >
+            {recommendation.resume
+              ? "Retomar el cuento juntos"
+              : "Volver al cuento juntos"}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          <small>
+            La sugerencia usa la actividad de este navegador. Si lo comparten,
+            puede corresponder a otra persona.
+          </small>
+        </section>
+      )}
       <div className="planner-layout">
         <div className="planner-choices">
           <label htmlFor="plan-story">¿Qué historia van a leer?</label>
           <select
             id="plan-story"
-            value={storyId}
+            value={selectedStory.id}
             onChange={(e) => setStoryId(e.target.value)}
           >
-            {stories.map((story) => (
+            {available.map((story) => (
               <option key={story.id} value={story.id}>
                 {story.title}
               </option>
@@ -57,12 +158,24 @@ export function CompanionPlanner({
                     name="plan-level"
                     value={id}
                     checked={level === id}
+                    disabled={id === "reto" && !activity.challenge}
+                    aria-describedby={
+                      id === "reto" && !activity.challenge
+                        ? "plan-challenge"
+                        : undefined
+                    }
                     onChange={() => setLevel(id)}
                   />
                   {levels[id].label}
                 </label>
               ))}
             </div>
+            {!activity.challenge && (
+              <small id="plan-challenge">
+                Un nuevo reto se abre al alcanzar el nivel{" "}
+                {NIVELES[NIVEL_RETO - 1].titulo}.
+              </small>
+            )}
           </fieldset>
           <fieldset className="planner-fieldset">
             <legend>¿Qué quieren practicar?</legend>
@@ -125,7 +238,7 @@ export function CompanionPlanner({
           </p>
           <Link
             className="button full-width"
-            href={`/leer/${storyId}?nivel=${level}&juntos=1&objetivo=${goal}`}
+            href={`/leer/${selectedStory.id}?nivel=${level}&juntos=1&objetivo=${goal}`}
           >
             Empezar lectura acompañada{" "}
             <ArrowRight size={18} aria-hidden="true" />

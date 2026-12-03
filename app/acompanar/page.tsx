@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CompanionPlanner } from "@/components/companion-planner";
 import { stories } from "@/lib/stories";
+import { storyCatalogue } from "@/lib/story-catalogue";
 import styles from "./guide.module.css";
 import {
   ArrowRight,
@@ -29,9 +30,7 @@ export default function Guide() {
           de una persona adulta cuando haga falta.
         </p>
       </header>
-      <CompanionPlanner
-        stories={stories.map(({ id, title }) => ({ id, title }))}
-      />
+      <CompanionPlanner stories={storyCatalogue(stories)} />
       <section className="guide-intro">
         <span className="guide-intro-icon">
           <HeartHandshake size={38} />
@@ -76,9 +75,9 @@ export default function Guide() {
           <ShieldCheck size={26} />
           <h2>Privacidad desde el comienzo.</h2>
           <p>
-            El recorrido no pide nombres, correos, colegio ni grabaciones. Las
-            respuestas se mantienen en memoria durante la sesión y no se guardan
-            en una base de datos.
+            Los niños pueden leer los cuentos del catálogo sin una cuenta. Sus
+            respuestas quedan en memoria durante la práctica. Los puntos y las
+            páginas marcadas se guardan en este navegador.
           </p>
           <Link className="inline-link" href="/privacidad">
             Leer el aviso de privacidad <ArrowRight size={15} />
@@ -86,15 +85,15 @@ export default function Guide() {
         </section>
         <section className="guide-card">
           <Leaf size={26} />
-          <h2>Un prototipo que puede crecer.</h2>
+          <h2>Antes de llevar la beta al aula</h2>
           <p>
-            Los textos son originales de demostración y aún necesitan validación
-            docente. Antes de un piloto con menores, hacen falta revisión
-            pedagógica y las autorizaciones correspondientes.
+            Lee el cuento y sus preguntas antes de compartirlos. Elige una
+            pregunta que tu grupo pueda conversar y un párrafo al que puedan
+            volver para explicar su idea.
           </p>
           <p>
-            El modelo de sostenibilidad propuesto es una licencia institucional
-            o un acceso patrocinado, sin publicidad para niños.
+            Los textos de la beta siguen pendientes de validación docente.
+            Acuerda con tu centro y las familias las autorizaciones del piloto.
           </p>
         </section>
       </div>
@@ -186,9 +185,9 @@ export default function Guide() {
       </section>
       <div className="guide-cta">
         <Check size={20} />
-        <p>Sin cuentas, sin anuncios y con espacio para volver a intentarlo.</p>
-        <Link href="/" className="button">
-          Explorar las historias <ArrowRight size={18} />
+        <p>Las familias y docentes pueden acceder con su cuenta de adulto.</p>
+        <Link href="/cuenta" className="button">
+          Acceso para adultos <ArrowRight size={18} />
         </Link>
       </div>
     </div>

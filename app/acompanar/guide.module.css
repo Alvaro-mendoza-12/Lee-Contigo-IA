@@ -1,3 +1,25 @@
+.activity {
+  margin: 0 0 24px;
+  padding: 16px 20px;
+  border-inline-start: 4px solid var(--forest);
+  border-radius: 8px;
+  background: #fffefa;
+}
+
+.activity h3,
+.activity p {
+  margin: 0 0 8px;
+}
+
+.activity a {
+  min-height: 44px;
+}
+
+.activity small {
+  display: block;
+  color: var(--muted);
+}
+
 .sources {
   margin-top: 24px;
 }

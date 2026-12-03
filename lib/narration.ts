@@ -58,6 +58,7 @@ export function verifyParagraph(
 ) {
   const [expires, signature] = token.split(".");
   if (
+    !secret ||
     !/^\d+$/.test(expires ?? "") ||
     !/^[a-f0-9]{64}$/.test(signature ?? "") ||
     Number(expires) <= now ||

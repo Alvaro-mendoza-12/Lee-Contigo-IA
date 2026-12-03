@@ -808,6 +808,14 @@ export function StoryCreator() {
                 </div>
               </aside>
 
+              <p className="creator-account-note">
+                Para crear con IA, una persona adulta necesita iniciar sesión.{" "}
+                <a href="/cuenta" target="_blank" rel="noopener noreferrer">
+                  Abrir la cuenta de adulto en otra pestaña
+                </a>
+                . Tu idea te espera aquí.
+              </p>
+
               <label className="creator-adult-check">
                 <input
                   type="checkbox"

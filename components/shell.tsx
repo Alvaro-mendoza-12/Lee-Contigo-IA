@@ -33,12 +33,12 @@ export function Footer() {
         <Logo />
         <div>
           <Link href="/acompanar">Acompañar</Link>
+          <Link href="/cuenta">Cuenta de adulto</Link>
           <Link href="/privacidad">Privacidad</Link>
         </div>
       </div>
       <p className="footer-note">
-        Prototipo educativo · Equipo LeeContigo · Textos originales de
-        demostración
+        LeeContigo · Beta de lectura acompañada
       </p>
     </footer>
   );

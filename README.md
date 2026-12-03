@@ -1,6 +1,12 @@
 # LeeContigo IA
 
-Tutor web de comprensión lectora con una interfaz orientada a niños de aproximadamente 6 a 10 años y niveles según su habilidad lectora. MVP del desafío de lectura de la Hackathon futurX 2026. Requiere acompañamiento adulto y validación pedagógica con usuarios reales.
+Tutor web de comprensión lectora para niñas y niños de 6 a 10 años. Nació en la Hackathon futurX 2026. Esta rama prepara una beta para familias y docentes.
+
+## Beta de lectura acompañada
+
+El catálogo y la práctica se abren como visitante. En **Acompañar**, la familia o el docente puede retomar una lectura de este navegador y conversar sobre un pasaje. **Cuenta de adulto** verifica la cuenta Novvin e inicia una sesión de LeeContigo de 30 minutos. Con ella se pueden crear cuentos y usar los proveedores configurados de pistas, imágenes y voz. El progreso y los libros permanecen en el dispositivo compartido.
+
+La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) propone precios por aula y un piloto para probar si los colegios renuevan.
 
 - **Web:** https://lee-contigo-ia.vercel.app
 - **Repositorio:** https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA
@@ -46,6 +52,7 @@ npm.cmd run typecheck
 npm.cmd run lint
 npm.cmd test
 npm.cmd run test:e2e
+npm.cmd run test:cuenta
 npx.cmd playwright install webkit
 npm.cmd run test:e2e:webkit
 ```
@@ -70,7 +77,7 @@ Copiar las variables necesarias de .env.example a .env.local (ignorado por Git).
 
 OpenRouter es un respaldo de texto del servidor. Admite OPENROUTER_API_KEY, variables numeradas desde _2 sin el límite anterior de nueve y un arreglo JSON opcional en OPENROUTER_API_KEYS. Conserva primero las credenciales numeradas y después el grupo adicional, quitando duplicados y espacios. Un grupo opcional mal formado no desactiva las variables anteriores. Solo permite modelos :free u openrouter/free y precio máximo cero. Las credenciales secundarias se prueban ante autenticación inválida o un límite específico de clave; un 429 general o saldo de cuenta agotado no provoca cambio de clave. Varias claves no multiplican la cuota de una cuenta. Se pide data_collection=deny y formato JSON Schema; si el proveedor no puede cumplir, se conserva la alternativa editorial.
 
-Los libros nuevos usan escenas vectoriales y pueden solicitar seis imágenes a Cloudflare con las variables indicadas más abajo. AI_IMAGE_MODE=collection se conserva para el recorrido anterior de portadas; su opción generated requiere acceso a modelos de imágenes de AI Gateway. No se ha comprado saldo ni activado recarga automática. El token y la cuenta de Cloudflare están configurados; una generación real de FLUX.1 schnell devolvió una imagen JPEG válida en 9,4 segundos. Ante fallos o cuotas se mantiene el respaldo vectorial.
+Los libros nuevos usan escenas vectoriales. Con sesión adulta, la firma del cuento y Cloudflare configurado se pueden generar hasta seis imágenes por cuento. Los clientes antiguos conservan el arte de colección o las escenas vectoriales. Ante fallos o cuotas, el libro sigue siendo legible.
 
 Las claves nunca llevan el prefijo NEXT_PUBLIC_, nunca se escriben en Git y en producción se guardan como secretos de Vercel. Toda clave compartida en un chat debe revocarse y reemplazarse mediante las variables del servidor.
 

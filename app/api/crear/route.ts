@@ -1,5 +1,6 @@
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { createCreationLimiter } from "@/lib/creation-limits";
+import { getAdultSession } from "@/lib/adult-session";
 import { signParagraph } from "@/lib/narration";
 import { NoObjectGeneratedError } from "ai";
 import { z } from "zod";
@@ -88,7 +89,16 @@ export async function POST(request: Request) {
       },
       422,
     );
-  const reservation = creationLimiter.reserve(request);
+  const adult = await getAdultSession();
+  if (!adult)
+    return reply(
+      {
+        error:
+          "Para crear un cuento, pide a la persona adulta que abra su cuenta y vuelva a esta pestaña.",
+      },
+      401,
+    );
+  const reservation = creationLimiter.reserve(adult.subject);
   if (!reservation.allowed)
     return reply(
       {
@@ -99,7 +109,7 @@ export async function POST(request: Request) {
       reservation.retryAfter,
     );
 
-  let completed = false;
+  let usedProvider = false;
   try {
     if (!hasTextAi())
       return reply(
@@ -114,6 +124,7 @@ export async function POST(request: Request) {
     const creationDeadline = Date.now() + 50_000;
     let ideaReview: Awaited<ReturnType<typeof reviewStorySafety>>;
     try {
+      usedProvider = true;
       ideaReview = await reviewStorySafety(idea, {
         signal: request.signal,
         timeoutMs: Math.min(8_000, creationDeadline - Date.now()),
@@ -284,7 +295,6 @@ export async function POST(request: Request) {
             signParagraph(p, process.env.ELEVENLABS_API_KEY!),
           )
         : undefined;
-      completed = true;
       const illustrationSecret = illustrationSigningSecret();
       const illustrationPolicy = illustrationSecret
         ? authorizeIllustrations(
@@ -329,7 +339,7 @@ export async function POST(request: Request) {
       );
     }
   } finally {
-    // A rejected idea or provider outage must not spend a successful-book slot.
-    if (!completed) reservation.release();
+    // A provider can bill for a request even when a later step fails.
+    if (!usedProvider) reservation.release();
   }
 }

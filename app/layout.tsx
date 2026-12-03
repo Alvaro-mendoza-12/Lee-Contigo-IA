@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     template: "%s · LeeContigo IA",
   },
   description:
-    "Un espacio tranquilo para leer, descubrir y practicar la comprensión con pistas a tu ritmo. Sin cuentas ni registros.",
+    "Cuentos y pistas de comprensión para leer a tu ritmo, con una guía para familias y docentes.",
   applicationName: "LeeContigo IA",
   robots: { index: true, follow: true },
 };

@@ -83,10 +83,17 @@ export function Reader({
   const index = matchedIndex < 0 ? 0 : matchedIndex;
   const current = pages[index];
   const lastPage = index === pages.length - 1;
-  const conversation =
-    readingGoals[goal].prompts[
-      getIllustrationScene(current.paragraph, version.paragraphs.length)
-    ];
+  const questionOnPage =
+    accompanied && goal === "evidencia"
+      ? version.questions.find(
+          (question) => question.paragraph === current.paragraph,
+        )
+      : undefined;
+  const conversation = questionOnPage
+    ? `${questionOnPage.prompt} Señalen una frase de esta página que les dé una pista.`
+    : readingGoals[goal].prompts[
+        getIllustrationScene(current.paragraph, version.paragraphs.length)
+      ];
 
   useEffect(() => {
     const compactPreference = window.matchMedia("(max-width: 900px)");
