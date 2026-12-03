@@ -2,7 +2,7 @@
 
 Revisión del 3 de diciembre de 2026 para decidir dónde abrir la beta. Alcance inicial de 6 a 12 años. Una prueba con datos ficticios permite comprobar el software. La incorporación de menores reales requiere identificar al responsable y los fines, comprobar la autorización aplicable y habilitar el ejercicio de derechos en cada mercado.
 
-El contacto adulto autorizado para soporte y solicitudes de privacidad es administracion@novvinapp.com. La web y la base de cuentas siguen alojadas en la preproducción privada de LeeContigo. El correo abre un borrador en el cliente del adulto. El simulador de precios funciona en la página y la concesión de plazas de piloto se registra con importe cero fuera de la contabilidad de ingresos.
+El contacto adulto autorizado para soporte y solicitudes de privacidad es administracion@novvinapp.com. La web pública se sirve desde Vercel. La base de cuentas y los registros del aula permanecen en el servidor del operador. El puente solo admite operaciones autenticadas del proyecto de producción. El correo abre un borrador en el cliente del adulto. El simulador de precios funciona en la página y la concesión de plazas de piloto se registra con importe cero fuera de la contabilidad de ingresos.
 
 ## Qué datos necesita el servicio
 

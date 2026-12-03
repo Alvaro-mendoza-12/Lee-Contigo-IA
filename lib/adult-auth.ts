@@ -14,6 +14,7 @@ type AuthEnvironment = {
   LEECONTIGO_LOOPBACK_PREVIEW?: string;
   LEECONTIGO_VERCEL_IDENTITY_ORIGIN?: string;
   VERCEL_ENV?: string;
+  VERCEL_PROJECT_ID?: string;
   VERCEL_PROJECT_PRODUCTION_URL?: string;
   NODE_ENV?: string;
 };
@@ -43,16 +44,20 @@ function serverOrigin(value: string | undefined, loopbackHttp: boolean) {
 }
 
 export function adultAuthConfig(env: AuthEnvironment = process.env) {
-  if (env.LEECONTIGO_VERCEL_IDENTITY_ORIGIN) {
+  // Public deployment binding. The bridge independently verifies the signed team,
+  // project and environment claims before forwarding an operation.
+  const deployedHere =
+    env.VERCEL_PROJECT_ID === "prj_mNL0yfPIp4mT4lOdkrTC2lubRPSa";
+  const bridgeOrigin =
+    env.LEECONTIGO_VERCEL_IDENTITY_ORIGIN ??
+    (deployedHere ? "https://leecontigo-cuentas.tail9b267c.ts.net" : undefined);
+  if (bridgeOrigin || deployedHere) {
     const appOrigin = serverOrigin(
       env.LEECONTIGO_APP_ORIGIN ||
         `https://${env.VERCEL_PROJECT_PRODUCTION_URL || ""}`,
       false,
     );
-    const identityOrigin = serverOrigin(
-      env.LEECONTIGO_VERCEL_IDENTITY_ORIGIN,
-      false,
-    );
+    const identityOrigin = serverOrigin(bridgeOrigin, false);
     if (env.VERCEL_ENV !== "production" || !appOrigin || !identityOrigin)
       return null;
     return { appOrigin, identityOrigin, token: null };

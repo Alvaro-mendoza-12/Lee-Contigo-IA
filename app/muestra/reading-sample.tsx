@@ -51,12 +51,10 @@ function SampleActivity({ level }: { level: Stage }) {
   const sample = samples[level];
   const [choice, setChoice] = useState<number | null>(null);
   const [attempts, setAttempts] = useState<number[]>([]);
-  const [askedHint, setAskedHint] = useState(false);
   const last = attempts.at(-1);
   const correct = last === sample.correct;
   const finished = correct || attempts.length === 2;
-  const helped =
-    askedHint || attempts.length > 1 || (attempts.length === 1 && !correct);
+  const helped = attempts.length > 1 || (attempts.length === 1 && !correct);
   const observation = correct
     ? helped
       ? "Resolvió la pregunta con pista."
@@ -65,9 +63,7 @@ function SampleActivity({ level }: { level: Stage }) {
       ? "Tras dos intentos, conviene releer juntos."
       : attempts.length
         ? "Probó una respuesta y recibió una pista."
-        : askedHint
-          ? "Pidió una pista antes de responder."
-          : "Todavía no ha respondido.";
+        : "Todavía no ha respondido.";
   const practice =
     finished && !correct
       ? reader.review
@@ -77,7 +73,6 @@ function SampleActivity({ level }: { level: Stage }) {
   function reset() {
     setChoice(null);
     setAttempts([]);
-    setAskedHint(false);
   }
   return (
     <div className={styles.spread}>
@@ -118,15 +113,6 @@ function SampleActivity({ level }: { level: Stage }) {
               >
                 Comprobar respuesta
               </button>
-              {!helped && (
-                <button
-                  className={styles.hintButton}
-                  type="button"
-                  onClick={() => setAskedHint(true)}
-                >
-                  Dame una pista
-                </button>
-              )}
             </div>
           )}
         </form>
@@ -170,14 +156,8 @@ function SampleActivity({ level }: { level: Stage }) {
         <div aria-live="polite" aria-atomic="true" className={styles.result}>
           <h3>En esta lectura</h3>
           <p>{observation}</p>
-          <h3>
-            {attempts.length || askedHint
-              ? "Siguiente práctica"
-              : "Para empezar"}
-          </h3>
-          <p>
-            {attempts.length || askedHint ? practice : reader.skill.question}
-          </p>
+          <h3>{attempts.length ? "Siguiente práctica" : "Para empezar"}</h3>
+          <p>{attempts.length ? practice : reader.skill.question}</p>
         </div>
       </aside>
     </div>

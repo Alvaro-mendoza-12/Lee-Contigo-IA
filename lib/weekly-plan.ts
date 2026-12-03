@@ -51,18 +51,69 @@ const stageSkill: Record<Stage, Skill> = {
   interpretacion: "evidencia",
 };
 
-export function nextConversation(report: WeeklyReport) {
-  // Start with the latest recorded week. Within one week, revisit a skill practised together.
+export function recentPractice(report: WeeklyReport) {
+  // The service returns this week's results first, followed by the previous three weeks.
+  const week = report.weeks.find((w) => w.alone + w.hinted + w.review > 0);
+  const skill = weeklySkills[stageSkill[report.level]];
+  const total = week ? week.alone + week.hinted + week.review : 0;
+  const base = { label: skill.label, question: skill.question };
+  if (!week || total < 2)
+    return {
+      ...base,
+      evidence: week
+        ? "Solo hay una actividad terminada en la última semana con práctica. Hace falta otra lectura para comparar."
+        : "Todavía no hay actividades terminadas en las últimas cuatro semanas.",
+      activity:
+        "Elijan un pasaje corto de esta etapa y escuchen cómo explica su respuesta.",
+    };
+  const support = week.hinted + week.review;
+  const counts =
+    "Semana del " +
+    weekLabel(week.id) +
+    ". De " +
+    total +
+    " actividades, " +
+    week.alone +
+    " al primer intento, " +
+    week.hinted +
+    " con pista y " +
+    week.review +
+    " para conversar.";
+  if (week.alone > support)
+    return {
+      ...base,
+      evidence: counts,
+      activity:
+        "Prueben con un texto nuevo de la misma etapa. " + skill.independent,
+    };
+  if (support > week.alone)
+    return {
+      ...base,
+      evidence: counts,
+      activity:
+        "Retomen una lectura que mostró una pista o quedó para conversar. " + skill.together,
+    };
+  return {
+    ...base,
+    evidence: counts,
+    activity:
+      "Elijan una lectura resuelta al primer intento y otra que mostró una pista. Comparen qué frase ayudó en cada una.",
+  };
+}
+
+export function observedConversation(report: WeeklyReport) {
   const latest = report.weeks.find((w) => w.observations.length > 0);
   const observation =
     latest?.observations.find((o) => o.support === "juntos") ??
     latest?.observations[0];
-  const skill = weeklySkills[observation?.skill ?? stageSkill[report.level]];
+  if (!observation || !latest) return null;
+  const skill = weeklySkills[observation.skill];
   return {
     label: skill.label,
-    question: skill.question,
+    week: weekLabel(latest.id),
+    support: observation.support,
     activity:
-      observation?.support === "independiente"
+      observation.support === "independiente"
         ? skill.independent
         : skill.together,
   };

@@ -26,13 +26,11 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
     if (req.postDataBuffer()?.includes(Buffer.from("%PDF-")))
       uploads.push(req.url());
   });
-  await page
-    .getByLabel("Elegir PDF en este dispositivo")
-    .setInputFiles({
-      name: "cuaderno.pdf",
-      mimeType: "application/pdf",
-      buffer: handoutPdf(),
-    });
+  await page.getByLabel("Elegir PDF en este dispositivo").setInputFiles({
+    name: "cuaderno.pdf",
+    mimeType: "application/pdf",
+    buffer: handoutPdf(),
+  });
   await page.getByRole("button", { name: "Extraer esta página" }).click();
   await expect(page.getByLabel("Fragmento extraído para revisar")).toHaveValue(
     /Luna descubre un puente/,
@@ -119,6 +117,9 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await expect(
     page.getByText("Resolvió la pregunta con pista", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByText(/Solo hay una actividad terminada en la última semana/),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Plan y avance semanal" }).click();
   await expect(
     page.getByText("Terminó una actividad esta semana.", { exact: false }),
@@ -146,6 +147,14 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
     page.getByText(/La meta acordada es 2 actividades/),
   ).toBeVisible();
   await expect(page.getByText(/Propongan otra interpretación/)).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      name: "A partir de la observación del adulto",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/Solo hay una actividad terminada en la última semana/),
+  ).toBeVisible();
   expect(uploads).toEqual([]);
   const csv = await page.request.get(exportUrl.href);
   expect(csv.status()).toBe(200);

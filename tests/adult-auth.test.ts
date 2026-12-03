@@ -157,3 +157,27 @@ test("Vercel usa la identidad del proyecto en cada operación de producción", a
   );
   assert.equal(failure.status, 503);
 });
+
+test("solo la producción del proyecto autorizado activa el puente publicado", () => {
+  const runtime = {
+    VERCEL_ENV: "production",
+    VERCEL_PROJECT_ID: "prj_mNL0yfPIp4mT4lOdkrTC2lubRPSa",
+    VERCEL_PROJECT_PRODUCTION_URL: "lee-contigo-ia-tau.vercel.app",
+  };
+  assert.equal(
+    adultAuthConfig(runtime)?.identityOrigin,
+    "https://leecontigo-cuentas.tail9b267c.ts.net",
+  );
+  assert.equal(adultAuthConfig({ ...runtime, VERCEL_ENV: "preview" }), null);
+  assert.equal(
+    adultAuthConfig({ ...runtime, VERCEL_PROJECT_ID: "prj_otro" }),
+    null,
+  );
+  assert.equal(
+    adultAuthConfig({
+      ...runtime,
+      LEECONTIGO_VERCEL_IDENTITY_ORIGIN: "disabled",
+    }),
+    null,
+  );
+});

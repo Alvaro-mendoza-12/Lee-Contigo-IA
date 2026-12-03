@@ -49,12 +49,16 @@ test("probar tres lectores desde los planes, recibir una pista y ver la práctic
     await expect(guide).toContainText("Resolvió la pregunta con pista.");
     await expect(guide).toContainText("Prueben una palabra conocida");
     await page.getByRole("radio", { name: /Sol · 11–12 años/ }).check();
-    await page.getByRole("button", { name: "Dame una pista" }).click();
-    await expect(guide).toContainText("Pidió una pista antes de responder.");
+    await expect(
+      page.getByRole("heading", { name: "Una pista para ti" }),
+    ).toHaveCount(0);
     await page
       .getByRole("radio", { name: "Para dejar de regar una maceta" })
       .check();
     await button.click();
+    await expect(
+      page.getByRole("heading", { name: "Una pista para ti" }),
+    ).toBeVisible();
     await page
       .getByRole("radio", { name: "Para asegurar que ambas crezcan igual" })
       .check();

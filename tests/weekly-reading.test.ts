@@ -2,10 +2,64 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import {
+  recentPractice,
+  observedConversation,
+  weeklySkills,
+  type WeeklyReport,
+  type ReadingWeek,
+} from "../lib/weekly-plan.ts";
+import {
   initializeWeeklyReading,
   readingWeek,
   weeklyReading,
 } from "../servidor-cuentas/weekly-reading.mjs";
+
+function sampleWeek(
+  id: string,
+  alone = 0,
+  hinted = 0,
+  review = 0,
+): ReadingWeek {
+  return { id, alone, hinted, review, target: null, observations: [] };
+}
+function sampleReport(...weeks: ReadingWeek[]): WeeklyReport {
+  return { alias: "Nube", level: "fluidez", editable: true, weeks };
+}
+
+test("una dificultad anterior deja de determinar la práctica tras varias respuestas recientes al primer intento", () => {
+  const recent = sampleWeek("2026-11-30", 3);
+  const prior = sampleWeek("2026-11-23", 0, 1, 2);
+  prior.observations.push({ skill: "evidencia", support: "juntos" });
+  const report = sampleReport(sampleWeek("2026-12-07"), recent, prior);
+  const practice = recentPractice(report);
+  assert.match(practice.evidence, /3 al primer intento, 0 con pista/);
+  assert.ok(practice.activity.includes(weeklySkills.vocabulario.independent));
+  const observed = observedConversation(report);
+  assert.equal(observed?.activity, weeklySkills.evidencia.together);
+  prior.observations = [];
+  assert.deepEqual(recentPractice(report), practice);
+  assert.equal(observedConversation(report), null);
+});
+test("cero o una actividad en la última semana con práctica invitan a observar otra lectura", () => {
+  const empty = recentPractice(sampleReport(sampleWeek("2026-12-07")));
+  assert.match(empty.evidence, /Todavía no hay/);
+  const one = recentPractice(
+    sampleReport(
+      sampleWeek("2026-12-07", 0, 1),
+      sampleWeek("2026-11-30", 0, 0, 6),
+    ),
+  );
+  assert.match(one.evidence, /Solo hay una actividad/);
+  assert.equal(one.activity, empty.activity);
+});
+test("las pistas recientes proponen apoyo y los resultados mixtos invitan a comparar dos textos", () => {
+  const helped = recentPractice(
+    sampleReport(sampleWeek("2026-12-07", 1, 2, 1)),
+  );
+  assert.ok(helped.activity.includes(weeklySkills.vocabulario.together));
+  const mixed = recentPractice(sampleReport(sampleWeek("2026-12-07", 1, 0, 1)));
+  assert.match(mixed.activity, /Comparen qué frase/);
+});
 
 test("la semana del piloto cambia el lunes a medianoche de Lima, incluso al cambiar de año", () => {
   assert.equal(

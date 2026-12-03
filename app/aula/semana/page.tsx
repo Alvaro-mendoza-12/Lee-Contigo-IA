@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adultServiceRequest } from "@/lib/workspace-client";
 import {
-  nextConversation,
+  recentPractice,
+  observedConversation,
   weekLabel,
   weeklySkills,
   type WeeklyReport,
@@ -47,7 +48,8 @@ export default async function WeekPage({
     );
   const report: WeeklyReport = await reply.json();
   const current = report.weeks[0];
-  const practice = nextConversation(report);
+  const practice = recentPractice(report);
+  const observed = observedConversation(report);
   const context = {
     workspaceId: espacio,
     profileId: perfil,
@@ -111,6 +113,7 @@ export default async function WeekPage({
       </section>
       <section className={styles.card}>
         <h2>Una conversación para la próxima lectura</h2>
+        <p>{practice.evidence}</p>
         <p>
           <strong>{practice.label}</strong>
         </p>
@@ -118,6 +121,19 @@ export default async function WeekPage({
           {practice.question}
         </blockquote>
         <p>{practice.activity}</p>
+        {observed && (
+          <section>
+            <h3>A partir de la observación del adulto</h3>
+            <p>
+              Semana del {observed.week} · {observed.label} ·{" "}
+              {observed.support === "juntos"
+                ? "lo practicaron con ayuda"
+                : "lo explicó por su cuenta"}
+              .
+            </p>
+            <p>{observed.activity}</p>
+          </section>
+        )}
         {report.editable && (
           <details className={styles.disclosure}>
             <summary>Registrar lo observado al leer juntos</summary>

@@ -9,7 +9,7 @@ El catálogo y la práctica se abren como visitante. En **Acompañar**, la famil
 La [auditoría de preproducción](docs/auditoria-beta.md) recoge el despliegue, las pruebas y los pendientes de lanzamiento. El [análisis del mercado peruano](docs/mercado-beta.md) y el [modelo editable de rentabilidad](docs/rentabilidad-beta.xlsx) permiten evaluar precio, costo de captación y renovaciones. En `/colegios`, dirección puede estimar el piloto e imprimir su propuesta. El contacto adulto de soporte del piloto es administracion@novvinapp.com.
 
 - **Beta pública**. El catálogo, las prácticas y los precios de muestra están disponibles en el proyecto de LeeContigo del equipo Novvin. [Abrir LeeContigo](https://lee-contigo-ia-tau.vercel.app) · [Ver los planes](https://lee-contigo-ia-tau.vercel.app/planes)
-- **Aula con cuenta**. El servidor del operador admite el acceso adulto e infantil por el túnel privado. [Abrir cuenta con el túnel activo](http://localhost:4239/cuenta)
+- **Aula con cuenta**. Las familias y los colegios entran con invitación. La web de producción accede al servidor privado con la identidad firmada del proyecto. [Cuenta de acompañante](https://lee-contigo-ia-tau.vercel.app/cuenta) · [Probar una actividad sin cuenta](https://lee-contigo-ia-tau.vercel.app/muestra)
 
 ## Licencias y aula privada
 
@@ -112,7 +112,7 @@ La entrega de Fase 2 requiere URL y pitch de 3 a 5 diapositivas. La web y el pit
 
 ## GitHub y Vercel
 
-La rama `preproducción` está vinculada al entorno Production de `novvin/lee-contigo-ia`. Vercel compila cada envío y asigna el alias público cuando termina. Para comprobar una entrega, compara el commit que figura en el panel con GitHub y abre el alias desde una ventana sin sesión de Vercel. El alta de cuentas en la web pública requiere además conectividad con el servicio propio del operador. [Proyecto de Vercel](https://vercel.com/novvin/lee-contigo-ia) · [Rama en GitHub](https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA/tree/preproducci%C3%B3n)
+La rama `preproducción` está vinculada al entorno Production de `novvin/lee-contigo-ia`. Vercel compila cada envío y asigna el alias público cuando termina. Para comprobar una entrega, compara el commit que figura en el panel con GitHub y abre el alias desde una ventana sin sesión de Vercel. El nodo exclusivo de Tailscale conecta ese proyecto con el servicio de cuentas. La guía del puente describe cómo cambiar el origen y revocar el acceso. [Proyecto de Vercel](https://vercel.com/novvin/lee-contigo-ia) · [Rama en GitHub](https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA/tree/preproducci%C3%B3n)
 
 ## Requisitos faltantes y narración
 

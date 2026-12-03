@@ -4,10 +4,10 @@ import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import {
   stages,
   type Dashboard,
-  type LearningProfile,
   type LibraryMaterial,
   type TaskResult,
 } from "@/lib/learning";
+import { recentPractice, type WeeklyReport } from "@/lib/weekly-plan";
 import { AssignmentForm, SchoolForm, StageChoice } from "./forms";
 import { MaterialLibrary } from "./material-library";
 import styles from "./learning.module.css";
@@ -24,15 +24,6 @@ function route(space: string, profile?: string) {
       profile ? { espacio: space, perfil: profile } : { espacio: space },
     )
   );
-}
-function nextStep(profile: LearningProfile) {
-  if (!profile.finished)
-    return "Empiecen con una lectura corta. Escuchen cómo explica su idea y señalen juntos una frase.";
-  if (profile.finished > profile.understood)
-    return "Retomen una actividad marcada para conversar. Lean el pasaje en voz alta y busquen juntos la frase que da una pista.";
-  if (profile.finished >= 3)
-    return "Prueben un texto nuevo de la misma etapa. Si puede explicar su respuesta con evidencia, conversen sobre el siguiente reto.";
-  return stages[profile.level].skill;
 }
 export default async function Classroom({
   searchParams,
@@ -67,15 +58,22 @@ export default async function Classroom({
     ? (await materialReply.json()).material
     : null;
   const profile = data?.profiles.find((p) => p.id === query.perfil);
-  const reportResponse =
+  const [reportResponse, weeklyResponse] =
     profile && space
-      ? await adultServiceRequest("learning", {
-          operation: "report",
-          input: { workspaceId: space.id, profileId: profile.id },
-        })
-      : null;
+      ? await Promise.all(
+          ["report", "weekly-report"].map((operation) =>
+            adultServiceRequest("learning", {
+              operation,
+              input: { workspaceId: space.id, profileId: profile.id },
+            }),
+          ),
+        )
+      : [null, null];
   const report: { tasks: TaskResult[] } | null = reportResponse?.ok
     ? await reportResponse.json()
+    : null;
+  const practice = weeklyResponse?.ok
+    ? recentPractice((await weeklyResponse.json()) as WeeklyReport)
     : null;
   const family = data?.kind === "family";
   const active = data?.profiles.filter((p) => !p.archived) ?? [];
@@ -303,7 +301,11 @@ export default async function Classroom({
                 {stages[profile.level].ages}. El nivel se elige por las
                 habilidades que está practicando.
               </p>
-              <p>{nextStep(profile)}</p>
+              {practice && (
+                <p>
+                  {practice.evidence} {practice.activity}
+                </p>
+              )}
               {report ? (
                 report.tasks.length > 0 ? (
                   <ul className={styles.roster}>

@@ -4,6 +4,27 @@ El titular puede abrir el [registro de cohortes](registro-cohortes.html) en su n
 
 **Etapa actual.** El titular ha confirmado que la demostración es gratuita, sin comercio contratado ni cobros habilitados. El único contacto autorizado de soporte es `administracion@novvinapp.com`. El registro abre en **Demo y cortesías gratuitas**. Permite medir demos a adultos, cuentas adultas gratuitas, sesiones de lectura agregadas y costo de ofrecerlas. Cada fila de demo excluye altas pagadas, renovaciones, ingresos y costos de servicio pagado. La opción comercial sirve para cierres futuros respaldados por abonos, cuando el titular autorice vender.
 
+## Qué validar mientras el pago está deshabilitado
+
+Dedica quince minutos a cada adulto durante el piloto peruano. Empieza con familias que hayan intentado acompañar una lectura esta semana y con docentes que hayan preparado una actividad. Para estudiar la compra escolar, entrevista también a la persona que decide el presupuesto. Incluye adultos que abandonaron la prueba. Registra el segmento, el canal y el número de personas a quienes se ofreció participar. Cuatro conversaciones concertadas de veinte invitaciones representan cuatro testimonios.
+
+| Momento | Pregunta o tarea | Evidencia que se registra |
+| --- | --- | --- |
+| Antes de enseñar la web | «Cuéntame la última vez que te costó elegir qué leer o qué practicar después. ¿Qué hiciste?». Al docente, «¿Cómo preparaste la última actividad y cómo decidiste a quién ayudar?». | Alternativa que utilizó, minutos aproximados y gasto reciente si lo recuerda. Anotar «desconocido» cuando corresponda. |
+| Durante la muestra | Pedir que el adulto elija una lectura ficticia, pruebe una respuesta y diga qué practicaría después. Para un docente, observar también cómo asigna un fragmento a su grupo de prueba. | Tarea terminada por sí solo, con ayuda o abandonada. Anotar el punto de dificultad y los minutos. Evitar nombres de niños y documentos escolares. |
+| Tras mostrar el precio | «Si el próximo mes estuviera disponible a este precio, ¿qué alternativa elegirías y por qué?». En colegios, «¿Quién podría aprobarlo, de qué presupuesto saldría y cuándo lo revisaría?». | Plan y precio mostrados, opción elegida, objeción principal y si realmente decide el presupuesto. Contar también las respuestas negativas y las indecisas. |
+| Una semana después, con permiso del adulto | «¿Volviste a usar la actividad? Cuéntame qué pasó la última vez». Si pidió una segunda demostración o una reunión con dirección, comprobar si ocurrió. | Repeticiones efectivas y reuniones realizadas, con sus denominadores. Mantener separados los compromisos verbales y los comportamientos observados. |
+
+Ejemplo de ficha vacía para cada cohorte, que puede imprimir el operador:
+
+| Plan y precio mostrados | Invitaciones | Entrevistas hechas | Decisores entrevistados | Eligieron el plan | Prefirieron otra opción | Indecisos | Repitieron a los 7 días / adultos con seguimiento |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Familia mensual, S/ 19,90 | | | | | | | |
+| Familia anual, S/ 199 | | | | | | | |
+| Colegio, S/ 120 al mes por bloque de 25 plazas | | | | | | | |
+
+Cuenta una elección por adulto entre los planes que se le mostraron. Para una comparación de precios, registra también el tamaño de cada grupo y mantén iguales la demostración, el periodo y el canal. Si se valora la lectura pero pocos adultos pueden decidir la práctica siguiente sin ayuda, revisa el informe y repite la tarea con otro grupo. Si las familias repiten pero prefieren su alternativa gratuita, contrasta el beneficio que obtienen y el coste de servirlas antes de invertir en captación. Una intención declarada vale como respuesta de entrevista. Solo un pago conciliado puede alimentar los ingresos del modelo. [Muestra lectora](https://lee-contigo-ia-tau.vercel.app/muestra) · [Precios demostrativos](https://lee-contigo-ia-tau.vercel.app/planes)
+
 ## Primeras dos cohortes comerciales, tras autorizar ventas
 
 1. Escoger una provincia peruana y un canal de contacto adulto. Proponer para cada cohorte familiar 20 primeras ofertas con objetivo de diez pagadores. En colegios, 20 centros, seis reuniones y dos centros pagadores. Repetir en otro mes. El pagador es un único hogar o comprador institucional, incluso si una institución tiene varios grupos. Los objetivos de captación propuestos son S/ 320 por cohorte familiar y S/ 360 por cohorte escolar. Registrar el gasto realmente incurrido, aunque cierre por encima del objetivo o no dé ninguna venta.
