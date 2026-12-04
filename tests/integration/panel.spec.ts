@@ -36,16 +36,11 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
     await openAccount(member, teacher);
     await member.getByLabel("Código de espacio").fill(code);
     await member.getByRole("button", { name: "Aceptar invitación" }).click();
-    await expect(
-      member.getByRole("link", { name: "Abrir el aula de lectura" }),
-    ).toBeVisible();
+    await expect(member).toHaveURL(/\/aula\?espacio=/);
     await expect(
       member.getByRole("heading", { name: "Muestra de pago" }),
     ).toHaveCount(0);
     const panel = page.url();
-    await member
-      .getByRole("link", { name: "Abrir el aula de lectura" })
-      .click();
     await member.getByText("Crear grupo o curso", { exact: true }).click();
     await member
       .getByLabel("Nombre del grupo", { exact: true })

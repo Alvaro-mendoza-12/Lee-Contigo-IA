@@ -32,6 +32,9 @@ export default async function SamplePage({
         </div>
       </header>
       <ReadingSample key={initialLevel} initialLevel={initialLevel} />
+      <Link className="inline-link" href="/muestra/ruta">
+        Explorar la ruta individual de Río
+      </Link>
       <p className={styles.privacy}>
         La muestra es gratuita. Las respuestas se usan en esta página y se
         borran al cambiar de lector o recargar.

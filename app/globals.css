@@ -4086,3 +4086,8 @@ svg {
     width: 100%;
   }
 }
+
+.home-adult-entry { display:flex; flex-wrap:wrap; gap:1rem; justify-content:space-between; align-items:center; padding:1.4rem; background:var(--mint); border-radius:1rem; margin:1.5rem 0; }
+.home-adult-entry div {display:flex; align-items:center; gap:.65rem;}
+.home-adult-entry h2 {font-size:1.2rem; margin:0;}
+.home-welcome-copy > .inline-link {min-height:44px; display:inline-flex; align-items:center;}

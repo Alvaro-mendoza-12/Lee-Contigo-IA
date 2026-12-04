@@ -1,0 +1,84 @@
+.hero {
+  background: linear-gradient(125deg, #e0f1e1, #f9eecf);
+  border: 1px solid #bad2bb;
+  border-radius: 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr clamp(4.4rem, 16vw, 8.3rem);
+  align-items: center;
+  padding: clamp(1rem, 4vw, 2rem);
+  gap: 1rem;
+  color: #254d3a;
+}
+.hero h1 {
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  line-height: 1.1;
+  margin: 0.15em 0;
+}
+.hero p {
+  margin: 0.4rem 0;
+}
+.hero img {
+  width: 100%;
+  height: auto;
+}
+.meter {
+  display: block;
+  width: min(100%, 20rem);
+  height: 0.8rem;
+  accent-color: #267353;
+  margin: 0.4rem 0 0.8rem;
+}
+.tools {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.8rem;
+  background: #fff;
+  color: #244c39;
+  border: 1px solid #8ca99a;
+  border-radius: 0.6rem;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+}
+.tools svg {
+  width: 1.05rem;
+}
+.tools button[aria-pressed="true"] {
+  background: #e0f1e1;
+  border: 2px solid #356544;
+}
+.passage,
+.large {
+  max-width: 61ch;
+  font-size: 1.24rem;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.large {
+  font-size: 1.65rem;
+}
+.extension {
+  margin: 1rem 0;
+  padding: 1rem;
+  background: #fff6dd;
+  border-left: 4px solid #af7d28;
+  border-radius: 0.6rem;
+}
+.extension h3,
+.extension p {
+  margin: 0.35em 0;
+}
+.extension summary {
+  cursor: pointer;
+  min-height: 44px;
+  padding-top: 0.6rem;
+  font-weight: 750;
+}

@@ -3,6 +3,7 @@ import offers from "@/servidor-cuentas/offers.json";
 import { PaymentPreview } from "@/components/payment-preview";
 import { supportEmail, supportLink } from "@/lib/support";
 import styles from "@/app/panel/panel.module.css";
+import p from "./planes.module.css";
 
 export const dynamic = "force-dynamic";
 
@@ -12,30 +13,39 @@ export const metadata = {
     "Compara las licencias de la beta de LeeContigo para familias y aulas en Perú.",
 };
 export default function Plans() {
+  const school = offers.find((offer) => offer.kind === "school")!;
+  const value = (minor: number) =>
+    new Intl.NumberFormat("es-PE", {
+      style: "currency",
+      currency: school.currency,
+    }).format(minor / 100);
   return (
     <article className={styles.page}>
       <Link className={styles.back} href="/acompanar">
         ← Acompañar una lectura
       </Link>
-      <header className={styles.header}>
+      <header className={p.intro}>
+        <p className={p.place}>Piloto gratuito en Perú</p>
         <h1>Planes de lectura</h1>
         <p>
-          Una familia puede preparar una actividad para cada hijo. Un colegio
-          puede organizar al equipo docente, compartir lecturas y seguir el
-          trabajo de sus aulas.
+          Compara cómo acompañar en casa o coordinar a varias aulas. Los
+          importes son precios totales propuestos en soles. Las plazas del
+          piloto son gratuitas y el pago está deshabilitado.
         </p>
-        <Link href="/muestra" className={styles.primary}>Probar el acompañamiento sin cuenta</Link>
+        <div className={p.actions}>
+          <Link href="/muestra" className={styles.primary}>
+            Probar el acompañamiento sin cuenta
+          </Link>
+          <Link href="/presentacion">
+            Explorar la presentación para familias y colegios
+          </Link>
+        </div>
       </header>
-      <div className={styles.grid}>
+      <div className={p.offers}>
         {offers.map((o) => (
-          <section key={o.id} className={styles.card}>
+          <section key={o.id} className={p.offer}>
             <h2>{o.label}</h2>
-            <div className={styles.price}>
-              {new Intl.NumberFormat("es-PE", {
-                style: "currency",
-                currency: o.currency,
-              }).format(o.unitPriceMinor / 100)}
-            </div>
+            <div className={styles.price}>{value(o.unitPriceMinor)}</div>
             <p>
               {o.period === "annual" ? "Por año" : "Por mes"} ·{" "}
               {o.kind === "school" ? "por bloque de " : "hasta "}
@@ -44,9 +54,9 @@ export default function Plans() {
             <ul>
               {(o.kind === "family"
                 ? [
-                    "Un perfil y un nivel por lector.",
-                    "Cuadernos propios y actividades de comprensión.",
-                    "Seguimiento para quienes acompañan en casa.",
+                    "Perfil, nivel y meta semanal por lector.",
+                    "Actividades de comprensión con materiales autorizados.",
+                    "Informe individual para elegir la próxima práctica.",
                   ]
                 : [
                     "Plazas que el colegio puede reasignar.",
@@ -57,9 +67,45 @@ export default function Plans() {
                 <li key={f}>{f}</li>
               ))}
             </ul>
+            <p className={p.when}>
+              {o.period === "annual"
+                ? "El mismo acompañamiento familiar durante doce meses."
+                : o.kind === "school"
+                  ? "Para una dirección escolar que organiza varios grupos y docentes."
+                  : "Para una familia que quiere probar la rutina mes a mes."}
+            </p>
           </section>
         ))}
       </div>
+      <section className={p.capacity} aria-labelledby="school-capacity">
+        <div>
+          <h2 id="school-capacity">¿Cuántas plazas necesita tu colegio?</h2>
+          <p>
+            Cada bloque comparte las mismas herramientas. Con 26 lectores
+            activos se necesitarían dos bloques. Un perfil archivado libera su
+            plaza.
+          </p>
+        </div>
+        <table>
+          <caption>Importes mensuales propuestos para un colegio</caption>
+          <thead>
+            <tr>
+              <th scope="col">Plazas</th>
+              <th scope="col">Bloques</th>
+              <th scope="col">Total al mes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[1, 2, 4].map((blocks) => (
+              <tr key={blocks}>
+                <th scope="row">{school.unitSeats * blocks}</th>
+                <td>{blocks}</td>
+                <td>{value(school.unitPriceMinor * blocks)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
       <div className={styles.grid}>
         <PaymentPreview />
         <section className={styles.card}>

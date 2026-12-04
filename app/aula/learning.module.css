@@ -207,3 +207,94 @@
   padding-top: 1rem;
   scroll-margin-top: 5.5rem;
 }
+.familyHeader {
+  background: #fff2da;
+  color: #533915;
+}
+.teacherHeader {
+  background: #273954;
+  color: white;
+}
+.familyBrief,
+.teacherBrief {
+  margin: 1rem 0;
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border-radius: 1.1rem;
+}
+.familyBrief {
+  background: #fffaf1;
+  border: 1px solid #dfcba3;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: center;
+}
+.familyBrief h2,
+.teacherBrief h2 {
+  margin: 0.25rem 0;
+  line-height: 1.2;
+}
+.familyBrief p {
+  margin: 0.4rem 0 0;
+}
+.familyBrief ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.familyBrief a {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+  border: 1px solid #d7bd91;
+  border-radius: 0.75rem;
+  background: white;
+  color: #533915;
+  padding: 0.75rem;
+  min-height: 44px;
+}
+.teacherBrief {
+  background: #f2f5fa;
+  color: #233652;
+  border: 1px solid #bfcbda;
+}
+.teacherBrief > div,
+.teacherBrief nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.teacherBrief nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  color: #233652;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.3rem), 1fr));
+  gap: 1rem;
+}
+.metrics div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: start;
+  border-left: 3px solid #8091a8;
+  padding-left: 0.7rem;
+}
+.metrics dt {
+  font-size: 0.9rem;
+}
+.metrics dd {
+  margin: 0;
+  font-size: 1.7rem;
+  font-weight: 800;
+}

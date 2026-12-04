@@ -4,6 +4,8 @@ La beta tiene cuentas propias para familias y docentes. El servicio recibe petic
 
 ## Probar la beta en un equipo
 
+El acceso adulto abre el espacio según el rol verificado por el servidor. El perfil de cuenta permite consultar y revocar sesiones. Los operadores pueden consultar el informe agregado después de que el titular autorice su designación privada. [Permisos y operación por rol](accesos-por-rol.md)
+
 Con Node 24 LTS actualizado y las dependencias instaladas con `npm ci`, ejecuta `npm run beta:local`. Abre `http://127.0.0.1:4238` en ese equipo. El comando levanta la web y el servicio de cuentas en loopback, con una credencial interna que cambia en cada arranque. La base de prueba queda en `servidor-cuentas/lectura-local.sqlite` y está excluida de Git.
 
 Para dar de alta un adulto, abre otra consola PowerShell en la raíz y ejecuta:

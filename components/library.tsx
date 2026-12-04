@@ -89,6 +89,10 @@ export function Library({
             <BotonSonido />
           </div>
           <p>Historias para descubrir, imaginar y compartir a tu ritmo.</p>
+          <Link href="/aprender" className="inline-link">
+            Entrar con mi código de lectura{" "}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </div>
         <LumaCompanion />
       </header>
@@ -219,6 +223,15 @@ export function Library({
           ) : null}
         </div>
       </div>
+      <aside className="home-adult-entry">
+        <div>
+          <HeartHandshake size={26} aria-hidden="true" />
+          <h2>LeeContigo para familias y colegios</h2>
+        </div>
+        <Link className="inline-link" href="/presentacion">
+          Explorar la presentación <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </aside>
     </div>
   );
 }

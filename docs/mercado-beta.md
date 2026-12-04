@@ -1,8 +1,8 @@
 # Quién pagaría por LeeContigo y cómo comprobarlo
 
-Decisión comercial para Perú, 3 de diciembre de 2026
+**Estudio histórico para Perú, 3 de diciembre de 2026.** El escenario original de este informe y de su hoja de cálculo usa ciclos de cuatro semanas y S/ 120 por aula antes de impuestos. En la beta los pilotos son gratuitos y los cobros están deshabilitados. El catálogo actual presenta, como hipótesis para una futura contratación, un **total final de S/ 120 por mes y bloque de 25 plazas**, con el impuesto incluido si correspondiera. Para comparar capacidades, costes y márgenes actuales, consulta la [matriz de 25, 50 y 100 plazas](valor-y-demostracion.md) y el [modelo mensual](negocio-empresarial.md).
 
-**Financiar un piloto limitado.** Ofrecer S/ 120 por aula y cuatro semanas, antes de impuestos. Con los supuestos base hacen falta 23 aulas facturadas por ciclo para cubrir también el trabajo fijo y la reposición de clientes. La evidencia reunida respalda la necesidad y permite acotar costos. La primera prueba de demanda será una institución que pague y renueve a ese precio. El [modelo de rentabilidad editable](rentabilidad-beta.xlsx) permite sustituir los supuestos por resultados del piloto.
+**Hipótesis evaluada en el estudio inicial.** Con el precio y el período históricos se estimaron 23 aulas facturadas por ciclo para cubrir el trabajo fijo y la reposición de clientes. Una institución que pagara y renovara en una fase comercial autorizada aportaría la primera evidencia de demanda a ese precio. La [hoja de cálculo histórica](rentabilidad-beta.xlsx) conserva los supuestos del ensayo.
 
 El **primer comprador propuesto** es una escuela primaria privada que quiera dedicar dos espacios breves a la semana a la comprensión lectora de cuarto grado. La coordinadora de primaria prueba una sesión con su equipo, la dirección decide el gasto y el docente acompaña la lectura. Una ONG o biblioteca con patrocinador puede probar la misma oferta para un aula pública. La escuela contrata el servicio y el niño entra al cuento sin pasar por una pantalla de compra.
 

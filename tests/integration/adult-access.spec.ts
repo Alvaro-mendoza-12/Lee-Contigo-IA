@@ -56,6 +56,8 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
   await page.getByLabel("Nueva contraseña").fill(password);
   await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(page).toHaveURL(/\/panel$/);
+  await page.goto("/cuenta");
   await expect(
     page.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeVisible();
@@ -74,6 +76,8 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page.getByLabel("Contraseña", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
+  await expect(page).toHaveURL(/\/panel$/);
+  await page.goto("/cuenta");
   await expect(
     page.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeVisible();
@@ -105,6 +109,8 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
     await recovery.getByLabel("Correo de la persona adulta").fill(email);
     await recovery.getByLabel("Contraseña", { exact: true }).fill(newPassword);
     await recovery.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(recovery).toHaveURL(/\/panel$/);
+    await recovery.goto("/cuenta");
     await expect(
       recovery.getByRole("button", { name: "Cerrar sesión" }),
     ).toBeVisible();

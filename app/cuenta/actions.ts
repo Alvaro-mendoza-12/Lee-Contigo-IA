@@ -10,6 +10,7 @@ import {
   validSessionToken,
 } from "@/lib/adult-auth";
 import { endAdultSession, startAdultSession } from "@/lib/adult-session";
+import { workspaceRequest, sameWorkspaceOrigin } from "@/lib/workspace-client";
 
 const unavailable =
   "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
@@ -71,7 +72,18 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return unavailable;
   await startAdultSession(config, session.sessionToken);
-  redirect("/cuenta");
+  redirect("/acceso");
+}
+
+export async function closeOtherSessions() {
+  if (!(await sameWorkspaceOrigin())) redirect("/cuenta?aviso=sesiones-error");
+  const result = await workspaceRequest("close-other-sessions");
+  if (result.status === 401) redirect("/cuenta");
+  redirect(
+    result.ok
+      ? "/cuenta?aviso=sesiones-cerradas"
+      : "/cuenta?aviso=sesiones-error",
+  );
 }
 
 export async function logoutAdult() {

@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError } from "./store.mjs";
 import { initializeWeeklyReading, weeklyReading } from "./weekly-reading.mjs";
 import { exportProfile, initializeProfilePrivacy } from "./profile-privacy.mjs";
+import { initializePathway, pathwayReport, savePathway } from "./pathway.mjs";
+import { pathwayCatalog, skillNames } from "./pathway-catalog.mjs";
 
 export function migrateLearningLibrary(db) {
   const columns = db
@@ -53,6 +55,7 @@ export function initializeLearning(db) {
   `);
   migrateLearningLibrary(db);
   initializeProfilePrivacy(db);
+  initializePathway(db);
 }
 
 function fail(status, key) {
@@ -144,6 +147,54 @@ export function createLearning(db, now, commercial) {
         if (!groups.some((g) => g.id === id)) fail(404, "not_found");
         return id;
       };
+      let catalogEntry;
+      if (["path-report", "path-save", "path-assign"].includes(operation)) {
+        const profile = getProfile();
+        const editable = Boolean(
+          access.active &&
+          !profile.archived &&
+          profile.syntheticDeclaredAt !== null,
+        );
+        if (operation === "path-report")
+          return {
+            ...pathwayReport(db, profile, ws, now(), editable),
+            groupName:
+              groups.find((group) => group.id === profile.groupId)?.name ??
+              null,
+          };
+        if (!editable) fail(403, "read_only");
+        if (operation === "path-save")
+          return savePathway(db, profile, now(), input);
+        if (
+          input.rights !== true ||
+          input.groupId ||
+          !["profile", "group"].includes(input.target)
+        )
+          fail(400, "invalid_input");
+        if (input.target === "group" && (!school || !profile.groupId))
+          fail(403, "forbidden");
+        catalogEntry = pathwayCatalog.find(
+          (entry) => entry.key === input.activityKey,
+        );
+        if (
+          !catalogEntry ||
+          db
+            .prepare(
+              "SELECT 1 FROM reading_path_withdrawals WHERE workspace_id=? AND activity_key=?",
+            )
+            .get(ws, catalogEntry.key)
+        )
+          fail(404, "not_found");
+        // The server owns the original passage and answer. Ignore any content from the client.
+        input = {
+          ...catalogEntry,
+          ...(input.target === "group"
+            ? { groupId: ownGroup(profile.groupId) }
+            : { profileId: profile.id }),
+          rights: true,
+        };
+        operation = "assign";
+      }
       if (
         ["export-profile", "rectify-alias", "confirm-synthetic"].includes(
           operation,
@@ -194,6 +245,12 @@ export function createLearning(db, now, commercial) {
         if (input.confirm !== true) fail(400, "confirmation_required");
         const { id } = materialForAdult();
         db.prepare(
+          "INSERT OR IGNORE INTO reading_path_withdrawals SELECT ?,activity_key FROM reading_path_materials WHERE material_id=?",
+        ).run(ws, id);
+        db.prepare(
+          "DELETE FROM reading_path_materials WHERE material_id=?",
+        ).run(id);
+        db.prepare(
           "DELETE FROM learning_tasks WHERE material_id=? AND completed_at IS NULL",
         ).run(id);
         if (
@@ -227,6 +284,7 @@ export function createLearning(db, now, commercial) {
           materials: db
             .prepare(
               `SELECT id,title,level,CASE WHEN author=? THEN 'mine'
+            WHEN EXISTS(SELECT 1 FROM reading_path_materials c WHERE c.material_id=learning_materials.id) THEN 'editorial'
             WHEN author IS NULL THEN 'unattributed' ELSE 'workspace' END AS origin FROM learning_materials
             WHERE workspace_id=? AND withdrawn_at IS NULL AND (?=1 OR author=?) ORDER BY rights_at DESC,rowid DESC`,
             )
@@ -440,7 +498,14 @@ export function createLearning(db, now, commercial) {
         fail(403, "synthetic_required");
       let id;
       if (operation === "reuse-material") id = materialForAdult().id;
-      else {
+      if (catalogEntry)
+        id = db
+          .prepare(
+            `SELECT m.id FROM reading_path_materials c JOIN learning_materials m ON m.id=c.material_id
+        WHERE m.workspace_id=? AND m.withdrawn_at IS NULL AND c.activity_key=? LIMIT 1`,
+          )
+          .get(ws, catalogEntry.key)?.id;
+      if (!id) {
         const choices = Array.isArray(input.choices)
           ? input.choices.map((item) => text(item, 160))
           : [];
@@ -462,11 +527,12 @@ export function createLearning(db, now, commercial) {
           level(input.level),
         ];
         const fingerprint = hash(JSON.stringify(fields));
-        id = db
-          .prepare(
-            "SELECT id FROM learning_materials WHERE workspace_id=? AND author=? AND fingerprint=? AND withdrawn_at IS NULL",
-          )
-          .get(ws, subject, fingerprint)?.id;
+        if (!catalogEntry)
+          id = db
+            .prepare(
+              "SELECT id FROM learning_materials WHERE workspace_id=? AND author=? AND fingerprint=? AND withdrawn_at IS NULL",
+            )
+            .get(ws, subject, fingerprint)?.id;
         if (!id) {
           if (
             db
@@ -480,8 +546,19 @@ export function createLearning(db, now, commercial) {
           db.prepare(
             `INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at,author,fingerprint)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
-          ).run(id, ws, ...fields, now(), subject, fingerprint);
+          ).run(
+            id,
+            ws,
+            ...fields,
+            now(),
+            catalogEntry ? null : subject,
+            fingerprint,
+          );
         }
+        if (catalogEntry)
+          db.prepare(
+            "INSERT OR IGNORE INTO reading_path_materials VALUES(?,?)",
+          ).run(id, catalogEntry.key);
       }
       const insert = db.prepare(
         `INSERT INTO learning_tasks(id,profile_id,material_id)
@@ -611,10 +688,34 @@ export function createLearning(db, now, commercial) {
         tasks,
         revision: hash(tasks.map((t) => t.id).join(",")),
         activity: detail
-          ? { ...selected, ...detail, choices: JSON.parse(detail.choices) }
+          ? {
+              ...selected,
+              ...detail,
+              choices: JSON.parse(detail.choices),
+              guide: childGuide(db, selected.id, profile.id),
+            }
           : null,
       };
     });
   }
   return { adult, student };
+}
+
+function childGuide(db, taskId, profileId) {
+  const row = db
+    .prepare(
+      `SELECT c.activity_key AS key FROM reading_path_materials c
+    JOIN learning_tasks t ON t.material_id=c.material_id WHERE t.id=? AND t.profile_id=?`,
+    )
+    .get(taskId, profileId);
+  const entry = row && pathwayCatalog.find((item) => item.key === row.key);
+  return entry
+    ? {
+        skill: skillNames[entry.skill],
+        genre: entry.genre,
+        word: entry.word,
+        meaning: entry.meaning,
+        extension: entry.extension,
+      }
+    : null;
 }

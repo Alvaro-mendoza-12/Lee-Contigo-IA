@@ -1,5 +1,7 @@
 import { workspaceRequest } from "@/lib/workspace-client";
 
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const response = await workspaceRequest("export-account");
   const headers = {

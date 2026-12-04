@@ -18,6 +18,10 @@ Desde **Ver progreso**, genera un código para cada lector y entrégalo individu
 
 El resumen del grupo muestra cuántas actividades se han terminado. En el perfil puedes distinguir entre la respuesta al primer intento, la que llegó tras una pista y la actividad que conviene releer. En **Plan y avance semanal** registra por separado una observación, como si la persona pudo explicar una palabra con sus propias palabras. Descarga el CSV del perfil o el resumen de tus lectores cuando necesites comentar una práctica con el titular.
 
+## Organizar la próxima sesión
+
+La **Mesa docente** cuenta grupos, tareas pendientes y lectores con respuestas para conversar. Busca por alias o filtra por grupo y actividad. Abre **Ver progreso** para revisar la respuesta y la ruta individual antes de preparar refuerzo. Desde la ruta se puede revisar una actividad editorial y asignarla al lector o a su grupo. El taller de borradores permite comprobar la pregunta, la pista y la clave antes de confirmar una propuesta generada. [Ensayar una decisión de acompañamiento](https://lee-contigo-ia-tau.vercel.app/muestra/ruta)
+
 ## Si cambia la persona a cargo
 
 Pide a la dirección que use **Editar grupo** para asignarlo al nuevo docente. Los resultados, las tareas y la pertenencia al grupo se conservan. El nuevo responsable debe emitir códigos de estudiante. Si se retira tu membresía, termina tu acceso al colegio. El titular mantiene la colección del espacio y puede retirar textos que ya no deban circular. Para soporte, usa **administracion@novvinapp.com** y evita adjuntar credenciales o expedientes.

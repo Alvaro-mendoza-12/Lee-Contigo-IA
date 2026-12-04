@@ -29,7 +29,7 @@ export async function openAccount(page: Page, email: string) {
   await page.getByLabel("Nueva contraseña").fill("frase de prueba solo local");
   await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
-  await page.getByRole("link", { name: "Mi espacio lector" }).click();
+  await expect(page).toHaveURL(/\/panel$/);
 }
 export async function grantPilot(page: Page, seats: number) {
   await expect(page).toHaveURL(/[?&]espacio=/);

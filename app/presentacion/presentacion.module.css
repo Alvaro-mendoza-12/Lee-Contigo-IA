@@ -1,0 +1,426 @@
+.page {
+  --pine: #183b32;
+  --moss: #294f42;
+  --cream: #fcf7e9;
+  --rule: #d5dfd4;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: clamp(1rem, 4vw, 3.5rem) clamp(1rem, 3vw, 2.5rem) 4rem;
+  color: var(--pine);
+  line-height: 1.55;
+}
+.page h1,
+.page h2,
+.page h3,
+.page p,
+.page figure {
+  margin: 0;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.05fr 0.95fr;
+  overflow: hidden;
+  background: var(--cream);
+  border: 1px solid #e5d9b9;
+  border-radius: 1.8rem;
+}
+.heroCopy {
+  align-self: center;
+  padding: clamp(1.5rem, 5vw, 4.4rem);
+}
+.heroCopy .eyebrow,
+.actor {
+  color: #546643;
+  font-size: 0.82rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+}
+.heroCopy h1 {
+  font-family: Georgia, serif;
+  font-style: normal;
+  font-size: clamp(2.75rem, 6.8vw, 5.9rem);
+  font-weight: 500;
+  letter-spacing: -0.063em;
+  line-height: 0.98;
+  margin: 1.25rem 0;
+  color: var(--pine);
+}
+.heroCopy > p:not(.eyebrow) {
+  font-size: 1.08rem;
+  max-width: 38ch;
+}
+.actions {
+  display: flex;
+  gap: 0.95rem;
+  flex-wrap: wrap;
+  margin-top: 1.8rem;
+  align-items: center;
+}
+.page a,
+.page button {
+  text-underline-offset: 0.2em;
+}
+.page :is(a, button):focus-visible {
+  outline: 3px solid #096fc9;
+  outline-offset: 4px;
+}
+.primary,
+.printButton,
+.flow,
+.pager a,
+.paths a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font: inherit;
+  font-weight: 800;
+}
+.primary {
+  padding: 0.78rem 1.1rem;
+  border-radius: 0.65rem;
+  background: var(--pine);
+  color: white;
+  text-decoration: none;
+}
+.primary:hover {
+  background: #315f4f;
+}
+.printButton {
+  border: 0;
+  background: transparent;
+  color: var(--pine);
+  padding: 0.45rem 0.1rem;
+  border-bottom: 1px solid currentColor;
+  cursor: pointer;
+}
+.book {
+  min-height: 350px;
+  position: relative;
+  isolation: isolate;
+}
+.book img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 53% center;
+}
+.book figcaption {
+  position: absolute;
+  bottom: 1rem;
+  left: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  background: #fffdf6;
+  box-shadow: 0 0.25rem 1.3rem #202b3026;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.85rem;
+}
+.book figcaption span {
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+.book figcaption strong {
+  display: block;
+  font-size: 0.98rem;
+}
+.paths {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.2rem;
+  margin: 1.5rem 0 3.5rem;
+}
+.paths section {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  border: 1px solid var(--rule);
+  background: #fbfdf9;
+  padding: 1.4rem;
+  border-radius: 1rem;
+}
+.paths section > svg {
+  flex-shrink: 0;
+  width: 1.65rem;
+}
+.paths h2 {
+  font-size: 1.35rem;
+  line-height: 1.3;
+}
+.paths p {
+  margin: 0.45rem 0 0.65rem;
+}
+.paths a,
+.flow,
+.pager a {
+  color: var(--moss);
+}
+.demo {
+  scroll-margin-top: 6rem;
+}
+.heading {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 1.5rem;
+  margin-bottom: 1.4rem;
+}
+.heading h2,
+.closing h2 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  line-height: 1.1;
+  font-size: clamp(2rem, 4.8vw, 3.5rem);
+  letter-spacing: -0.04em;
+}
+.demoLayout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.47fr) 1.45fr;
+  border: 1px solid #cad7ca;
+  background: #fff;
+  border-radius: 1.2rem;
+  overflow: hidden;
+}
+.sceneNav {
+  background: #edf3ec;
+  padding: 1rem;
+}
+.sceneNav ol {
+  display: grid;
+  gap: 0.13rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sceneNav a {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--pine);
+  font-size: 0.91rem;
+  font-weight: 760;
+  padding: 0.48rem 0.65rem;
+  border-radius: 0.45rem;
+  line-height: 1.35;
+  text-decoration: none;
+}
+.sceneNav a span {
+  font-size: 0.78rem;
+  min-width: 1.3rem;
+  font-variant-numeric: tabular-nums;
+}
+.sceneNav a:hover {
+  text-decoration: underline;
+}
+.sceneNav a[aria-current="step"] {
+  background: var(--pine);
+  color: #fff;
+}
+.scene {
+  align-self: center;
+  padding: clamp(1.3rem, 4vw, 3.5rem);
+  min-width: 0;
+}
+.scene h3 {
+  font-family: Georgia, serif;
+  font-size: clamp(1.85rem, 4vw, 3rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.12;
+  margin: 0.55rem 0 0.85rem;
+}
+.challenge {
+  margin: 1.5rem 0 1rem;
+  padding: 0;
+  border: 0;
+}
+.challenge legend {
+  margin: 0 0 0.65rem;
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+.challenge > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.challenge button {
+  min-height: 44px;
+  color: var(--pine);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 750;
+  background: #fff;
+  border: 1px solid #9aaf99;
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.8rem;
+}
+.challenge button[aria-pressed="true"] {
+  border: 2px solid #34624b;
+  background: #e4eddd;
+  padding: calc(0.45rem - 1px) calc(0.8rem - 1px);
+}
+.challenge .reply {
+  background: #fbf5e3;
+  border-left: 3px solid #ad781f;
+  padding: 0.85rem;
+  margin: 0.85rem 0 0;
+}
+.silent:empty {
+  display: none;
+}
+.flow {
+  min-height: 44px;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--rule);
+  margin-top: 1.25rem;
+  padding-top: 0.85rem;
+}
+.pager a {
+  min-height: 44px;
+}
+.pager a:last-child {
+  margin-left: auto;
+}
+.closing {
+  margin-top: 2.5rem;
+  background: #f2f5ed;
+  border-radius: 1rem;
+  padding: clamp(1.35rem, 4vw, 3rem);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+.closing h2 {
+  font-size: clamp(1.65rem, 3vw, 2.5rem);
+  margin-bottom: 0.7rem;
+}
+.closing p {
+  max-width: 63ch;
+}
+.closing > a {
+  flex-shrink: 0;
+}
+.printScenes {
+  display: none;
+}
+@media (max-width: 760px) {
+  .hero,
+  .paths,
+  .heading,
+  .demoLayout {
+    grid-template-columns: 1fr;
+  }
+  .heroCopy {
+    padding: 1.7rem 1.25rem;
+  }
+  .book {
+    min-height: 250px;
+  }
+  .paths {
+    margin-bottom: 2.1rem;
+    gap: 0.7rem;
+  }
+  .heading {
+    gap: 0.65rem;
+  }
+  .sceneNav {
+    padding: 0.65rem;
+  }
+  .sceneNav ol {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .sceneNav a {
+    display: block;
+    min-height: 44px;
+    font-size: 0.8rem;
+    padding: 0.45rem;
+    overflow-wrap: anywhere;
+  }
+  .sceneNav a span {
+    display: block;
+    font-size: 0.66rem;
+  }
+  .closing {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+@media print {
+  :global(body):has(.page) :global(.site-header),
+  :global(body):has(.page) :global(.site-footer),
+  :global(body):has(.page) :global(.skip-link),
+  .actions,
+  .demoLayout,
+  .closing > a,
+  .paths a {
+    display: none !important;
+  }
+  .printScenes {
+    display: block;
+    padding-left: 1.3rem;
+  }
+  .printScenes > li {
+    break-inside: avoid;
+    margin: 0.7rem 0;
+  }
+  .printScenes h3 {
+    font-size: 14pt;
+  }
+  .printScenes p,
+  .printScenes ul,
+  .printScenes strong {
+    font-size: 10pt;
+  }
+  .page {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    max-width: none;
+    color: black;
+  }
+  .hero,
+  .heading,
+  .paths {
+    display: block;
+  }
+  .heroCopy,
+  .paths section,
+  .closing {
+    padding: 0.5rem 0;
+  }
+  .page .hero,
+  .paths section,
+  .closing {
+    background: white;
+    border: 0;
+  }
+  .heroCopy h1 {
+    font-size: 32pt;
+    margin: 0.25rem 0;
+  }
+  .heroCopy > p:not(.eyebrow) {
+    max-width: none;
+  }
+  .book {
+    display: none;
+  }
+  .paths {
+    margin: 0.5rem 0;
+  }
+  .heading {
+    margin: 0.5rem 0;
+  }
+  .heading h2,
+  .closing h2 {
+    font-size: 18pt;
+  }
+}

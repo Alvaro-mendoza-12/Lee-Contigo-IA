@@ -34,13 +34,13 @@ export function Footer() {
         <div>
           <Link href="/acompanar">Acompañar</Link>
           <Link href="/cuenta">Cuenta de adulto</Link>
+          <Link href="/presentacion">Presentación</Link>
+          <Link href="/ayuda">Ayuda</Link>
           <Link href="/privacidad">Privacidad</Link>
           <Link href="/condiciones">Condiciones</Link>
         </div>
       </div>
-      <p className="footer-note">
-        LeeContigo · Beta de lectura acompañada
-      </p>
+      <p className="footer-note">LeeContigo · Beta de lectura acompañada</p>
     </footer>
   );
 }

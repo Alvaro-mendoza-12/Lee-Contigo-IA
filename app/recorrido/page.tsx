@@ -35,7 +35,10 @@ export default function Tour() {
       </header>
       <p className={styles.example}>
         Río, su grupo y todas las cifras de este recorrido son ejemplos
-        ficticios. Puedes explorarlos sin registrarte.
+        ficticios. Puedes explorarlos sin registrarte.{" "}
+        <Link className={styles.link} href="/presentacion">
+          Explorar la presentación interactiva en doce momentos
+        </Link>
       </p>
       <section className={styles.reader} aria-labelledby="lector">
         <div>

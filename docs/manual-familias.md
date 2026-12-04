@@ -19,6 +19,10 @@ El lector encuentra sus actividades, puede releer el pasaje y contestar. Tras un
 
 Vuelve a entrar con la cuenta adulta y abre **Ver progreso**. Allí aparecen las actividades asignadas, las terminadas, las que mostraron una pista y las que conviene conversar. **Plan y avance semanal** permite fijar una meta, consultar tus últimas cuatro semanas de ejemplo y registrar por separado lo que observaste durante una conversación. El adulto decide si conviene cambiar la etapa. [Cómo se interpreta la práctica reciente](aprendizaje-beta.md)
 
+## Elegir la próxima lectura
+
+En **Para leer juntos hoy**, abre el nombre del lector. También puedes llegar desde **Ver progreso → Ruta individual y próxima lectura**. La recomendación explica qué respuestas ha tenido en cuenta. Acuerda una habilidad o un tema, revisa la actividad y asígnala cuando tenga sentido para ese lector. Si observaste la sesión, registra sus minutos para la semana. Puedes corregirlos o dejar el campo vacío. [Probar los tres escenarios de Río](https://lee-contigo-ia-tau.vercel.app/muestra/ruta)
+
 ## Cambiar un perfil o liberar una plaza
 
 Desde **Gestionar perfil**, el titular puede cambiar el adulto que acompaña al lector. Los intentos y las asignaciones se conservan. Al archivar un perfil se libera una plaza y se cierra el acceso infantil. Puedes reactivarlo si quedan cupos y el piloto sigue vigente. La eliminación definitiva del perfil archivado requiere confirmación del titular. Conserva los informes descargados en un lugar privado.

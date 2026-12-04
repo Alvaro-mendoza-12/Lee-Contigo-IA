@@ -62,11 +62,11 @@ export default function Privacy() {
           </p>
           <h2>Perfiles familiares y escolares</h2>
           <p>
-            La Beta 1.0 admite únicamente perfiles ficticios. Al crearlos, el
-            adulto confirma ese uso y queda constancia de la declaración y su
-            fecha. Un perfil antiguo requiere revisión del titular antes de
-            volver a practicar. Esta declaración sirve para la prueba técnica.
-            La incorporación de expedientes reales requiere otra autorización.
+            La beta admite únicamente perfiles ficticios. Al crearlos, el adulto
+            confirma ese uso y queda constancia de la declaración y su fecha. Un
+            perfil antiguo requiere revisión del titular antes de volver a
+            practicar. Esta declaración sirve para la prueba técnica. La
+            incorporación de expedientes reales requiere otra autorización.
           </p>
           <p>
             Cuando un adulto crea un espacio con licencia, el servidor guarda
@@ -87,6 +87,22 @@ export default function Privacy() {
             adulto que atiende tu piloto. El buzón de soporte es{" "}
             <a href={supportLink("Privacidad en LeeContigo")}>{supportEmail}</a>
             .
+          </p>
+          <p>
+            En la ruta individual, una persona adulta puede indicar o corregir
+            un interés, una habilidad acordada y una franja de edad orientativa
+            del perfil ficticio. También puede anotar, corregir o quitar los
+            minutos de lectura que observó durante la semana. La aplicación no
+            cronometra la sesión. Los minutos no intervienen en la recomendación
+            de dificultad.
+          </p>
+          <p>
+            Estas preferencias y anotaciones se incluyen en el expediente
+            exportable y se eliminan al borrar el perfil. Al preparar un
+            borrador con IA desde la ruta, el servicio recibe una idea del
+            catálogo y una dificultad elegidas por el adulto. El alias, el
+            historial y los adjuntos permanecen en LeeContigo. El adulto revisa
+            y confirma el contenido antes de asignarlo.
           </p>
           <h2>Conservación y ejercicio de derechos</h2>
           <p>

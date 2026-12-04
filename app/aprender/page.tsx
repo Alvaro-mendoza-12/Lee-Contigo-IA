@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import Image from "next/image";
+import { ReadingTools } from "./reading-tools";
+import readerStyles from "./lector.module.css";
 import { learnerRequest } from "./session";
 import { StudentForm } from "./student-form";
 import { LiveLibrary } from "./live-library";
@@ -24,16 +26,23 @@ export default async function LearningRoom({
   const current = work?.activity;
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
-        <BookOpen size={30} aria-hidden="true" />
-        <h1>
-          {work ? "Las lecturas de " + work.alias : "Mi espacio de lectura"}
-        </h1>
-        <p>
-          {work
-            ? stages[work.level].name
-            : "Escribe el código que te dio tu acompañante para abrir tu lectura."}
-        </p>
+      <header className={readerStyles.hero}>
+        <div>
+          <h1>
+            {work ? "Las lecturas de " + work.alias : "Mi espacio de lectura"}
+          </h1>
+          <p>
+            {work
+              ? stages[work.level].name
+              : "Escribe el código que te dio tu acompañante para abrir tu lectura."}
+          </p>
+        </div>
+        <Image
+          src="/characters/luma/poster-v3.webp"
+          width={160}
+          height={160}
+          alt="Luma, tu compañera de lectura"
+        />
       </header>
       {!work ? (
         <section className={styles.card}>
@@ -82,14 +91,24 @@ export default async function LearningRoom({
             <section className={styles.card}>
               <h2>Mis actividades</h2>
               {work.tasks.length > 0 && (
-                <p>
-                  {work.tasks.filter((t) => t.completedAt !== null).length} de{" "}
-                  {work.tasks.length}{" "}
-                  {work.tasks.length === 1
-                    ? "lectura terminada"
-                    : "lecturas terminadas"}
-                  .
-                </p>
+                <>
+                  <progress
+                    aria-label="Lecturas terminadas"
+                    className={readerStyles.meter}
+                    max={work.tasks.length}
+                    value={
+                      work.tasks.filter((t) => t.completedAt !== null).length
+                    }
+                  />
+                  <p>
+                    {work.tasks.filter((t) => t.completedAt !== null).length} de{" "}
+                    {work.tasks.length}{" "}
+                    {work.tasks.length === 1
+                      ? "lectura terminada"
+                      : "lecturas terminadas"}
+                    .
+                  </p>
+                </>
               )}
               {work.tasks.length ? (
                 <ul className={styles.roster}>
@@ -129,20 +148,39 @@ export default async function LearningRoom({
                 aria-labelledby="titulo-actividad"
               >
                 <h2 id="titulo-actividad">{current.title}</h2>
-                <p className={styles.story}>{current.passage}</p>
+                {current.guide && (
+                  <p>
+                    {current.guide.genre} · {current.guide.skill}
+                  </p>
+                )}
+                <ReadingTools key={current.id} text={current.passage} />
                 {current.completedAt ? (
-                  <div role="status" className={styles.notice}>
-                    <strong>
-                      {current.understood
-                        ? "¡Lo descubriste!"
-                        : "Lectura terminada"}
-                    </strong>
-                    <p>
-                      {current.understood
-                        ? "Cuenta en voz alta qué parte del texto te ayudó."
-                        : "Puedes volver a leerlo con tu acompañante y contarle qué parte te hizo pensar."}
-                    </p>
-                  </div>
+                  <>
+                    <div role="status" className={styles.notice}>
+                      <strong>
+                        {current.understood
+                          ? "¡Lo descubriste!"
+                          : "Lectura terminada"}
+                      </strong>
+                      <p>
+                        {current.understood
+                          ? "Cuenta en voz alta qué parte del texto te ayudó."
+                          : "Puedes volver a leerlo con tu acompañante y contarle qué parte te hizo pensar."}
+                      </p>
+                    </div>
+                    {current.guide && (
+                      <aside className={readerStyles.extension}>
+                        <h3>Ahora te toca crear</h3>
+                        <p>{current.guide.extension}</p>
+                        <details>
+                          <summary>
+                            Una palabra para llevar · {current.guide.word}
+                          </summary>
+                          <p>{current.guide.meaning}</p>
+                        </details>
+                      </aside>
+                    )}
+                  </>
                 ) : (
                   <>
                     {current.hint && (

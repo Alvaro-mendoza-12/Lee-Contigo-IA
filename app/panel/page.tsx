@@ -2,7 +2,9 @@ import Link from "next/link";
 import { PaymentPreview } from "@/components/payment-preview";
 import { supportLink } from "@/lib/support";
 import { redirect } from "next/navigation";
-import { workspaceRequest } from "@/lib/workspace-client";
+import { InstitutionOverview } from "./institution-overview";
+import type { Dashboard } from "@/lib/learning";
+import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import { PanelForm } from "./forms";
 import styles from "./panel.module.css";
 
@@ -69,7 +71,7 @@ function Membership({ data }: { data: Summary }) {
   const { workspace, members } = data;
   const school = workspace.kind === "school";
   return (
-    <section className={styles.card}>
+    <section id="equipo" className={styles.card}>
       <h2>{school ? "Equipo docente" : "Personas que acompañan"}</h2>
       <p>
         Invita a una persona adulta por su correo. Podrá trabajar con los
@@ -163,7 +165,7 @@ function PreviousOrders({ orders }: { orders: Order[] }) {
 export default async function Panel({
   searchParams,
 }: {
-  searchParams: Promise<{ espacio?: string; hecho?: string }>;
+  searchParams: Promise<{ espacio?: string; hecho?: string; curso?: string }>;
 }) {
   const query = await searchParams;
   const response = await workspaceRequest("list");
@@ -182,8 +184,9 @@ export default async function Panel({
   const { workspaces } = (await response.json()) as {
     workspaces: Workspace[];
   };
-  const selected =
-    workspaces.find((w) => w.id === query.espacio) ?? workspaces[0];
+  const selected = query.espacio
+    ? workspaces.find((w) => w.id === query.espacio)
+    : workspaces[0];
   let data: Summary | null = null;
   if (selected) {
     const details = await workspaceRequest("summary", {
@@ -192,16 +195,29 @@ export default async function Panel({
     if (details.status === 401) redirect("/cuenta");
     if (details.ok) data = (await details.json()) as Summary;
   }
+  const institutional =
+    data?.workspace.kind === "school" && data.workspace.role === "owner";
+  const report =
+    institutional && data && (data.license.active || data.license.endsAt)
+      ? await adultServiceRequest("learning", {
+          operation: "dashboard",
+          input: { workspaceId: data.workspace.id },
+        })
+      : null;
+  const dashboard: Dashboard | null = report?.ok ? await report.json() : null;
   return (
     <article className={styles.page}>
       <Link className={styles.back} href="/cuenta">
         ← Mi cuenta
       </Link>
       <header className={styles.header}>
-        <h1>Mi espacio lector</h1>
+        <h1>
+          {institutional ? "Administración del colegio" : "Mi espacio lector"}
+        </h1>
         <p>
-          Gestiona las personas, las lecturas y las licencias de tu familia o
-          colegio.
+          {institutional
+            ? "Consulta las plazas, coordina al equipo docente y revisa la actividad de cada grupo."
+            : "Gestiona las personas, las lecturas y las licencias de tu familia o colegio."}
         </p>
       </header>
       {query.hecho && feedback[query.hecho] && (
@@ -222,6 +238,9 @@ export default async function Panel({
           ))}
         </nav>
       )}
+      {query.espacio && !selected && (
+        <p role="alert">Ese espacio no está disponible para tu cuenta.</p>
+      )}
       {selected && !data && (
         <p role="alert">
           No se pudo consultar este espacio. Actualiza la página para intentarlo
@@ -230,7 +249,7 @@ export default async function Panel({
       )}
       {data && (
         <>
-          <section className={styles.feature}>
+          <section id="licencias" className={styles.feature}>
             <div>
               <span>
                 {roles[data.workspace.role]} ·{" "}
@@ -278,8 +297,22 @@ export default async function Panel({
               </Link>
             )}
           </section>
+          {institutional &&
+            (data.license.active || data.license.endsAt != null) && (
+              <InstitutionOverview
+                course={typeof query.curso === "string" ? query.curso : ""}
+                data={dashboard}
+                space={data.workspace.id}
+                teachers={
+                  data.members.filter((m) => m.role === "teacher").length
+                }
+                used={data.license.used}
+                capacity={data.license.capacity}
+              />
+            )}
           {data.workspace.role === "owner" && (
             <div className={styles.grid}>
+              <Membership key={"miembros-" + data.workspace.id} data={data} />
               <div>
                 <PaymentPreview
                   key={data.workspace.id}
@@ -287,7 +320,6 @@ export default async function Panel({
                 />
                 <PreviousOrders orders={data.orders} />
               </div>
-              <Membership key={"miembros-" + data.workspace.id} data={data} />
             </div>
           )}
         </>

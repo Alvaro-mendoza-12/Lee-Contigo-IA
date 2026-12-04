@@ -8,6 +8,8 @@ El piloto admite perfiles, materiales y resultados de ejemplo. Para practicar po
 
 ## Qué preparar para cada etapa
 
+La [ruta individual y su colección de 18 lecturas](ruta-individual-beta.md) permiten elegir una actividad de apoyo, práctica o desafío según respuestas recientes de la misma habilidad. El adulto revisa la propuesta antes de asignarla al lector o a su grupo.
+
 | Etapa elegida por el adulto | Actividad original disponible | Qué observar durante la conversación |
 | --- | --- | --- |
 | Primeras palabras, referencia de 6 a 7 años | «Lola mira la luna». Separar *lu-na* con palmadas y reconocer otra palabra que empieza igual | Si distingue el sonido inicial y puede señalar la palabra al releerla |

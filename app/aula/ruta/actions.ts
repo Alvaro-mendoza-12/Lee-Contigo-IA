@@ -1,0 +1,66 @@
+"use server";
+import { revalidatePath } from "next/cache";
+import {
+  adultServiceRequest,
+  sameWorkspaceOrigin,
+} from "@/lib/workspace-client";
+
+export async function updatePath(
+  _message: string,
+  form: FormData,
+): Promise<string> {
+  if (!(await sameWorkspaceOrigin()))
+    return "Vuelve a abrir la ruta desde tu cuenta.";
+  const value = (key: string) => String(form.get(key) ?? "");
+  const scope = {
+    workspaceId: value("workspaceId"),
+    profileId: value("profileId"),
+  };
+  const part = value("part");
+  const input =
+    part === "assign"
+      ? {
+          ...scope,
+          activityKey: value("activityKey"),
+          target: value("target"),
+          rights: form.get("reviewed") === "on",
+        }
+      : part === "preferences"
+        ? {
+            ...scope,
+            part,
+            focus: value("focus") || null,
+            interest: value("interest") || null,
+            ageBand: value("ageBand") || null,
+          }
+        : {
+            ...scope,
+            part,
+            weekId: value("weekId"),
+            minutes: value("minutes") === "" ? null : Number(value("minutes")),
+          };
+  const reply = await adultServiceRequest("learning", {
+    operation: part === "assign" ? "path-assign" : "path-save",
+    input,
+  });
+  if (!reply.ok)
+    return reply.status === 401
+      ? "Vuelve a entrar con tu cuenta adulta."
+      : reply.status === 403 || reply.status === 404
+        ? "El perfil o el material ya no está disponible para esta cuenta."
+        : reply.status === 409
+          ? "Comprueba la semana, los perfiles activos y la capacidad de la biblioteca."
+          : reply.status >= 500
+            ? "El servicio no está disponible ahora. Inténtalo otra vez."
+            : "Revisa los campos y confirma que has leído la actividad.";
+  revalidatePath("/aula/ruta");
+  if (part !== "assign") return "Datos de práctica actualizados.";
+  revalidatePath("/aula");
+  revalidatePath("/aprender");
+  const result = await reply.json();
+  return result.assigned
+    ? "Lectura asignada a " +
+        result.assigned +
+        (result.assigned === 1 ? " lector." : " lectores.")
+    : "Los lectores ya tenían esta actividad.";
+}

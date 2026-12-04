@@ -32,6 +32,7 @@ export const weeklySkills = {
 export type Skill = keyof typeof weeklySkills;
 export type Support = "juntos" | "independiente";
 export type ReadingWeek = {
+  minutes?: number;
   id: string;
   target: number | null;
   alone: number;
@@ -91,7 +92,8 @@ export function recentPractice(report: WeeklyReport) {
       ...base,
       evidence: counts,
       activity:
-        "Retomen una lectura que mostró una pista o quedó para conversar. " + skill.together,
+        "Retomen una lectura que mostró una pista o quedó para conversar. " +
+        skill.together,
     };
   return {
     ...base,

@@ -6,6 +6,8 @@ El titular puede abrir el [registro de cohortes](registro-cohortes.html) en su n
 
 ## Qué validar mientras el pago está deshabilitado
 
+Para organizar pruebas con acompañantes, estudiantes bajo autorización, docentes, dirección y administración institucional, utiliza el protocolo por perfil y la hoja de observación. [Investigación con cinco perfiles](investigacion-cinco-perfiles.md)
+
 Dedica quince minutos a cada adulto durante el piloto peruano. Empieza con familias que hayan intentado acompañar una lectura esta semana y con docentes que hayan preparado una actividad. Para estudiar la compra escolar, entrevista también a la persona que decide el presupuesto. Incluye adultos que abandonaron la prueba. Registra el segmento, el canal y el número de personas a quienes se ofreció participar. Cuatro conversaciones concertadas de veinte invitaciones representan cuatro testimonios.
 
 | Momento | Pregunta o tarea | Evidencia que se registra |

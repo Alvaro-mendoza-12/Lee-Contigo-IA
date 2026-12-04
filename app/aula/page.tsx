@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { ReaderDirectory } from "./reader-directory";
+import { ClassroomOverview } from "./classroom-overview";
 import { randomUUID } from "node:crypto";
 import { BookOpen, UsersRound, NotebookPen } from "lucide-react";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
@@ -38,6 +41,7 @@ export default async function Classroom({
 }) {
   const query = await searchParams;
   const list = await workspaceRequest("list");
+  if (list.status === 401) redirect("/cuenta");
   const spaces: Space[] = list.ok ? (await list.json()).workspaces : [];
   const space = query.espacio
     ? spaces.find((s) => s.id === query.espacio)
@@ -48,6 +52,7 @@ export default async function Classroom({
         input: { workspaceId: space.id },
       })
     : null;
+  if (reply?.status === 401) redirect("/cuenta");
   const data: Dashboard | null = reply?.ok ? await reply.json() : null;
   const materialReply =
     space && data && query.material
@@ -82,7 +87,9 @@ export default async function Classroom({
   const finished = data?.profiles.reduce((sum, p) => sum + p.finished, 0) ?? 0;
   return (
     <div className={styles.shell}>
-      <header className={styles.header}>
+      <header
+        className={`${styles.header} ${data ? (family ? styles.familyHeader : styles.teacherHeader) : ""}`}
+      >
         <BookOpen aria-hidden="true" size={30} />
         <h1>{family ? "Lecturas en familia" : "Aula de lectura"}</h1>
         <p>
@@ -94,30 +101,26 @@ export default async function Classroom({
       {!data || !space ? (
         <section className={styles.card}>
           <h2>
-            {list.status === 401
-              ? "Entra con tu cuenta de adulto"
-              : !list.ok || (reply && !reply.ok)
-                ? "El aula no está disponible"
-                : "Elige un espacio de lectura"}
+            {!list.ok || (reply && !reply.ok)
+              ? "El aula no está disponible"
+              : "Elige un espacio de lectura"}
           </h2>
           <p>
-            {list.status === 401
-              ? "Las familias y los docentes preparan las actividades desde su cuenta."
-              : !list.ok || (reply && !reply.ok)
-                ? "Comprueba tu acceso y vuelve a intentarlo."
-                : "Puedes abrir un espacio autorizado desde tu panel."}
+            {!list.ok || (reply && !reply.ok)
+              ? "Comprueba tu acceso y vuelve a intentarlo."
+              : "Puedes abrir un espacio autorizado desde tu panel."}
           </p>
-          <Link
-            className="button"
-            href={list.status === 401 ? "/cuenta" : "/panel"}
-          >
-            {list.status === 401 ? "Ir a mi cuenta" : "Ir a mi panel"}
+          <Link className="button" href="/panel">
+            Ir a mi panel
           </Link>
         </section>
       ) : (
         <>
           <nav aria-label="Espacios de lectura" className={styles.nav}>
-            <Link href="/panel">Mi panel</Link>
+            <Link href={"/panel?espacio=" + encodeURIComponent(space.id)}>
+              Mi panel
+            </Link>
+            <Link href="/ayuda">Ayuda de lectura</Link>
             {spaces.length > 1 &&
               spaces.map((s) => (
                 <Link
@@ -134,13 +137,14 @@ export default async function Classroom({
               Descargar resumen de lectores (CSV)
             </a>
           </nav>
+          <ClassroomOverview data={data} space={space.id} />
           {!data.active && (
             <p className={styles.notice}>
               El piloto está inactivo. Puedes consultar el avance guardado,
               archivar perfiles y retirar materiales.
             </p>
           )}
-          <section className={styles.card}>
+          <section id="lectores" className={styles.card}>
             <div className={styles.heading}>
               <UsersRound aria-hidden="true" />
               <h2>{family ? "Lectores de la familia" : "Lectores y grupos"}</h2>
@@ -236,22 +240,37 @@ export default async function Classroom({
               </p>
             )}
             {data.profiles.length > 0 && (
-              <ul className={styles.roster}>
-                {data.profiles.map((p) => (
-                  <li key={p.id}>
-                    <div>
-                      <strong>{p.alias}</strong>
-                      <small>
-                        {p.archived ? "Perfil archivado" : stages[p.level].name}{" "}
-                        · {p.finished} de {p.assigned} actividades terminadas
-                      </small>
-                    </div>
-                    <Link href={route(space.id, p.id) + "#perfil"}>
-                      Ver progreso<span className="sr-only"> de {p.alias}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+              <ReaderDirectory
+                key={space.id}
+                profiles={data.profiles.map(
+                  ({
+                    id,
+                    alias,
+                    level,
+                    groupId,
+                    archived,
+                    assigned,
+                    finished,
+                    understood,
+                  }) => ({
+                    id,
+                    alias,
+                    level,
+                    groupId,
+                    archived,
+                    assigned,
+                    finished,
+                    understood,
+                  }),
+                )}
+                groups={data.groups.map(({ id, name, course }) => ({
+                  id,
+                  name,
+                  course,
+                }))}
+                space={space.id}
+                family={family}
+              />
             )}
             {data.active && !family && (
               <details className={styles.disclosure}>
@@ -355,6 +374,15 @@ export default async function Classroom({
                 }
               >
                 Plan y avance semanal
+              </Link>
+              {" · "}
+              <Link
+                href={
+                  "/aula/ruta?" +
+                  new URLSearchParams({ espacio: space.id, perfil: profile.id })
+                }
+              >
+                Ruta individual y próxima lectura
               </Link>
               {" · "}
               <a
@@ -575,7 +603,7 @@ export default async function Classroom({
             missing={Boolean(query.material && !material)}
           />
           {data.active && (
-            <section className={styles.card}>
+            <section className={styles.card} id="preparar">
               <div className={styles.heading}>
                 <NotebookPen aria-hidden="true" />
                 <h2>Preparar una actividad</h2>

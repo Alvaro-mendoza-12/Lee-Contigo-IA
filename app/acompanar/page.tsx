@@ -29,6 +29,10 @@ export default function Guide() {
           Una experiencia para practicar la comprensión, con el acompañamiento
           de una persona adulta cuando haga falta.
         </p>
+        <Link className="inline-link" href="/presentacion">
+          Conocer la beta para familias y colegios{" "}
+          <ArrowRight size={16} aria-hidden="true" />
+        </Link>
       </header>
       <CompanionPlanner stories={storyCatalogue(stories)} />
       <section className="guide-intro">
@@ -199,8 +203,12 @@ export default function Guide() {
         <ArrowRight size={16} aria-hidden="true" />
       </Link>
       <div className="guide-cta">
-        <Link className="inline-link" href="/planes">Planes de lectura para familias y colegios</Link>
-        <Link className="inline-link" href="/aprender">Entrar a mis lecturas con mi código</Link>
+        <Link className="inline-link" href="/planes">
+          Planes de lectura para familias y colegios
+        </Link>
+        <Link className="inline-link" href="/aprender">
+          Entrar a mis lecturas con mi código
+        </Link>
       </div>
     </div>
   );

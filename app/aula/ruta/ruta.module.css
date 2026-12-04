@@ -1,0 +1,159 @@
+.page {
+  max-width: 64rem;
+  margin: auto;
+  padding: clamp(1rem, 4vw, 2.5rem) 1rem 4rem;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.2rem;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.nav a,
+.page summary,
+.page a {
+  color: var(--forest-dark);
+  font-weight: 750;
+  text-underline-offset: 0.2em;
+}
+.nav a,
+.page summary {
+  padding: 0.7rem 0;
+  min-height: 44px;
+}
+.nav a[aria-current="page"] {
+  padding-inline: 0.6rem;
+  border-radius: 0.45rem;
+  background: #e7f2e9;
+  text-decoration-thickness: 0.16em;
+}
+.header,
+.recommend,
+.panel {
+  padding: clamp(1rem, 4vw, 2rem);
+  border-radius: 1.3rem;
+}
+.header {
+  background: var(--forest-dark);
+  color: #fff;
+}
+.header h1 {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1.05;
+  margin: 0.2em 0;
+}
+.header p {
+  margin: 0;
+}
+.metrics,
+.signals,
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.8rem;
+}
+.metrics {
+  margin: 1rem 0;
+}
+.metrics > div,
+.signals > div,
+.cards > article {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.metrics > div {
+  display: grid;
+  gap: 0.35rem;
+}
+.metrics svg {
+  width: 1.1rem;
+  color: var(--forest-dark);
+}
+.metrics strong {
+  font-size: 1.2rem;
+}
+.metrics span,
+.list small {
+  font-size: 0.91rem;
+}
+.recommend {
+  background: #e6f3e9;
+  border: 1px solid #a7c7b2;
+}
+.panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  margin-top: 1rem;
+}
+.page h2,
+.page h3 {
+  line-height: 1.2;
+  margin: 0 0 0.6rem;
+}
+.recommend h3 {
+  font-size: 1.45rem;
+  margin-top: 1rem;
+}
+.subtitle {
+  font-weight: 750;
+}
+.preview {
+  padding: 0.1rem 0.8rem;
+  background: #ffffffd9;
+  border: 1px solid var(--line);
+  border-radius: 0.7rem;
+}
+.page summary {
+  cursor: pointer;
+}
+.list {
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 0.7rem 0;
+}
+.list small {
+  display: block;
+}
+.list li > span {
+  font-weight: 700;
+}
+.filters {
+  display: flex;
+  align-items: end;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+.filters label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 700;
+}
+.filters select {
+  padding: 0.5em;
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: white;
+  color: inherit;
+}
+.cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+.cards p {
+  margin: 0.5rem 0;
+}

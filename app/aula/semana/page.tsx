@@ -63,6 +63,9 @@ export default async function WeekPage({
         <Link href={"/aula?" + new URLSearchParams({ espacio, perfil })}>
           ← Volver al perfil
         </Link>
+        <Link href={"/aula/ruta?" + new URLSearchParams({ espacio, perfil })}>
+          Ruta individual y próxima lectura
+        </Link>
       </nav>
       <header className={styles.header}>
         <h1>La semana de {report.alias}</h1>
@@ -199,6 +202,11 @@ export default async function WeekPage({
                 </div>
               </dl>
               {row.target && <p>Meta acordada: {row.target}</p>}
+              {row.minutes !== undefined && (
+                <p>
+                  Tiempo de lectura observado por el adulto: {row.minutes} min.
+                </p>
+              )}
               {row.observations.length > 0 && (
                 <ul>
                   {row.observations.map((o) => (

@@ -21,6 +21,7 @@ export function verifyDatabase(file) {
     if (version >= 2)
       required.push("workspaces", "workspace_members", "learning_profiles");
     if (version >= 3) required.push("workspace_pilots");
+    if (version >= 5) required.push("platform_operators");
     if (
       db.prepare("PRAGMA application_id").get().application_id !==
         applicationId ||

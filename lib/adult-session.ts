@@ -51,14 +51,17 @@ export async function getAdultSession() {
 export async function startAdultSession(config: AuthConfig, token: string) {
   const store = await cookies();
   const settings = cookieSettings(config.appOrigin);
-  store.set({
-    ...settings,
-    name: settings.secure
-      ? "__Host-leecontigo-estudiante"
-      : "leecontigo-estudiante",
-    value: "",
-    maxAge: 0,
-  });
+  const childCookie = settings.secure
+    ? "__Host-leecontigo-estudiante"
+    : "leecontigo-estudiante";
+  const studentToken = store.get(childCookie)?.value;
+  if (validSessionToken(studentToken))
+    await callIdentity(config, "learning", {
+      operation: "student-logout",
+      input: {},
+      studentToken,
+    });
+  store.set({ ...settings, name: childCookie, value: "", maxAge: 0 });
   store.set({
     ...cookieSettings(config.appOrigin),
     value: token,

@@ -102,7 +102,9 @@ export function MaterialLibrary({
                     ? "Mi material"
                     : item.origin === "workspace"
                       ? "Del equipo"
-                      : "Sin autor registrado"}
+                      : item.origin === "editorial"
+                        ? "Colección original de LeeContigo"
+                        : "Sin autor registrado"}
                 </small>
               </li>
             ))}

@@ -29,24 +29,40 @@ try {
   if (!(
     (args.length === 1 && ["invite", "recover"].includes(action)) ||
     (args.length === 2 &&
-      ["erase", "revoke-restored", "correct-email"].includes(action) &&
+      [
+        "erase",
+        "revoke-restored",
+        "correct-email",
+        "grant-operator",
+        "revoke-operator",
+      ].includes(action) &&
       args[1] === "--confirm")
   )) {
     throw new Error(
-      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm | correct-email --confirm | revoke-restored --confirm",
+      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | revoke-restored --confirm",
     );
   }
   process.umask(0o077);
-  if (action === "correct-email" && process.stdin.isTTY)
+  if (
+    ["correct-email", "grant-operator", "revoke-operator"].includes(action) &&
+    process.stdin.isTTY
+  )
     throw new Error(
-      "Uso: correct-email --confirm recibe un objeto JSON por entrada estándar.",
+      "Uso: esta operación recibe un objeto JSON por entrada estándar.",
     );
   const address = action === "revoke-restored" ? null : await readEmail();
   const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
   try {
     if (action === "revoke-restored") accounts.revokeRestoredAccess();
     else if (action === "erase") accounts.erase(address);
-    else if (action === "correct-email") {
+    else if (action === "grant-operator" || action === "revoke-operator") {
+      const change = JSON.parse(address);
+      accounts.setOperator(
+        change.email,
+        action === "grant-operator",
+        change.operator,
+      );
+    } else if (action === "correct-email") {
       const pair = JSON.parse(address);
       accounts.correctEmail(pair.previous, pair.next);
     } else process.stdout.write(accounts.issue(action, address) + "\n");

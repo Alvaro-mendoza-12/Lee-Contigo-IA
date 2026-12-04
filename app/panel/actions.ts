@@ -60,6 +60,7 @@ export async function panelAction(
     return { message: "Invitación enviada al correo de la persona adulta." };
   }
   const workspaceId = result.workspaceId ?? input.workspaceId;
+  if (operation === "accept") redirect("/acceso?espacio=" + encodeURIComponent(workspaceId));
   redirect(
     "/panel?espacio=" + encodeURIComponent(workspaceId) + "&hecho=" + operation,
   );

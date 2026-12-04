@@ -5,10 +5,13 @@ import { releaseInfo } from "@/lib/release";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const report = await readFile(
-    path.join(process.cwd(), "docs", "cierre-beta-1.0.md"),
-    "utf8",
+  const [current, previous] = await Promise.all(
+    ["evolucion-plataforma.md", "cierre-beta-1.0.md"].map((file) =>
+      readFile(path.join(process.cwd(), "docs", file), "utf8"),
+    ),
   );
+  const report =
+    current + "\n\n---\n\n# Anexo histórico · Entrega 1.0\n\n" + previous;
   const { commit } = releaseInfo();
   const repo = "https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA";
   const base = repo + "/blob/" + (commit ?? "preproducci%C3%B3n") + "/docs/";
@@ -24,7 +27,7 @@ export async function GET() {
       "Cache-Control": "no-store",
       "Content-Type": "text/markdown; charset=utf-8",
       "Content-Disposition":
-        'attachment; filename="LeeContigo-Beta-1.0-informe-final.md"',
+        'attachment; filename="LeeContigo-Beta-1.1-informe-final.md"',
       "X-Content-Type-Options": "nosniff",
     },
   });

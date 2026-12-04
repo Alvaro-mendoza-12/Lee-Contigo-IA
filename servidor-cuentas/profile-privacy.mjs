@@ -13,7 +13,18 @@ export function initializeProfilePrivacy(db) {
 export function exportProfile(db, profile, workspaceId) {
   const profileId = profile.id;
   return {
-    version: 1,
+    version: 2,
+    readingPreferences:
+      db
+        .prepare(
+          "SELECT interest,focus,age_band AS ageBand FROM reading_path_preferences WHERE profile_id=?",
+        )
+        .get(profileId) ?? null,
+    observedMinutes: db
+      .prepare(
+        "SELECT week_id AS week,minutes FROM reading_path_minutes WHERE profile_id=? ORDER BY week_id",
+      )
+      .all(profileId),
     profile: {
       alias: profile.alias,
       level: profile.level,
@@ -23,8 +34,9 @@ export function exportProfile(db, profile, workspaceId) {
     activities: db
       .prepare(
         `
-      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt
+      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS catalogActivity
       FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
+      LEFT JOIN reading_path_materials c ON c.material_id=m.id
       WHERE t.profile_id=? AND m.workspace_id=? ORDER BY t.rowid
     `,
       )

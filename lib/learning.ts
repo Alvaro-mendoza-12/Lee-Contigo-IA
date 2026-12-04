@@ -38,7 +38,7 @@ export type MaterialSummary = {
   id: string;
   title: string;
   level: Stage;
-  origin: "mine" | "workspace" | "unattributed";
+  origin: "mine" | "workspace" | "unattributed" | "editorial";
 };
 export type LibraryMaterial = Omit<MaterialSummary, "origin"> & {
   passage: string;
@@ -72,6 +72,13 @@ export type ChildWork = {
   activity:
     | (ChildTask & {
         passage: string;
+        guide?: {
+          skill: string;
+          genre: string;
+          word: string;
+          meaning: string;
+          extension: string;
+        } | null;
         question: string;
         choices: string[];
         hint: string | null;

@@ -1,0 +1,105 @@
+.intro {
+  margin: 1rem 0 1.3rem;
+  padding: clamp(1.5rem, 4vw, 3rem);
+  background: #f4f2dd;
+  border: 1px solid #d8d8be;
+  border-radius: 1.35rem;
+  color: #183c33;
+}
+.intro .place {
+  color: #37553b;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.intro h1 {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  line-height: 1.02;
+  font-size: clamp(2.5rem, 6vw, 4.6rem);
+  letter-spacing: -0.045em;
+  margin: 0.5rem 0 0.9rem;
+}
+.intro > p,
+.capacity p {
+  max-width: 65ch;
+}
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem 1.4rem;
+}
+.offers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.offer {
+  border: 1px solid #c7d6ca;
+  border-radius: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.7rem);
+  background: white;
+  color: #183c33;
+}
+.offer h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.32rem;
+}
+.offer ul {
+  padding-left: 1.2rem;
+  margin: 0.9rem 0;
+}
+.offer li {
+  margin-bottom: 0.45rem;
+}
+.offer .when {
+  border-top: 1px solid #d9e0d8;
+  padding-top: 0.85rem;
+  font-size: 0.92rem;
+}
+.capacity {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 1.6rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: 1rem;
+  border: 1px solid #d1dfd8;
+  background: #eff5ed;
+  margin: 1.15rem 0;
+}
+.capacity h2 {
+  margin: 0;
+  line-height: 1.2;
+}
+.capacity table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  background: white;
+  color: #193f31;
+}
+.capacity caption {
+  text-align: left;
+  font-weight: 800;
+  padding: 0 0 0.5rem;
+}
+.capacity td,
+.capacity th {
+  padding: 0.55rem 0.6rem;
+  text-align: right;
+  border-bottom: 1px solid #c7d5ca;
+}
+.capacity th:first-child {
+  text-align: left;
+}
+@media (max-width: 760px) {
+  .offers,
+  .capacity {
+    grid-template-columns: 1fr;
+  }
+  .actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

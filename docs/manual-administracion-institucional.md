@@ -2,6 +2,10 @@
 
 La persona titular del espacio escolar gestiona las plazas, el equipo y los grupos. La cuenta de cada docente está vinculada a su correo adulto. Los perfiles lectores del piloto deben ser ficticios.
 
+## Revisar el colegio
+
+El acceso de titular lleva a **Administración del colegio**. Si hay varios espacios, primero elige la institución. En **Actividad del colegio** se ven las plazas ocupadas, docentes que ya aceptaron y grupos. La tabla indica cuántas tareas terminaron los lectores activos de cada grupo sobre las asignadas. Usa **Descargar participación por lector (CSV)** para el detalle autorizado y **Gestionar equipo** para las invitaciones.
+
 ## Plazas e invitaciones
 
 1. Entra con tu cuenta, crea un espacio de tipo **Colegio** y verifica su nombre en **Mi espacio lector**. Solicita las plazas al equipo del piloto desde ese espacio. Revisa cupo concedido, ocupación y fecha de vencimiento. [Abrir mi cuenta](https://lee-contigo-ia-tau.vercel.app/cuenta)

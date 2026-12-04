@@ -1,0 +1,202 @@
+import { BookOpen, Clock3, Flag, Sprout } from "lucide-react";
+import { stages } from "@/lib/learning";
+import {
+  individualPath,
+  outcome,
+  skillTitle,
+  type PathReport,
+  type CatalogItem,
+} from "@/lib/reader-path";
+import {
+  modeNames,
+  pathwayCatalog,
+} from "@/servidor-cuentas/pathway-catalog.mjs";
+import type { ReactNode } from "react";
+import styles from "./ruta.module.css";
+
+export function ActivityPreview({
+  item,
+  children,
+}: {
+  item: CatalogItem;
+  children?: ReactNode;
+}) {
+  return (
+    <details className={styles.preview}>
+      <summary>Revisar «{item.title}»</summary>
+      <p>{item.passage}</p>
+      <strong>{item.question}</strong>
+      <ol>
+        {item.choices.map((choice: string, i: number) => (
+          <li key={choice}>
+            {choice}
+            {i === item.correct ? " · respuesta esperada" : ""}
+          </li>
+        ))}
+      </ol>
+      <p>
+        <b>Pista para el segundo intento.</b> {item.hint}
+      </p>
+      <p>
+        <b>Después de leer.</b> {item.extension}
+      </p>
+      {children}
+    </details>
+  );
+}
+export function PathOverview({
+  report,
+  assign,
+}: {
+  report: PathReport;
+  assign?: (item: CatalogItem) => ReactNode;
+}) {
+  const { signal, signals, next, basis, support } = individualPath(report);
+  const observation = report.observation;
+  const observedLabels: Record<string, string> = {
+    sonidos: "Sonidos y sílabas",
+    vocabulario: "Vocabulario",
+    evidencia: "Explicar con evidencia",
+  };
+  return (
+    <>
+      <header className={styles.header}>
+        <div>
+          <Sprout aria-hidden="true" />
+          <h1>La ruta de {report.alias}</h1>
+          <p>
+            {stages[report.level].name} ·{" "}
+            {report.preferences.interest
+              ? "Interés elegido: " + report.preferences.interest
+              : "Interés por elegir"}
+          </p>
+        </div>
+      </header>
+      <div className={styles.metrics}>
+        <div>
+          <Flag aria-hidden="true" />
+          <strong>{report.target ?? "Sin meta"}</strong>
+          <span>Actividades previstas esta semana</span>
+        </div>
+        <div>
+          <Clock3 aria-hidden="true" />
+          <strong>
+            {report.minutes === null ? "Sin registro" : report.minutes + " min"}
+          </strong>
+          <span>Lectura observada por el adulto esta semana</span>
+        </div>
+        <div>
+          <BookOpen aria-hidden="true" />
+          <strong>
+            {report.preferences.focus === signal.skill
+              ? skillTitle(signal.skill)
+              : "Según las respuestas"}
+          </strong>
+          <span>Objetivo de práctica acordado</span>
+        </div>
+      </div>
+      <section className={styles.recommend}>
+        <h2>Próxima práctica</h2>
+        <p className={styles.subtitle}>
+          {skillTitle(signal.skill)} · {modeNames[signal.mode]}
+        </p>
+        <p>{basis}</p>
+        {next ? (
+          <>
+            <h3>{next.title}</h3>
+            <p>
+              {next.genre} · {next.topic} ·{" "}
+              {modeNames[next.mode as keyof typeof modeNames]}
+            </p>
+            <p>
+              <b>Al acompañar.</b> {support} {next.extension}
+            </p>
+            <ActivityPreview item={next}>{assign?.(next)}</ActivityPreview>
+          </>
+        ) : (
+          <p>
+            Ya se asignaron o retiraron las lecturas disponibles para esta
+            práctica. Revisa una lectura anterior con otra pregunta o prepara un
+            fragmento nuevo para esta habilidad en el aula.
+          </p>
+        )}
+      </section>
+      <section className={styles.panel}>
+        <h2>Lo que muestran las respuestas</h2>
+        <p>
+          Se consideran hasta tres textos originales distintos por habilidad de
+          los últimos 28 días. Las pistas y las conversaciones orientan la
+          próxima práctica. El adulto decide el nivel.
+        </p>
+        <div className={styles.signals}>
+          {signals.map((s) => (
+            <div key={s.skill}>
+              <h3>{skillTitle(s.skill)}</h3>
+              <p>
+                {s.recent.length
+                  ? s.alone +
+                    " al primer intento · " +
+                    s.helped +
+                    " con pista o por conversar"
+                  : "Aún sin respuestas recientes"}
+              </p>
+            </div>
+          ))}
+        </div>
+        {observation && (
+          <p>
+            <b>Observación del adulto.</b>{" "}
+            {observedLabels[observation.skill] ?? observation.skill}, semana del{" "}
+            {observation.week}.{" "}
+            {observation.support === "juntos"
+              ? "Lo practicaron con ayuda."
+              : "Lo explicó por su cuenta."}
+          </p>
+        )}
+      </section>
+      <section className={styles.panel}>
+        <h2>Historial del lector</h2>
+        {report.history.length ? (
+          <>
+            <p>
+              Hasta 20 actividades vigentes del aula. Los textos propios del
+              adulto conservan el resultado de su pregunta y se muestran sin una
+              habilidad editorial atribuida.
+            </p>
+            <ul className={styles.list}>
+              {report.history.map((row) => (
+                <li key={row.id}>
+                  <div>
+                    <strong>{row.title}</strong>
+                    <small>
+                      {row.key
+                        ? skillTitle(
+                            pathwayCatalog.find((a) => a.key === row.key)
+                              ?.skill ?? "",
+                          )
+                        : "Material del adulto"}
+                      {row.completedAt
+                        ? " · " +
+                          new Intl.DateTimeFormat("es-PE", {
+                            day: "numeric",
+                            month: "short",
+                            timeZone: "America/Lima",
+                          }).format(row.completedAt)
+                        : ""}
+                    </small>
+                  </div>
+                  <span>{outcome(row)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p>
+            Todavía no hay actividades en este perfil. Revisa una lectura y
+            asígnala para empezar.
+          </p>
+        )}
+      </section>
+    </>
+  );
+}

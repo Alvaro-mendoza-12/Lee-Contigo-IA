@@ -102,18 +102,13 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
     page.getByText("¡Lo descubriste!", { exact: true }),
   ).toBeVisible();
   await page.goto(reportUrl);
-  await expect(
-    page.getByRole("heading", { name: "Entra con tu cuenta de adulto" }),
-  ).toBeVisible();
-  await page.goto("/cuenta");
+  await expect(page).toHaveURL(/\/cuenta$/);
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page
     .getByLabel("Contraseña", { exact: true })
     .fill("frase de prueba solo local");
   await page.getByRole("button", { name: "Iniciar sesión" }).click();
-  await expect(
-    page.getByRole("button", { name: "Cerrar sesión" }),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/\/aula\?espacio=/);
   await page.goto(reportUrl);
   await expect(
     page.getByText("Resolvió la pregunta con pista", { exact: true }),

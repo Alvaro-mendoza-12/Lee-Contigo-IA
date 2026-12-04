@@ -20,6 +20,11 @@ import {
 } from "./learning.mjs";
 import { accountMailer } from "./mail.mjs";
 import { initializeProfilePrivacy } from "./profile-privacy.mjs";
+import { initializePathway } from "./pathway.mjs";
+import {
+  initializeOperators,
+  createWorkspaceAccess,
+} from "./workspace-access.mjs";
 
 const derive = promisify(scrypt);
 const kdf = { N: 32768, r: 8, p: 3, maxmem: 48 * 1024 * 1024 };
@@ -69,7 +74,13 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 4) return;
+    if (marker === appId && version === 5) return;
+    function upgradeAccess() {
+      initializeOperators(db);
+      initializePathway(db);
+      db.exec("PRAGMA user_version = 5");
+    }
+    if (marker === appId && version === 4) return upgradeAccess();
     if (marker === appId && (version === 3 || version === 2)) {
       if (version === 2) migrateLearningLibrary(db);
       initializePilots(db);
@@ -78,14 +89,14 @@ function initialize(db) {
       db.exec(
         "DELETE FROM workspace_invitations WHERE workspace_id IN (SELECT workspace_id FROM workspace_access_terms)",
       );
-      db.exec("PRAGMA user_version = 4");
+      upgradeAccess();
       return;
     }
     if (marker === appId && version === 1) {
       initializeWorkspaces(db);
       initializeLearning(db);
       initializeProfilePrivacy(db);
-      db.exec("PRAGMA user_version = 4");
+      upgradeAccess();
       return;
     }
     if (
@@ -120,7 +131,7 @@ function initialize(db) {
     initializeWorkspaces(db);
     initializeLearning(db);
     initializeProfilePrivacy(db);
-    db.exec("PRAGMA user_version = 4");
+    upgradeAccess();
   });
   db.exec("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON");
 }
@@ -138,6 +149,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
   let hashing = 0;
   const commercial = createWorkspaces(db, now, (fn) => transaction(db, fn));
   const learning = createLearning(db, now, commercial);
+  const access = createWorkspaceAccess(db, now);
   const account = db.prepare(
     "SELECT id,salt,password_hash FROM accounts WHERE email=?",
   );
@@ -335,6 +347,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         current.id,
       );
       db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
+      access.setOperator(current.id, false, "RECOVERY");
       return null;
     });
   }
@@ -373,6 +386,41 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       });
       if (action === "learning")
         return learning.adult(subject, body.operation, body.input);
+      if (
+        [
+          "destinations",
+          "operator-overview",
+          "account-settings",
+          "close-other-sessions",
+        ].includes(body.operation)
+      ) {
+        const input = body.input ?? {};
+        if (
+          typeof input !== "object" ||
+          Array.isArray(input) ||
+          Object.keys(input).length
+        )
+          throw new IdentityError(400, "invalid_input");
+        if (body.operation === "destinations")
+          return access.destinations(subject);
+        if (body.operation === "operator-overview")
+          return overview(subject, body.sessionToken);
+        const activeSession = digest(body.sessionToken);
+        if (body.operation === "close-other-sessions") {
+          db.prepare("DELETE FROM sessions WHERE subject=? AND digest<>?").run(
+            subject,
+            activeSession,
+          );
+          return { ok: true };
+        }
+        return db
+          .prepare(
+            `SELECT a.email,s.expires_at AS expiresAt,
+          (SELECT COUNT(*) FROM sessions other WHERE other.subject=a.id AND other.expires_at>?) AS activeSessions
+          FROM accounts a JOIN sessions s ON s.subject=a.id WHERE a.id=? AND s.digest=?`,
+          )
+          .get(now(), subject, activeSession);
+      }
       if (body.operation === "export-account") {
         return transaction(db, () => ({
           version: 1,
@@ -471,11 +519,12 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         current.id,
       );
       db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
+      access.setOperator(current.id, false, "EMAIL_CHANGE");
     });
   }
   function revokeRestoredAccess() {
     return transaction(db, () => {
-      db.exec(`DELETE FROM sessions; DELETE FROM codes;
+      db.exec(`DELETE FROM platform_operators; DELETE FROM sessions; DELETE FROM codes;
         DELETE FROM enrollment_codes; DELETE FROM workspace_invitations;
         UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
         WHERE entry_hash IS NOT NULL OR entry_until IS NOT NULL OR session_hash IS NOT NULL OR session_until IS NOT NULL;`);
@@ -500,8 +549,19 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     FROM workspace_orders WHERE status='paid' ORDER BY paid_at,id`,
       )
       .all();
-  function overview() {
+  function overview(subject, sessionToken) {
     return transaction(db, () => {
+      if (subject !== undefined) {
+        access.requireOperator(subject);
+        if (
+          !db
+            .prepare(
+              "SELECT 1 FROM sessions WHERE subject=? AND digest=? AND expires_at>?",
+            )
+            .get(subject, digest(sessionToken), now())
+        )
+          throw new IdentityError(401, "invalid_credentials");
+      }
       const asOf = now();
       const workspaces = { family: 0, school: 0 };
       for (const r of db
@@ -538,6 +598,15 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     issue,
     erase,
     correctEmail,
+    setOperator(address, enable, operator) {
+      return transaction(db, () =>
+        access.setOperator(
+          account.get(normalizeEmail(address))?.id,
+          enable,
+          operator,
+        ),
+      );
+    },
     revokeRestoredAccess,
     prune,
     setSuspension: commercial.setSuspension,

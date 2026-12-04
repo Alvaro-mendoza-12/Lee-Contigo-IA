@@ -46,6 +46,8 @@ Los precios anteriores son ofertas publicadas por sus titulares. Faltan facturas
 
 ## Oferta, precio y licencias
 
+La presentación para familias y colegios ilustra el recorrido con ejemplos ficticios. La comparación actualizada del mercado y la cuenta por 25, 50 o 100 plazas explican el precio y los límites del caso de negocio. [Matriz de valor y guion de demostración](valor-y-demostracion.md)
+
 Los tres precios peruanos son **importes totales de referencia para la simulación y para evaluar una futura oferta**. La lectura pública y las licencias del piloto son gratuitas. En un eventual contrato de pago, los períodos serían un mes o un año por aniversario. El estudio inicial valoraba cuatro semanas por aula antes de impuestos. El catálogo especifica unidades, límites y moneda en céntimos. [Catálogo de referencia](../servidor-cuentas/offers.json) · [Piloto anterior](mercado-beta.md)
 
 | Contratación | Unidad, beneficio y precio total propuesto en Perú | Motivo y límite comercial |

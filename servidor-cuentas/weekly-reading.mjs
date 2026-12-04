@@ -20,7 +20,16 @@ export function readingWeek(timestamp) {
   };
 }
 
+export function initializeObservedMinutes(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS reading_path_minutes (
+    profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
+    week_id TEXT NOT NULL,minutes INTEGER NOT NULL CHECK(minutes BETWEEN 1 AND 600),
+    PRIMARY KEY(profile_id,week_id)
+  ) STRICT;`);
+}
+
 export function initializeWeeklyReading(db) {
+  initializeObservedMinutes(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS reading_week_targets (
       profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
@@ -99,6 +108,14 @@ export function weeklyReading(
     observations: [],
   }));
   const byWeek = new Map(weeks.map((row) => [row.id, row]));
+  for (const row of db
+    .prepare(
+      "SELECT week_id,minutes FROM reading_path_minutes WHERE profile_id=? AND week_id BETWEEN ? AND ?",
+    )
+    .all(profile.id, weeks[3].id, current.id)) {
+    const record = byWeek.get(row.week_id);
+    if (record) record.minutes = row.minutes;
+  }
   const earliest = current.start - 3 * week;
   const results = db
     .prepare(

@@ -4,6 +4,8 @@
 
 ## Manual del superadministrador
 
+El panel web `/operacion` presenta agregados a las cuentas adultas expresamente designadas. La migración v4 a v5 verifica que la lista de operadores se inicia vacía. Una restauración con `revoke-restored` elimina las designaciones para que el operador reaplique únicamente las vigentes. [Designar, auditar y revocar accesos](../accesos-por-rol.md)
+
 1. Confirma la petición por el canal adulto del centro o familia y verifica la representación del solicitante. Copia el identificador de espacio que la persona envía desde su panel. Para una invitación o recuperación usa la CLI de cuentas y entrega el código por el canal adulto verificado. El operador nunca necesita la contraseña del solicitante. [Cuentas e invitaciones](../cuentas-beta.md)
 2. Concede las plazas y el vencimiento autorizados mediante la CLI `billing.mjs`. Registra la referencia operativa y el operador. Consulta la concesión y el evento resultante. Comprueba quién conserva los permisos tras una transferencia, revocación o suspensión. [Licencias y roles](../operacion-licencias.md)
 3. Para un incidente de acceso, suspende solo el espacio afectado cuando corresponda. Para corregir una cuenta o tramitar una baja, sigue el procedimiento de privacidad, documenta quién lo autorizó y conserva aparte la constancia de cambios que deban reaplicarse al restaurar. Los procedimientos de prueba emplean cuentas y alumnos ficticios. [Derechos y tratamiento de datos](../privacidad-empresarial.md)
