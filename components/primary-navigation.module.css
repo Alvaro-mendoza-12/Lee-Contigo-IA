@@ -20,8 +20,23 @@
   background: var(--sage);
 }
 
-:global(.header-inner):has(> .profile) > nav {
-  margin-inline-start: auto;
+:global(.site-header .header-inner):has(> .profile) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: clamp(6px, 1.5vw, 18px);
+}
+
+:global(.site-header .header-inner):has(> .profile) > nav {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  justify-self: end;
+  justify-content: flex-end;
+}
+
+:global(.site-header .header-inner):has(> .profile) > nav a {
+  flex: 0 1 auto;
+  min-width: 44px;
 }
 
 @media (max-width: 760px) {
@@ -35,11 +50,11 @@
 }
 
 @media (max-width: 440px) {
-  :global(.site-header) :global(.header-inner):has(> .profile) {
-    gap: 6px;
+  :global(.site-header .header-inner):has(> .profile) > nav {
+    gap: 4px;
   }
 
-  :global(.header-inner):has(> .profile) > :global(.commercial-nav) a {
+  :global(.site-header .header-inner):has(> .profile) > nav a {
     font-size: 11px;
     padding-inline: 5px;
   }
