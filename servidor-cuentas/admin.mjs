@@ -26,6 +26,7 @@ async function readEmail() {
 try {
   const args = process.argv.slice(2);
   const action = args[0];
+  const schoolActions = new Map([["approve-school-consent", "approve"], ["issue-school-consent", "issue"], ["suspend-school-consent", "suspend"]]);
   if (!(
     (args.length === 1 &&
       ["invite", "recover", "verify-mailbox"].includes(action)) ||
@@ -39,11 +40,11 @@ try {
         "release-unverified",
         "recover-with-key",
         "issue-parent-consent",
-      ].includes(action) &&
+      ].concat([...schoolActions.keys()]).includes(action) &&
       args[1] === "--confirm")
   )) {
     throw new Error(
-      "Uso: node servidor-cuentas/admin.mjs invite | recover | verify-mailbox | recover-with-key --confirm | release-unverified --confirm | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | issue-parent-consent --confirm | revoke-restored --confirm",
+      "Uso: node servidor-cuentas/admin.mjs invite | recover | verify-mailbox | recover-with-key --confirm | release-unverified --confirm | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | issue-parent-consent --confirm | approve-school-consent --confirm | issue-school-consent --confirm | suspend-school-consent --confirm | revoke-restored --confirm",
     );
   }
   process.umask(0o077);
@@ -55,7 +56,7 @@ try {
       "release-unverified",
       "recover-with-key",
       "issue-parent-consent",
-    ].includes(action) &&
+    ].concat([...schoolActions.keys()]).includes(action) &&
     process.stdin.isTTY
   )
     throw new Error(
@@ -73,6 +74,10 @@ try {
       accounts.reclaimUnverified(JSON.parse(address));
     else if (action === "issue-parent-consent")
       process.stdout.write(accounts.issueParentConsent(JSON.parse(address)) + "\n");
+    else if (schoolActions.has(action)) {
+      const result = accounts.manageSchoolConsent(schoolActions.get(action), JSON.parse(address));
+      process.stdout.write((typeof result === "string" ? result : JSON.stringify(result)) + "\n");
+    }
     else if (action === "erase") accounts.erase(address);
     else if (action === "grant-operator" || action === "revoke-operator") {
       const change = JSON.parse(address);

@@ -99,7 +99,8 @@ export default function Privacy() {
             confirma ese uso y queda constancia de la declaración y su fecha. Un
             perfil antiguo requiere revisión del titular antes de volver a
             practicar. Esta declaración sirve para la prueba técnica. La
-            incorporación de expedientes reales requiere otra autorización.
+            incorporación de expedientes reales requiere otra autorización.{" "}
+            <Link href="/privacidad/colegios">Consultar el proceso y el aviso escolar</Link>.
           </p>
           <p>
             Cuando un adulto crea un espacio con licencia, el servidor guarda

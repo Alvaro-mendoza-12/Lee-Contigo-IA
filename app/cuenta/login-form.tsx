@@ -44,7 +44,7 @@ export function AccountForm({
   mode: AccountMode;
   invited?: boolean;
   initialKind?: AccountKind;
-  destination?: "biblioteca" | "verificar" | "espacio";
+  destination?: "biblioteca" | "verificar" | "espacio" | "consentimiento-escolar";
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
@@ -59,7 +59,7 @@ export function AccountForm({
         onSubmit={() => setPasswordVisible(false)}
       >
         <input type="hidden" name="mode" value={mode} />
-        {destination && mode !== "register" && (
+        {destination && (mode !== "register" || destination === "consentimiento-escolar") && (
           <input type="hidden" name="destino" value={destination} />
         )}
         {mode === "register" && (

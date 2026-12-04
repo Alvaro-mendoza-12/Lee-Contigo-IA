@@ -54,8 +54,10 @@ export function createWorkspaceAccess(db, now, commercial) {
           .prepare("DELETE FROM platform_operators WHERE subject=?")
           .run(subject);
     if (result.changes) {
-      if (!enable)
+      if (!enable) {
         db.prepare("DELETE FROM parent_consent_codes WHERE reviewer=?").run(subject);
+        db.prepare("DELETE FROM school_consent_codes WHERE reviewer=?").run(subject);
+      }
       db.prepare("DELETE FROM sessions WHERE subject=?").run(subject);
       db.prepare(
         "INSERT INTO workspace_events(workspace_id,created_at,action,actor,target) VALUES(NULL,?,?,?,?)",

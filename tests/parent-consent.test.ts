@@ -5,19 +5,27 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { parentConsentVersion } from "../servidor-cuentas/parent-consent-policy.mjs";
+import {
+  parentConsentVersion,
+  schoolConsentVersion,
+} from "../servidor-cuentas/parent-consent-policy.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 
 const localPassword = "Contraseña inventada para el ensayo";
 const day = 24 * 60 * 60_000;
 
-async function fixture(t: TestContext, realReadersEnabled: boolean) {
+async function fixture(
+  t: TestContext,
+  realReadersEnabled: boolean,
+  schoolReadersEnabled = false,
+) {
   const folder = await mkdtemp(path.join(tmpdir(), "lee-consentimiento-"));
   const file = path.join(folder, "ensayo.sqlite");
   let timestamp = Date.UTC(2026, 11, 4, 12);
   const service = openAccounts(file, () => timestamp, null, {
     realReadersEnabled,
+    schoolReadersEnabled,
   });
   t.after(async () => {
     service.close();
@@ -119,6 +127,153 @@ test("sin habilitar el piloto real la consola y el aula conservan solo la prueba
         synthetic: true,
       })
     ).id,
+  );
+});
+
+test("el colegio habilitado recibe autorización directa del tutor, aísla al docente y respeta la retirada", async (t) => {
+  const f = await fixture(t, false, true);
+  const school = await f.account("colegio", "school");
+  const outsider = await f.account("otro", "school");
+  const reviewer = await f.account("operador");
+  const guardian = await f.account("tutor");
+  const teacher = await f.account("docente");
+  f.service.setOperator(reviewer.email, true, "QA");
+  const schoolOp = (operation: string, input = {}) =>
+    f.adult(school.sessionToken, school.workspaceId, operation, input);
+  const guardianOp = (operation: string, input = {}) =>
+    f.adult(guardian.sessionToken, school.workspaceId, operation, input);
+  const teacherOp = (operation: string, input = {}) =>
+    f.adult(teacher.sessionToken, school.workspaceId, operation, input);
+  const admin = (operation: string, input: object) =>
+    f.service.manageSchoolConsent(operation, {
+      workspaceId: school.workspaceId,
+      operatorEmail: reviewer.email,
+      ...input,
+    });
+  const invite = await f.workspace(school.sessionToken, "invite", {
+    workspaceId: school.workspaceId,
+    email: teacher.email,
+    role: "teacher",
+  });
+  await f.workspace(teacher.sessionToken, "accept", { code: invite.code });
+  const { subject: teacherId } = await f.service.execute("session", {
+    sessionToken: teacher.sessionToken,
+  });
+  const { id: groupId } = await schoolOp("group", {
+    name: "Grupo Nube",
+    course: "Lectura",
+    responsible: teacherId,
+  });
+  const otherGroup = await f.adult(
+    outsider.sessionToken,
+    outsider.workspaceId,
+    "group",
+    { name: "Otro grupo", course: "Lectura" },
+  );
+  const issue = (extra = {}) =>
+    admin("issue", {
+      parentEmail: guardian.email,
+      groupId,
+      evidenceRef: randomUUID(),
+      ...extra,
+    });
+  assert.throws(() => issue(), /school_consent_unavailable/);
+  const approval = { directorEmail: school.email, agreementRef: randomUUID() };
+  assert.throws(
+    () => admin("approve", { ...approval, operatorEmail: teacher.email }),
+    /forbidden/,
+  );
+  assert.deepEqual(admin("approve", approval), { ok: true });
+  assert.throws(() => issue({ groupId: otherGroup.id }), /invalid_input/);
+  assert.throws(
+    () => issue({ parentEmail: teacher.email }),
+    /school_consent_unavailable/,
+  );
+  const code = issue();
+  await assert.rejects(
+    teacherOp("preview-school-consent", { code }),
+    /invalid_consent_code/,
+  );
+  const review = await guardianOp("preview-school-consent", { code });
+  assert.deepEqual(review, {
+    schoolName: "Espacio ficticio colegio",
+    groupName: "Grupo Nube",
+  });
+  const form = {
+    ...review,
+    code,
+    alias: "Nube",
+    level: "inicial",
+    accepted: true,
+    version: schoolConsentVersion,
+  };
+  await assert.rejects(
+    guardianOp("accept-school-consent", { ...form, accepted: false }),
+    /parent_consent_required/,
+  );
+  await assert.rejects(
+    guardianOp("accept-school-consent", { ...form, groupName: "Otro" }),
+    /invalid_consent_code/,
+  );
+  const { id: profileId } = await guardianOp("accept-school-consent", form);
+  await assert.rejects(
+    guardianOp("accept-school-consent", form),
+    /invalid_consent_code/,
+  );
+  assert.equal((await schoolOp("dashboard")).schoolReadersEnabled, true);
+  assert.equal(
+    (await schoolOp("dashboard")).profiles[0].schoolConsent.version,
+    schoolConsentVersion,
+  );
+  const teaching = (await teacherOp("dashboard")).profiles[0];
+  assert.equal(teaching.schoolReader, true);
+  assert.equal(teaching.schoolConsent, undefined);
+  assert.equal(teaching.schoolParent, undefined);
+  await assert.rejects(teacherOp("archive", { profileId }), /forbidden/);
+  await assert.rejects(guardianOp("dashboard"), /forbidden/);
+  await assert.rejects(
+    teacherOp("export-school-consent", { profileId }),
+    /not_found/,
+  );
+  const { code: entry } = await teacherOp("entry", { profileId });
+  const { studentToken } = await f.learner(entry, "enter");
+  await f.learner(studentToken, "student-work");
+  await assert.rejects(
+    guardianOp("withdraw-school-consent", { profileId, confirm: false }),
+    /invalid_input/,
+  );
+  await guardianOp("withdraw-school-consent", { profileId, confirm: true });
+  await assert.rejects(
+    f.learner(studentToken, "student-work"),
+    /invalid_credentials/,
+  );
+  await assert.rejects(
+    schoolOp("restore", { profileId }),
+    /processing_blocked/,
+  );
+  assert.deepEqual((await teacherOp("dashboard")).profiles, []);
+  const exported = await guardianOp("export-school-consent", { profileId });
+  assert.equal(exported.profile.alias, "Nube");
+  assert.equal(typeof exported.profile.parentConsent.revokedAt, "number");
+  assert.equal(exported.profile.evidence_ref, undefined);
+  const next = issue();
+  admin("suspend", {});
+  assert.equal((await schoolOp("dashboard")).schoolReadersEnabled, false);
+  await assert.rejects(
+    guardianOp("preview-school-consent", { code: next }),
+    /invalid_consent_code/,
+  );
+  admin("approve", { ...approval, agreementRef: randomUUID() });
+  await assert.rejects(
+    schoolOp("restore", { profileId }),
+    /processing_blocked/,
+  );
+  f.service.revokeRestoredAccess();
+  const session = await f.login(school.email);
+  assert.equal(
+    (await f.adult(session, school.workspaceId, "dashboard"))
+      .schoolReadersEnabled,
+    false,
   );
 });
 

@@ -112,7 +112,7 @@ export default async function Classroom({
   const profile = data?.profiles.find((p) => p.id === query.perfil);
   const processingAllowed = profile ? allowsReaderProcessing(profile) : false;
   const restrictedRealReader = Boolean(
-    profile?.parentConsent && !processingAllowed,
+    (profile?.parentConsent || profile?.schoolReader) && !processingAllowed,
   );
   const [reportResponse, weeklyResponse] =
     profile && space && !restrictedRealReader
@@ -520,6 +520,13 @@ export default async function Classroom({
                   processingAllowed={processingAllowed}
                 />
               )}
+              {profile.schoolConsent && (
+                <section className={styles.parentStatus} aria-label="Autorización escolar">
+                  <h3>Autorización escolar</h3>
+                  <p>{profile.schoolConsent.revokedAt !== null ? "Autorización retirada o cerrada." : processingAllowed ? "Autorización vigente confirmada por su tutor." : "Acceso en pausa."}</p>
+                  <Link href="/privacidad/colegios">Consultar el aviso escolar</Link>
+                </section>
+              )}
               {!restrictedRealReader && (
                 <>
                   <Link
@@ -592,7 +599,7 @@ export default async function Classroom({
                     </label>
                   </SchoolForm>
                   {profile.syntheticDeclaredAt == null &&
-                    !profile.parentConsent && (
+                    !profile.parentConsent && !profile.schoolReader && (
                       <SchoolForm
                         space={space.id}
                         profile={profile.id}
@@ -687,7 +694,7 @@ export default async function Classroom({
                 <summary>Gestionar perfil</summary>
                 {data.active &&
                   data.role === "owner" &&
-                  !profile.parentConsent &&
+                  !profile.parentConsent && !profile.schoolReader &&
                   (family ? data.team.length > 0 : data.groups.length > 1) && (
                     <SchoolForm
                       operation="transfer"
@@ -737,7 +744,7 @@ export default async function Classroom({
                       )}
                     </SchoolForm>
                   )}
-                {(!restrictedRealReader || !profile.archived) && (
+                {(!profile.schoolReader || data.role === "owner") && (!restrictedRealReader || !profile.archived) && (
                   <SchoolForm
                     operation={profile.archived ? "restore" : "archive"}
                     space={space.id}

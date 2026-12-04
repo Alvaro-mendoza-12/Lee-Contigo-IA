@@ -31,8 +31,9 @@ export default async function AdultAccountPage({
 }) {
   const access = await readAdultAccess();
   const { accion, aviso, tipo, destino } = await searchParams;
-  const destination = destino === "biblioteca" || destino === "verificar" || destino === "espacio" ? destino : undefined;
+  const destination = destino === "biblioteca" || destino === "verificar" || destino === "espacio" || destino === "consentimiento-escolar" ? destino : undefined;
   if (destination === "espacio" && access.status === "active") redirect("/panel#unirme-a-espacio");
+  if (destination === "consentimiento-escolar" && access.status === "active") redirect("/cuenta/consentimiento-escolar");
   const invited = accion === "invitacion";
   const mode =
     accion === "alta" || invited
@@ -230,6 +231,9 @@ export default async function AdultAccountPage({
               </Link>
               <Link href="/acompanar" className="inline-link">
                 Planificar una lectura
+              </Link>
+              <Link href="/cuenta/consentimiento-escolar" className="inline-link">
+                Permisos de lectura en colegios
               </Link>
               <a href="/cuenta/datos" className="inline-link">
                 Descargar mis datos de cuenta (JSON)

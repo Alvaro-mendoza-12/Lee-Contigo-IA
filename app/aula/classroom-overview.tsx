@@ -193,6 +193,11 @@ export function ClassroomOverview({
           <BookMarked size={18} aria-hidden="true" /> Mis materiales
         </a>
         {data.active && <a href="#preparar">Asignar una lectura</a>}
+        {data.role === "owner" && (
+          <Link href="/privacidad/colegios">
+            {data.schoolReadersEnabled ? "Cómo autoriza un tutor" : "Requisitos para lectores reales"}
+          </Link>
+        )}
       </nav>
     </section>
   );

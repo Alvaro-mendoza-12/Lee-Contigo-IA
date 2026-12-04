@@ -24,6 +24,8 @@ export type ReaderParentConsent = {
 export type LearningProfile = {
   syntheticDeclaredAt?: number | null;
   parentConsent?: ReaderParentConsent | null;
+  schoolReader?: boolean;
+  schoolConsent?: ReaderParentConsent;
   processingAllowed?: boolean;
   id: string;
   alias: string;
@@ -63,6 +65,7 @@ export type Dashboard = {
   personal?: boolean;
   active: boolean;
   realReadersEnabled?: boolean;
+  schoolReadersEnabled?: boolean;
   groups: LearningGroup[];
   profiles: LearningProfile[];
   team: { subject: string; email: string }[];

@@ -79,7 +79,7 @@ export async function GET(request: Request) {
     ]);
     const names = new Map(groups.map((g) => [g.id, g.name]));
     for (const p of profiles.filter(
-      (profile) => !profile.parentConsent || allowsReaderProcessing(profile),
+      (profile) => !(profile.parentConsent || profile.schoolReader) || allowsReaderProcessing(profile),
     ))
       rows.push([
         p.alias,

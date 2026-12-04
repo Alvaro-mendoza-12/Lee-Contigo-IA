@@ -23,6 +23,7 @@ import { accountMailer } from "./mail.mjs";
 import { operatorStatus } from "./operator-status.mjs";
 import { initializeProfilePrivacy } from "./profile-privacy.mjs";
 import { createParentConsent, initializeParentConsent } from "./parent-consent.mjs";
+import { createSchoolConsent, initializeSchoolConsent } from "./school-consent.mjs";
 import {
   initializeSelfRegistration,
   createRegistrationService,
@@ -87,10 +88,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 10) return;
+    if (marker === appId && version === 11) return;
+    function upgradeSchoolConsent() {
+      initializeSchoolConsent(db);
+      db.exec("PRAGMA user_version = 11");
+    }
+    if (marker === appId && version === 10) return upgradeSchoolConsent();
     function upgradeParentConsent() {
       initializeParentConsent(db);
-      db.exec("PRAGMA user_version = 10");
+      upgradeSchoolConsent();
     }
     if (marker === appId && version === 9) return upgradeParentConsent();
     function upgradeWelcome() {
@@ -192,7 +198,10 @@ export function openAccounts(
   path,
   now = Date.now,
   deliver = accountMailer(),
-  { realReadersEnabled = process.env.LEECONTIGO_REAL_READERS_ENABLED === "1" } = {},
+  {
+    realReadersEnabled = process.env.LEECONTIGO_REAL_READERS_ENABLED === "1",
+    schoolReadersEnabled = process.env.LEECONTIGO_SCHOOL_READERS_ENABLED === "1",
+  } = {},
 ) {
   if (!path || !isAbsolute(path))
     throw new Error("Se requiere una ruta absoluta para la base propia.");
@@ -210,7 +219,8 @@ export function openAccounts(
   );
   const registrations = createRegistrationService(db, now);
   const parentConsent = createParentConsent(db, now, realReadersEnabled, registrations.hasVerifiedMailbox);
-  const learning = createLearning(db, now, commercial, parentConsent);
+  const schoolConsent = createSchoolConsent(db, now, commercial, schoolReadersEnabled, registrations.hasVerifiedMailbox);
+  const learning = createLearning(db, now, commercial, parentConsent, schoolConsent);
   const access = createWorkspaceAccess(db, now, commercial);
   const account = db.prepare(
     "SELECT id,salt,password_hash FROM accounts WHERE email=?",
@@ -236,6 +246,7 @@ export function openAccounts(
     ).run(t);
     db.prepare("DELETE FROM workspace_invitations WHERE expires_at<=?").run(t);
     db.prepare("DELETE FROM parent_consent_codes WHERE expires_at<=?").run(t);
+    db.prepare("DELETE FROM school_consent_codes WHERE expires_at<=?").run(t);
     db.prepare(
       "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL WHERE entry_until<=?",
     ).run(t);
@@ -759,6 +770,8 @@ export function openAccounts(
       commercial.forget(email, subject);
       if (subject)
         db.prepare("DELETE FROM learning_profiles WHERE id IN (SELECT profile_id FROM parent_consents WHERE parent=?)").run(subject);
+      if (subject)
+        db.prepare("DELETE FROM learning_profiles WHERE id IN (SELECT profile_id FROM school_consents WHERE parent=?)").run(subject);
       db.prepare("DELETE FROM codes WHERE email=?").run(email);
       db.prepare("DELETE FROM accounts WHERE email=?").run(email);
       for (const action of ["login", "register", "recover", "mail-to"])
@@ -791,8 +804,10 @@ export function openAccounts(
         current.id,
       );
       db.prepare("DELETE FROM parent_consent_codes WHERE parent=? OR reviewer=?").run(current.id, current.id);
+      db.prepare("DELETE FROM school_consent_codes WHERE parent=? OR reviewer=? OR workspace_id IN (SELECT workspace_id FROM school_consent_approvals WHERE director=?)").run(current.id, current.id, current.id);
       db.prepare(`UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
-        WHERE id IN (SELECT profile_id FROM parent_consents WHERE parent=?)`).run(current.id);
+        WHERE id IN (SELECT profile_id FROM parent_consents WHERE parent=? UNION SELECT profile_id FROM school_consents WHERE parent=?)
+        OR workspace_id IN (SELECT workspace_id FROM school_consent_approvals WHERE director=?)`).run(current.id, current.id, current.id);
       db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
       access.setOperator(current.id, false, "EMAIL_CHANGE");
       db.prepare(
@@ -809,6 +824,9 @@ export function openAccounts(
         WHERE entry_hash IS NOT NULL OR entry_until IS NOT NULL OR session_hash IS NOT NULL OR session_until IS NOT NULL;`);
       db.prepare("UPDATE parent_consents SET revoked_at=? WHERE revoked_at IS NULL").run(now());
       db.exec("UPDATE learning_profiles SET archived=1 WHERE id IN (SELECT profile_id FROM parent_consents)");
+      db.exec("DELETE FROM school_consent_codes");
+      for (const { workspace_id } of db.prepare("SELECT workspace_id FROM school_consent_approvals WHERE suspended_at IS NULL").all())
+        schoolConsent.suspend(workspace_id);
       db.prepare(
         "INSERT INTO workspace_events(workspace_id,created_at,action) VALUES(NULL,?,'restore_access_revoked')",
       ).run(now());
@@ -890,6 +908,26 @@ export function openAccounts(
       });
     },
     issueMailboxProof: registrations.issueProof,
+    manageSchoolConsent(operation, input) {
+      const fields = {
+        approve: ["workspaceId", "directorEmail", "operatorEmail", "agreementRef"],
+        issue: ["workspaceId", "groupId", "parentEmail", "operatorEmail", "evidenceRef"],
+        suspend: ["workspaceId", "operatorEmail"],
+      }[operation];
+      if (!fields || !input || Object.keys(input).length !== fields.length || fields.some((key) => typeof input[key] !== "string"))
+        throw new IdentityError(400, "invalid_input");
+      return transaction(db, () => {
+        const reviewer = account.get(normalizeEmail(input.operatorEmail))?.id;
+        if (!reviewer || !registrations.hasVerifiedMailbox(reviewer)) throw new IdentityError(403, "forbidden");
+        access.requireOperator(reviewer);
+        if (operation === "suspend") return schoolConsent.suspend(input.workspaceId);
+        const adult = account.get(normalizeEmail(operation === "approve" ? input.directorEmail : input.parentEmail))?.id;
+        if (!adult || adult === reviewer) throw new IdentityError(403, "forbidden");
+        return operation === "approve"
+          ? schoolConsent.approve(input.workspaceId, adult, reviewer, input.agreementRef)
+          : schoolConsent.issue(input.workspaceId, input.groupId, adult, reviewer, input.evidenceRef);
+      });
+    },
     issueParentConsent(input) {
       if (!realReadersEnabled) throw new IdentityError(403, "parent_consent_unavailable");
       const fields = ["workspaceId", "parentEmail", "operatorEmail", "evidenceRef"];

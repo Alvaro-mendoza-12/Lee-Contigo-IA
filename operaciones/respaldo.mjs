@@ -41,6 +41,7 @@ export function verifyDatabase(file) {
     if (version >= 8) required.push("account_policy_acceptances");
     if (version >= 9) required.push("account_welcomes");
     if (version >= 10) required.push("parent_consent_codes", "parent_consents");
+    if (version >= 11) required.push("school_consent_approvals", "school_consent_codes", "school_consents");
     if (
       db.prepare("PRAGMA application_id").get().application_id !==
         applicationId ||

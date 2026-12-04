@@ -13,6 +13,7 @@ import {
   createParentConsent,
   initializeParentConsent,
 } from "./parent-consent.mjs";
+import { initializeSchoolConsent } from "./school-consent.mjs";
 
 export function migrateLearningLibrary(db) {
   const columns = db
@@ -65,6 +66,7 @@ export function initializeLearning(db) {
   migrateLearningLibrary(db);
   initializeProfilePrivacy(db);
   initializeParentConsent(db);
+  initializeSchoolConsent(db);
   initializePathway(db);
 }
 
@@ -119,6 +121,7 @@ export function createLearning(
   now,
   commercial,
   parentConsent = createParentConsent(db, now, false, () => false),
+  schoolConsent = null,
 ) {
   const taskProgressColumns =
     "t.id,t.attempts,t.understood,t.completed_at AS completedAt";
@@ -143,6 +146,43 @@ export function createLearning(
   function adult(subject, operation, input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input))
       fail(400, "invalid_input");
+    if (operation === "school-consent-list") return schoolConsent.list(subject);
+    if (operation === "preview-school-consent") {
+      const { schoolName, groupName } = schoolConsent.preview(subject, input);
+      return { schoolName, groupName };
+    }
+    if (operation === "accept-school-consent")
+      return atomic(db, () =>
+        schoolConsent.accept(subject, input, text, level),
+      );
+    if (operation === "withdraw-school-consent")
+      return atomic(db, () => schoolConsent.withdraw(subject, input));
+    if (operation === "export-school-consent") {
+      const profile = schoolConsent
+        .list(subject)
+        .records.find((record) => record.id === input.profileId);
+      if (!profile) fail(404, "not_found");
+      const row = db
+        .prepare(
+          "SELECT workspace_id,level,archived FROM learning_profiles WHERE id=?",
+        )
+        .get(profile.id);
+      const { acceptedAt, revokedAt, version, ...identity } = profile;
+      return {
+        ...exportProfile(
+          db,
+          {
+            ...identity,
+            ...row,
+            syntheticDeclaredAt: null,
+            parentConsent: { acceptedAt, revokedAt, version },
+          },
+          row.workspace_id,
+        ),
+        school: identity.schoolName,
+        group: identity.groupName,
+      };
+    }
     const ws = text(input.workspaceId, 64);
     return atomic(db, () => {
       const access = commercial.access(subject, ws);
@@ -160,10 +200,13 @@ export function createLearning(
         .prepare(
           `SELECT p.id,p.alias,p.level,p.group_id AS groupId,p.guardian AS guardianId,p.archived,p.synthetic_declared_at AS syntheticDeclaredAt,
         c.version,c.accepted_at,c.revoked_at,
+        sc.profile_id IS NOT NULL AS schoolReader,sc.parent AS schoolParent,sc.agreement_ref AS agreement,
+        sc.version AS schoolVersion,sc.accepted_at AS schoolAcceptedAt,sc.revoked_at AS schoolRevokedAt,
         COUNT(t.id) AS assigned, COUNT(t.completed_at) AS finished, COALESCE(SUM(t.understood),0) AS understood
         FROM learning_profiles p LEFT JOIN learning_groups g ON g.id=p.group_id AND g.workspace_id=p.workspace_id
         LEFT JOIN learning_tasks t ON t.profile_id=p.id
         LEFT JOIN parent_consents c ON c.profile_id=p.id
+        LEFT JOIN school_consents sc ON sc.profile_id=p.id
         WHERE p.workspace_id=? AND (?=1 OR (?=1 AND g.teacher=?) OR (?=0 AND p.guardian=?))
         AND (c.profile_id IS NULL OR (?=1 AND c.parent=?))
         GROUP BY p.id ORDER BY p.alias,p.id`,
@@ -178,29 +221,82 @@ export function createLearning(
           Number(owner),
           subject,
         )
-        .map(({ version, accepted_at, revoked_at, ...profile }) => {
-          if (accepted_at === null) return profile;
-          const processingAllowed = parentConsent.canProcess(
-            { version, accepted_at, revoked_at },
-            subject,
-          );
-          return {
-            ...profile,
-            ...(!processingAllowed && {
-              assigned: 0,
-              finished: 0,
-              understood: 0,
-            }),
-            processingAllowed,
-            parentConsent: {
-              version,
-              acceptedAt: accepted_at,
-              revokedAt: revoked_at,
-            },
-          };
-        });
+        .flatMap(
+          ({
+            version,
+            accepted_at,
+            revoked_at,
+            schoolReader,
+            schoolParent,
+            agreement,
+            schoolVersion,
+            schoolAcceptedAt,
+            schoolRevokedAt,
+            ...profile
+          }) => {
+            if (schoolReader) {
+              const processingAllowed = Boolean(
+                schoolConsent?.canProcess(
+                  {
+                    parent: schoolParent,
+                    agreement_ref: agreement,
+                    version: schoolVersion,
+                    revoked_at: schoolRevokedAt,
+                  },
+                  ws,
+                ),
+              );
+              if (
+                !owner &&
+                (!processingAllowed ||
+                  !access.active ||
+                  profile.archived ||
+                  !schoolConsent?.verifiedMailbox(subject))
+              )
+                return [];
+              return [
+                {
+                  ...profile,
+                  schoolReader: true,
+                  processingAllowed,
+                  ...(!processingAllowed && {
+                    assigned: 0,
+                    finished: 0,
+                    understood: 0,
+                  }),
+                  ...(owner && {
+                    schoolConsent: {
+                      version: schoolVersion,
+                      acceptedAt: schoolAcceptedAt,
+                      revokedAt: schoolRevokedAt,
+                    },
+                  }),
+                },
+              ];
+            }
+            if (accepted_at === null) return profile;
+            const processingAllowed = parentConsent.canProcess(
+              { version, accepted_at, revoked_at },
+              subject,
+            );
+            return {
+              ...profile,
+              ...(!processingAllowed && {
+                assigned: 0,
+                finished: 0,
+                understood: 0,
+              }),
+              processingAllowed,
+              parentConsent: {
+                version,
+                acceptedAt: accepted_at,
+                revokedAt: revoked_at,
+              },
+            };
+          },
+        );
       function requireProcessing(profile) {
-        if (profile.parentConsent) {
+        if (profile.parentConsent || profile.schoolReader) {
           if (!profile.processingAllowed) fail(403, "processing_blocked");
         } else if (profile.syntheticDeclaredAt === null)
           fail(403, "synthetic_required");
@@ -217,7 +313,8 @@ export function createLearning(
       let catalogEntry;
       if (["path-report", "path-save", "path-assign"].includes(operation)) {
         const profile = getProfile();
-        if (profile.parentConsent) requireProcessing(profile);
+        if (profile.parentConsent || profile.schoolReader)
+          requireProcessing(profile);
         const editable = Boolean(
           access.active &&
           !profile.archived &&
@@ -277,7 +374,8 @@ export function createLearning(
             "UPDATE learning_profiles SET alias=? WHERE id=? AND workspace_id=?",
           ).run(text(input.alias, 32, 2), profile.id, ws);
         } else {
-          if (profile.parentConsent) fail(403, "processing_blocked");
+          if (profile.parentConsent || profile.schoolReader)
+            fail(403, "processing_blocked");
           if (input.synthetic !== true) fail(400, "synthetic_required");
           db.prepare(
             "UPDATE learning_profiles SET synthetic_declared_at=?,synthetic_declared_by=?,entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL WHERE id=? AND workspace_id=? AND synthetic_declared_at IS NULL",
@@ -294,7 +392,11 @@ export function createLearning(
       }
       if (operation === "weekly-report" || operation === "weekly-save") {
         const profile = getProfile();
-        if (profile.parentConsent || operation === "weekly-save")
+        if (
+          profile.parentConsent ||
+          profile.schoolReader ||
+          operation === "weekly-save"
+        )
           requireProcessing(profile);
         return weeklyReading(
           db,
@@ -355,6 +457,13 @@ export function createLearning(
           personal: access.personal,
           active: access.active,
           realReadersEnabled: parentConsent.canCreate(subject, access),
+          schoolReadersEnabled: Boolean(
+            school &&
+            owner &&
+            access.active &&
+            schoolConsent?.approval(ws) &&
+            schoolConsent.verifiedMailbox(subject),
+          ),
           groups,
           profiles,
           team,
@@ -370,7 +479,8 @@ export function createLearning(
       }
       if (operation === "report") {
         const profile = getProfile();
-        if (profile.parentConsent) requireProcessing(profile);
+        if (profile.parentConsent || profile.schoolReader)
+          requireProcessing(profile);
         const tasks = db
           .prepare(
             `SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt
@@ -382,6 +492,7 @@ export function createLearning(
       }
       if (operation === "archive") {
         const profile = getProfile();
+        if (profile.schoolReader && !owner) fail(403, "forbidden");
         db.prepare(
           "UPDATE learning_profiles SET archived=1, session_hash=NULL,entry_hash=NULL,session_until=NULL,entry_until=NULL WHERE id=?",
         ).run(profile.id);
@@ -402,7 +513,8 @@ export function createLearning(
       if (operation === "transfer") {
         if (!owner) fail(403, "forbidden");
         const profile = getProfile();
-        if (profile.parentConsent) fail(403, "processing_blocked");
+        if (profile.parentConsent || profile.schoolReader)
+          fail(403, "processing_blocked");
         const groupId = school ? ownGroup(input.groupId) : null;
         const guardian = school
           ? null
@@ -557,6 +669,7 @@ export function createLearning(
         const profile = getProfile();
         requireProcessing(profile);
         if (operation === "restore") {
+          if (profile.schoolReader && !owner) fail(403, "forbidden");
           if (profile.archived) {
             commercial.requireSeat(ws);
             db.prepare(
@@ -707,16 +820,28 @@ export function createLearning(
         .prepare(
           `SELECT p.id,p.workspace_id,p.alias,p.level,p.synthetic_declared_at,
         c.parent,c.version,c.accepted_at,c.revoked_at,
+        sc.parent AS schoolParent,sc.agreement_ref AS agreement,sc.version AS schoolVersion,sc.revoked_at AS schoolRevokedAt,
         EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=p.workspace_id AND m.subject=c.parent AND m.role='owner') AS parentOwnsSpace
         FROM learning_profiles p LEFT JOIN parent_consents c ON c.profile_id=p.id
+        LEFT JOIN school_consents sc ON sc.profile_id=p.id
         WHERE p.${scope}_hash=? AND p.${scope}_until>? AND p.archived=0`,
         )
         .get(hash(credential), now());
       if (!profile) fail(401, "invalid_credentials");
       if (
         profile.synthetic_declared_at === null &&
-        (!profile.parentOwnsSpace ||
-          !parentConsent.canProcess(profile, profile.parent))
+        !(profile.schoolParent
+          ? schoolConsent?.canProcess(
+              {
+                parent: profile.schoolParent,
+                agreement_ref: profile.agreement,
+                version: profile.schoolVersion,
+                revoked_at: profile.schoolRevokedAt,
+              },
+              profile.workspace_id,
+            )
+          : profile.parentOwnsSpace &&
+            parentConsent.canProcess(profile, profile.parent))
       )
         fail(401, "invalid_credentials");
       if (operation === "student-logout") {

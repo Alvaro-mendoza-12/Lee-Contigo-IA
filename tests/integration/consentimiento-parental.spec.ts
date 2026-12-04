@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { parentConsentVersion } from "../../servidor-cuentas/parent-consent-policy.mjs";
 import { confirmAdultRegistration, operator } from "./helpers/comercial";
 import { getEntry } from "./helpers/aula";
@@ -48,11 +49,129 @@ function consentOperator(command: string, fields: Record<string, string>) {
         ...process.env,
         LEECONTIGO_IDENTITY_DB: process.env.LEECONTIGO_E2E_DB,
         LEECONTIGO_REAL_READERS_ENABLED: "1",
+        LEECONTIGO_SCHOOL_READERS_ENABLED: "1",
       },
       stdio: ["pipe", "pipe", "pipe"],
     },
   ).trim();
 }
+
+test("el tutor comprueba su colegio, autoriza un lector y puede retirar su acceso desde la cuenta", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const suffix = randomUUID();
+  const parentEmail = `tutor-${suffix}@example.invalid`;
+  const directorEmail = `direccion-${suffix}@example.invalid`;
+  const operatorEmail = `operador-${suffix}@example.invalid`;
+  const director = await browser.newPage({ baseURL });
+  const reviewer = await browser.newPage({ baseURL });
+  const child = await browser.newPage({ baseURL });
+  try {
+    await page.goto("/cuenta/consentimiento-escolar");
+    await expect(page).toHaveURL(/\/cuenta\?destino=consentimiento-escolar$/);
+    const workspaceId = await register(director, "institucion", directorEmail);
+    await verify(director, directorEmail);
+    await register(reviewer, "personal", operatorEmail);
+    await verify(reviewer, operatorEmail);
+    consentOperator("grant-operator", {
+      email: operatorEmail,
+      operator: "QA-ESCOLAR",
+    });
+    const classroom = "/aula?espacio=" + workspaceId;
+    await director.goto(classroom + "&accion=grupo#crear-grupo");
+    await director
+      .getByLabel("Nombre del grupo", { exact: true })
+      .fill("Grupo Cometa");
+    await director.getByLabel("Curso", { exact: true }).fill("Lectura");
+    await director.getByRole("button", { name: "Guardar grupo" }).click();
+    await expect(
+      director.getByText("Cambio guardado.", { exact: true }),
+    ).toBeVisible();
+    const db = new DatabaseSync(process.env.LEECONTIGO_E2E_DB!, {
+      readOnly: true,
+    });
+    let groupId: string;
+    try {
+      groupId = String(
+        db
+          .prepare(
+            "SELECT id FROM learning_groups WHERE workspace_id=? AND name=?",
+          )
+          .get(workspaceId, "Grupo Cometa")?.id ?? "",
+      );
+    } finally {
+      db.close();
+    }
+    expect(groupId).not.toBe("");
+    consentOperator("approve-school-consent", {
+      workspaceId,
+      directorEmail,
+      operatorEmail,
+      agreementRef: randomUUID(),
+    });
+    await register(page, "personal", parentEmail);
+    await verify(page, parentEmail);
+    const code = consentOperator("issue-school-consent", {
+      workspaceId,
+      groupId,
+      parentEmail,
+      operatorEmail,
+      evidenceRef: randomUUID(),
+    });
+    await page.setViewportSize({ width: 320, height: 790 });
+    await page.goto("/cuenta/consentimiento-escolar");
+    await page.getByLabel("Código de autorización escolar").fill(code);
+    await page
+      .getByRole("button", { name: "Comprobar colegio y grupo" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Colegio de ensayo" }),
+    ).toBeVisible();
+    await expect(page.getByText(/Grupo: Grupo Cometa/)).toBeVisible();
+    await page.getByLabel("Alias del lector").fill("Cometa de prueba");
+    const consent = page.getByRole("checkbox", {
+      name: /Como madre, padre o tutor legal/,
+    });
+    await expect(consent).not.toBeChecked();
+    await consent.check();
+    await page
+      .getByRole("button", { name: "Autorizar y crear perfil" })
+      .click();
+    await expect(page.getByText(/Autorización registrada/)).toBeVisible();
+    const privacy = await new AxeBuilder({ page })
+      .include("#contenido")
+      .withTags(["wcag2a", "wcag2aa"])
+      .analyze();
+    expect(privacy.violations.map((v) => v.id)).toEqual([]);
+    await director.goto(classroom);
+    const entry = await getEntry(director, "Cometa de prueba");
+    await child.goto("/aprender");
+    await child.getByLabel("Código de estudiante").fill(entry);
+    await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
+    await expect(
+      child.getByRole("heading", { name: "Las lecturas de Cometa de prueba" }),
+    ).toBeVisible();
+    await page.getByText("Retirar autorización", { exact: true }).click();
+    await page
+      .getByRole("checkbox", { name: /Confirmo que quiero cerrar el acceso/ })
+      .check();
+    await page.getByRole("button", { name: "Confirmar retirada" }).click();
+    await expect(page.getByText(/Autorización retirada/)).toBeVisible();
+    await child.reload();
+    await expect(child.getByLabel("Código de estudiante")).toBeVisible();
+    const href = await page
+      .getByRole("link", { name: "Descargar expediente privado (JSON)" })
+      .getAttribute("href");
+    const response = await page.request.get(href!);
+    expect(response.status()).toBe(200);
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    expect((await response.json()).profile.alias).toBe("Cometa de prueba");
+  } finally {
+    await Promise.all([director.close(), reviewer.close(), child.close()]);
+  }
+});
 
 test("la familia consiente con código privado y puede cortar una sesión lectora vigente", async ({
   page,

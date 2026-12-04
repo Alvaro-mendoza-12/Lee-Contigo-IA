@@ -66,6 +66,7 @@ export function adultTestConfig(mode: "adult" | "mail" | "consent" = "adult") {
           LEECONTIGO_SMTP_ENABLED: "0",
           LEECONTIGO_SELF_SERVICE_MAIL: "",
           LEECONTIGO_REAL_READERS_ENABLED: consent ? "1" : "0",
+          LEECONTIGO_SCHOOL_READERS_ENABLED: consent ? "1" : "0",
           LEECONTIGO_OPERATIONS_STATUS_FILE: database + ".salud",
         },
       },

@@ -144,7 +144,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     return unavailable;
   }
   if (mode === "recover") {
-    const carryDestination = destination === "biblioteca" || destination === "verificar" || destination === "espacio";
+    const carryDestination = destination === "biblioteca" || destination === "verificar" || destination === "espacio" || destination === "consentimiento-escolar";
     redirect(
       "/cuenta?aviso=recuperada" + (carryDestination ? "&destino=" + destination : ""),
     );
@@ -157,6 +157,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return unavailable;
   await startAdultSession(config, session.sessionToken);
+  if (destination === "consentimiento-escolar") redirect("/cuenta/consentimiento-escolar");
   if (mode === "login") {
     if (destination === "biblioteca") redirect("/biblioteca");
     if (destination === "verificar") redirect("/cuenta?destino=verificar");

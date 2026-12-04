@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
-import { type Dashboard } from "@/lib/learning";
+import { allowsReaderProcessing, type Dashboard } from "@/lib/learning";
 import styles from "./panel.module.css";
 
 const setupSteps = ["Grupo", "Lector ficticio", "Primera lectura"];
@@ -15,7 +15,7 @@ export function InstitutionSetup({
   hasSeats: boolean;
 }) {
   const readers = data.profiles.filter(
-    (profile) => !profile.archived && profile.syntheticDeclaredAt != null,
+    (profile) => !profile.archived && allowsReaderProcessing(profile),
   );
   if (readers.some((profile) => profile.assigned > 0)) return null;
 
