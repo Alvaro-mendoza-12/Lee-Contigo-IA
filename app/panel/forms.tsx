@@ -11,11 +11,13 @@ export function PanelForm({
   children,
   label,
   subtle = false,
+  descriptionId,
 }: {
   operation: Operation;
   children?: ReactNode;
   label: string;
   subtle?: boolean;
+  descriptionId?: string;
 }) {
   const [result, submit, pending] = useActionState<PanelFeedback, FormData>(
     operation === "enroll"
@@ -37,6 +39,7 @@ export function PanelForm({
       {children}
       <button
         className={subtle ? styles.secondary : styles.primary}
+        aria-describedby={descriptionId}
         disabled={pending}
         type="submit"
       >

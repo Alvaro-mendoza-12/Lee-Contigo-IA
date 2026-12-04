@@ -65,8 +65,12 @@ export function ReaderTrail({
   }, [avatarKey]);
   const finished = tasks.filter((task) => task.completedAt !== null);
   const skills = new Map<string, number>();
-  for (const task of finished)
+  const vocabulary = new Map<string, string>();
+  for (const task of finished) {
     if (task.skill) skills.set(task.skill, (skills.get(task.skill) ?? 0) + 1);
+    if (task.vocabulary)
+      vocabulary.set(task.vocabulary.word, task.vocabulary.meaning);
+  }
   const begun = tasks.find(
     (task) => task.completedAt === null && task.attempts > 0,
   );
@@ -184,6 +188,19 @@ export function ReaderTrail({
                   </li>
                 ))}
               </ul>
+            </details>
+          )}
+          {vocabulary.size > 0 && (
+            <details className={`${styles.choose} ${styles.words}`}>
+              <summary>Palabras que descubrí</summary>
+              <dl>
+                {[...vocabulary].map(([word, meaning]) => (
+                  <div key={word}>
+                    <dt>{word}</dt>
+                    <dd>{meaning}</dd>
+                  </div>
+                ))}
+              </dl>
             </details>
           )}
           {next?.skill && (

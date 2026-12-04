@@ -9,6 +9,7 @@ import { createServer } from "node:tls";
 import { promisify } from "node:util";
 import { test } from "node:test";
 import { accountMailer } from "../servidor-cuentas/mail.mjs";
+import { invitationMail } from "../servidor-cuentas/mail-templates.mjs";
 
 const execute = promisify(execFile);
 const config = {
@@ -19,6 +20,71 @@ const config = {
   LEECONTIGO_SMTP_PASSWORD: "credencial-exclusiva-de-prueba",
   LEECONTIGO_SELF_SERVICE_MAIL: "1",
 };
+
+const recoveryCode = "7214567890";
+const verificationCode = "0176543210";
+const enrollmentCode = "A".repeat(43);
+const schoolCode = "B".repeat(43);
+
+function readAlternative(message: string) {
+  const boundary = message.match(
+    /^Content-Type: multipart\/alternative;\s+boundary="([^"]+)"/im,
+  )?.[1];
+  assert.ok(boundary, "Cada mensaje debe contener variantes de texto y HTML.");
+  const parts = new Map<string, string>();
+  for (const part of message.split(`--${boundary}`).slice(1, -1)) {
+    const endOfHeaders = part.indexOf("\n\n");
+    const headers = part.slice(0, endOfHeaders);
+    const body = part.slice(endOfHeaders + 2).trim();
+    const contentType = headers.match(
+      /^Content-Type: (text\/(?:plain|html));/im,
+    )?.[1];
+    assert.ok(contentType);
+    if (/^Content-Transfer-Encoding: base64$/im.test(headers)) {
+      parts.set(contentType, Buffer.from(body, "base64").toString("utf8"));
+    } else if (
+      /^Content-Transfer-Encoding: quoted-printable$/im.test(headers)
+    ) {
+      const decoded = body
+        .replace(/=\n/g, "")
+        .replace(/=([A-F0-9]{2})/gi, (_, octet) =>
+          String.fromCharCode(Number.parseInt(octet, 16)),
+        );
+      parts.set(contentType, Buffer.from(decoded, "latin1").toString("utf8"));
+    } else {
+      parts.set(contentType, body);
+    }
+  }
+  const text = parts.get("text/plain");
+  const html = parts.get("text/html");
+  assert.ok(text && html);
+  return { text, html };
+}
+
+function assertLinks(
+  message: ReturnType<typeof readAlternative>,
+  expected: readonly string[],
+) {
+  const textLinks = [...message.text.matchAll(/^https:\/\/\S+$/gm)].map(
+    ([href]) => href,
+  );
+  const htmlLinks = [...message.html.matchAll(/href="([^"]+)"/g)].map(
+    ([, href]) => href.replaceAll("&amp;", "&"),
+  );
+  assert.deepEqual(textLinks, expected);
+  assert.deepEqual(htmlLinks, expected);
+  for (const href of htmlLinks) {
+    const link = new URL(href);
+    assert.equal(link.origin, config.LEECONTIGO_APP_ORIGIN);
+    assert.equal(link.search, "");
+    assert.equal(link.username, "");
+    assert.equal(link.password, "");
+  }
+  assert.match(message.html, /<html lang="es">/);
+  assert.match(message.html, /<h1[\s>]/);
+  assert.doesNotMatch(message.html, /<(?:script|form|img|iframe)\b/i);
+  assert.doesNotMatch(message.html, /lector@example\.invalid/);
+}
 
 test("SMTP puede prepararse sin activar correos y exige configuración completa", () => {
   const active = { ...config, LEECONTIGO_SMTP_ENABLED: "1" };
@@ -40,10 +106,25 @@ test("SMTP puede prepararse sin activar correos y exige configuración completa"
     null,
   );
   assert.equal(typeof accountMailer(active)?.accountNotice, "function");
+  assert.equal(typeof accountMailer(active)?.welcome, "function");
+  assert.equal(accountMailer(active)?.transport, "smtp");
+  assert.equal(
+    accountMailer({ ...active, LEECONTIGO_SELF_SERVICE_MAIL: "0" })?.welcome,
+    undefined,
+  );
+});
+
+test("la invitación sin origen HTTPS conserva ambos códigos y los escapa en el HTML", () => {
+  const message = invitationMail("", enrollmentCode, '<otro&"código">');
+  assert.match(message.text, new RegExp(enrollmentCode));
+  assert.match(message.text, /<otro&"código">/);
+  assert.match(message.html, /&lt;otro&amp;&quot;código&quot;&gt;/);
+  assert.doesNotMatch(message.html, /href=|<otro/);
+  assert.match(message.text, /Unirme con un código/);
 });
 
 test(
-  "SMTP privado autentica por TLS y solo entrega los avisos al buzón solicitado",
+  "SMTP privado autentica por TLS y entrega texto y HTML para los correos de cuenta",
   { timeout: 15000 },
   async (t) => {
     const openssl = process.env.OPENSSL || "openssl";
@@ -94,7 +175,7 @@ test(
                 message = null;
                 socket.write("250 Aceptado\r\n");
               } else {
-                message.push(line);
+                message.push(line.startsWith("..") ? line.slice(1) : line);
               }
             } else if (line.startsWith("EHLO ")) {
               socket.write("250-localhost\r\n250 AUTH PLAIN\r\n");
@@ -159,22 +240,50 @@ test(
     import assert from "node:assert/strict";
     process.env.LEECONTIGO_SMTP_ENABLED = "1";
     const send = accountMailer();
-    await send.accountNotice("lector@example.invalid", "recover", "codigo-ficticio");
+    const inbox = "lector@example.invalid";
+    await send.accountNotice(inbox, "recover", ${JSON.stringify(recoveryCode)});
+    await send.accountNotice(inbox, "verify", ${JSON.stringify(verificationCode)});
+    await send(inbox, ${JSON.stringify(enrollmentCode)}, ${JSON.stringify(schoolCode)});
+    await send(inbox, null, ${JSON.stringify(schoolCode)});
+    await send.welcome(inbox);
     await assert.rejects(
-      send.accountNotice("rechazado@example.invalid", "verify", "codigo-rechazado"),
+      send.accountNotice("rechazado@example.invalid", "verify", "6701234567"),
       { message: "delivery_unavailable" },
     );
   `,
       ],
       args,
     );
-    assert.equal(logins, 3);
-    assert.equal(messages.length, 1);
-    assert.match(messages[0], /Subject: Recupera tu acceso a LeeContigo/);
-    assert.match(
-      messages[0].replace(/=\n/g, ""),
-      /https:\/\/leecontigo\.example\.invalid\/cuenta/,
-    );
-    assert.match(messages[0], /codigo-ficticio/);
+    assert.equal(logins, 7);
+    assert.equal(messages.length, 5);
+    for (const raw of messages) {
+      assert.match(raw, /^To: lector@example\.invalid$/m);
+      assert.match(raw, /^From: LeeContigo <cuentas@example\.invalid>$/m);
+    }
+    const [recover, verify, invite, existingInvite, welcome] =
+      messages.map(readAlternative);
+    const inboxOrigin = config.LEECONTIGO_APP_ORIGIN;
+    const actionLink = (type: string, code: string) =>
+      `${inboxOrigin}/cuenta/codigo#tipo=${type}&codigo=${code}`;
+
+    assert.match(recover.text, /Recupera tu acceso a LeeContigo/);
+    assert.match(verify.text, /Verifica tu correo en LeeContigo/);
+    assertLinks(recover, [actionLink("recuperar", recoveryCode)]);
+    assertLinks(verify, [actionLink("verificar", verificationCode)]);
+    assertLinks(invite, [
+      actionLink("alta", enrollmentCode),
+      actionLink("espacio", schoolCode),
+    ]);
+    assertLinks(existingInvite, [actionLink("espacio", schoolCode)]);
+    for (const [message, code] of [
+      [recover, recoveryCode], [verify, verificationCode],
+      [invite, enrollmentCode], [invite, schoolCode],
+    ] as const) {
+      assert.ok(message.text.split("\n").includes(code));
+      assert.ok(message.html.includes(`>${code}</code>`));
+    }
+    assert.match(invite.html, /según la vigencia del espacio/);
+    assertLinks(welcome, [`${inboxOrigin}/cuenta`]);
+    assert.match(welcome.text, /Tu correo ya está verificado/);
   },
 );

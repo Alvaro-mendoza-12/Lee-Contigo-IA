@@ -12,6 +12,7 @@ import {
 import { endAdultSession, startAdultSession } from "@/lib/adult-session";
 import { workspaceRequest, sameWorkspaceOrigin } from "@/lib/workspace-client";
 import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
+import { longAccountCode, mailboxCode } from "@/servidor-cuentas/account-code-format.mjs";
 
 const unavailable =
   "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
@@ -57,7 +58,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   const mode = data.get("mode");
   if (mode !== "login" && mode !== "register" && mode !== "recover")
     return "Elige una acción de cuenta.";
-  const libraryEntry = data.get("destino") === "biblioteca";
+  const destination = data.get("destino");
   const email = data.get("email");
   const password = data.get("password");
   if (
@@ -86,7 +87,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     )
       return policiesUpdated;
   }
-  const code = data.get("code");
+  const code = mode === "recover" ? mailboxCode(data.get("code")) : longAccountCode(data.get("code"));
   const direct = mode === "register" && data.get("registration") === "direct";
   const kind = data.get("kind"),
     workspaceName = data.get("workspaceName"),
@@ -105,7 +106,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
         )))
   )
     return "Revisa el tipo y el nombre de tu espacio.";
-  if (mode !== "login" && !direct && !validSessionToken(code))
+  if (mode !== "login" && !direct && !code)
     return mode === "recover"
       ? "Copia el código completo de recuperación que recibiste."
       : "Copia el código completo que te entregó el equipo del piloto.";
@@ -142,12 +143,12 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     }
     return unavailable;
   }
-  if (mode === "recover")
+  if (mode === "recover") {
+    const carryDestination = destination === "biblioteca" || destination === "verificar" || destination === "espacio";
     redirect(
-      libraryEntry
-        ? "/cuenta?aviso=recuperada&destino=biblioteca"
-        : "/cuenta?aviso=recuperada",
+      "/cuenta?aviso=recuperada" + (carryDestination ? "&destino=" + destination : ""),
     );
+  }
   const session = await response.json().catch(() => null);
   if (
     !validSessionToken(session?.sessionToken) ||
@@ -156,19 +157,27 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return unavailable;
   await startAdultSession(config, session.sessionToken);
-  redirect(mode === "login" && libraryEntry ? "/biblioteca" : "/acceso");
+  if (mode === "login") {
+    if (destination === "biblioteca") redirect("/biblioteca");
+    if (destination === "verificar") redirect("/cuenta?destino=verificar");
+    if (destination === "espacio") redirect("/panel#unirme-a-espacio");
+  }
+  redirect("/acceso");
 }
 
 export async function confirmMailbox(data: FormData) {
-  if (!(await sameWorkspaceOrigin()) || !validSessionToken(data.get("proof")))
+  const code = mailboxCode(data.get("proof"));
+  if (!(await sameWorkspaceOrigin()) || !code)
     redirect("/cuenta?aviso=correo-error");
   const response = await workspaceRequest("confirm-mailbox", {
-    code: data.get("proof"),
+    code,
   });
-  if (response.status === 401) redirect("/cuenta");
+  if (response.status === 401) redirect("/cuenta?destino=verificar");
   redirect(
     response.ok
       ? "/cuenta?aviso=correo-verificado"
+      : response.status === 429
+        ? "/cuenta?aviso=correo-limite&destino=verificar"
       : "/cuenta?aviso=correo-error",
   );
 }

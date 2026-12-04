@@ -234,6 +234,65 @@
   gap: 1rem;
   flex-wrap: wrap;
 }
+.shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+.page .shortcuts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  border: 1px solid #a6c3b3;
+  border-radius: 0.75rem;
+  padding: 0.45rem 0.75rem;
+  background: #f1f7f3;
+  text-decoration: none;
+}
+.shortcuts a:hover {
+  background: #e0f0e6;
+}
+.shortcuts svg {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: none;
+}
+.page :where(section[id], [id="institution-overview"]) {
+  scroll-margin-top: 5rem;
+}
+.card .subheading {
+  margin-top: 1.35rem;
+  font-size: 1.05rem;
+}
+.teamSearch {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+.teamSearch input {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #72887b;
+  border-radius: 0.65rem;
+  padding: 0.5rem 0.7rem;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+}
+.teamStatus:empty {
+  margin: 0;
+}
+.sideCards {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.rows time {
+  color: #415649;
+  font-size: 0.9rem;
+}
 .rows p {
   font-size: 0.94rem;
 }

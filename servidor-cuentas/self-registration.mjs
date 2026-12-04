@@ -1,5 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError, normalizeEmail } from "./store.mjs";
+import { mailboxCode } from "./account-code-format.mjs";
+import { accountCodeDigest, shortAccountCode } from "./short-account-code.mjs";
 
 export const reservedMailbox = "@retiradas.leecontigo.invalid";
 const digest = (value) => createHash("sha256").update(value).digest();
@@ -56,26 +58,26 @@ export function createRegistrationService(db, now) {
         .get(subject),
     );
   }
-  function issueProof(input, keepActive = false) {
+  function issueProof(input, automatic = false) {
     const row = address.get(normalizeEmail(input));
     if (!row?.subject || row.verified_at !== null || row.retired_at !== null)
       throw new IdentityError(400, "invalid_input");
-    if (keepActive && row.proof_until > now()) return null;
-    const code = randomBytes(32).toString("base64url");
+    if (automatic && row.proof_until > now()) return null;
+    const code = automatic ? shortAccountCode() : randomBytes(32).toString("base64url");
     db.prepare(
       "UPDATE adult_registrations SET proof_hash=?,proof_until=? WHERE subject=?",
-    ).run(digest(code), now() + 15 * 60_000, row.id);
+    ).run(accountCodeDigest("verify", row.id, code), now() + 15 * 60_000, row.id);
     return code;
   }
-  function confirm(subject, code) {
+  function confirm(subject, input) {
+    const code = mailboxCode(input);
     if (
-      typeof code !== "string" ||
-      !/^[\w-]{43}$/.test(code) ||
+      !code ||
       !db
         .prepare(
           "UPDATE adult_registrations SET verified_at=?,proof_hash=NULL,proof_until=NULL,recovery_hash=NULL WHERE subject=? AND retired_at IS NULL AND verified_at IS NULL AND proof_hash=? AND proof_until>?",
         )
-        .run(now(), subject, digest(code), now()).changes
+        .run(now(), subject, accountCodeDigest("verify", subject, code), now()).changes
     )
       throw new IdentityError(400, "invalid_code");
     return { ok: true };
@@ -83,7 +85,7 @@ export function createRegistrationService(db, now) {
   function revokeProof(subject, code) {
     db.prepare(
       "UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL WHERE subject=? AND proof_hash=?",
-    ).run(subject, digest(code));
+    ).run(subject, accountCodeDigest("verify", subject, code));
   }
   function issueRecoveryKey(subject) {
     const key = randomBytes(32).toString("base64url");

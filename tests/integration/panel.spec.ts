@@ -41,7 +41,17 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
   await expect(page.getByText(/0 de 25 plazas ocupadas/)).toBeVisible();
   await page.getByLabel("Correo de la persona adulta").fill(teacher);
   await page.getByRole("button", { name: "Preparar invitación" }).click();
-  const code = await page.getByRole("status").locator("code").innerText();
+  const manualInvite = page
+    .getByRole("status")
+    .filter({ hasText: "Invitación lista para entregar" });
+  const code = await manualInvite.locator("code").innerText();
+  const team = page.locator("#equipo");
+  const pending = team.getByRole("listitem").filter({ hasText: teacher });
+  await expect(pending).toContainText("Vence el");
+  await expect(pending).not.toContainText(code);
+  await expect(page.locator("#actividad")).toContainText(
+    "Invitación preparada",
+  );
   const member = await browser.newPage({ baseURL });
   try {
     await openAccount(member, teacher);
@@ -97,10 +107,26 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
     }
     await page.goto(panel);
     await expect(page.getByText(/1 de 25 plazas ocupadas/)).toBeVisible();
-    await page.reload();
-    const row = page.getByRole("listitem").filter({ hasText: teacher });
+    await expect(page.locator("#actividad")).toContainText("Acceso aceptado");
+    await expect(
+      team.getByText("El equipo está al día. No hay invitaciones pendientes."),
+    ).toBeVisible();
+    const search = team.getByRole("searchbox", {
+      name: "Buscar en el equipo por correo",
+    });
+    await search.fill("inventado@example.test");
+    await expect(
+      team.getByText("No encontramos personas con ese correo."),
+    ).toBeVisible();
+    await search.fill(teacher.toUpperCase());
+    const row = team.getByRole("listitem").filter({ hasText: teacher });
+    await expect(row).toBeVisible();
     await row.getByText("Retirar acceso").click();
     await row.getByRole("button", { name: "Confirmar retirada" }).click();
+    await expect(team.getByText("Titular", { exact: true })).toBeVisible();
+    await expect(
+      team.getByText("No encontramos personas con ese correo."),
+    ).toHaveCount(0);
     await member.goto("/panel");
     await expect(
       member.getByRole("link", { name: "Abrir el aula de lectura" }),

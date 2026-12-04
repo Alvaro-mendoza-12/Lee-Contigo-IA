@@ -88,11 +88,14 @@ if docker inspect "$previous" >/dev/null 2>&1; then
   echo 'Revisa el contenedor anterior antes de cambiar el correo.' >&2
   exit 3
 fi
+status_dir="$root/operacion/estado"
+mkdir -p -- "$status_dir"
 docker stop "$service" >/dev/null
 stopped=1
 docker rename "$service" "$previous"
 renamed=1
 docker run -d --name "$service" --restart unless-stopped "${opts[@]}" --env-file "$staged" \
+  -e LEECONTIGO_OPERATIONS_STATUS_FILE=/status/salud.json -v "$status_dir:/status:ro" \
   -v "$data:/data:rw" "$image" node /app/server.mjs >/dev/null
 for unused in {1..15}; do
   if curl --max-time 2 -fsS -o /dev/null http://127.0.0.1:4782/healthz 2>/dev/null; then

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { rm, writeFile } from "node:fs/promises";
 
 const password = "Frase de ensayo para distintos roles";
 const suffix = randomUUID() + "@example.invalid";
@@ -70,7 +72,9 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
       },
     );
   designation(true);
-  const general = await browser.newPage({ baseURL });
+  const operatorContext = await browser.newContext({ baseURL });
+  const general = await operatorContext.newPage();
+  const statusFile = env().LEECONTIGO_IDENTITY_DB + ".salud";
   try {
     expect((await general.request.get("/operacion/informe")).status()).toBe(
       401,
@@ -80,10 +84,74 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
     await expect(
       general.getByRole("heading", { name: "Operaciones de LeeContigo" }),
     ).toBeVisible();
+    await expect(general.getByText("Sin lectura disponible")).toBeVisible();
+    await expect(
+      general.getByText("Correo automático desactivado"),
+    ).toBeVisible();
+    await writeFile(
+      statusFile,
+      JSON.stringify({
+        at: new Date().toISOString(),
+        checks: {
+          cuentas: { ok: true },
+          sesionPrivada: { ok: true },
+          accesoEstudiante: { ok: true },
+          puenteProtegido: { ok: true },
+          respaldo24h: { ok: false },
+          espacioDisco: { ok: true },
+          marcadorPrivado: address("operador"),
+        },
+      }),
+    );
+    await general.reload();
+    const services = general.getByRole("region", {
+      name: "Estado de servicios",
+    });
+    await expect(services.getByText("Requiere revisión")).toBeVisible();
+    await expect(
+      services.getByText("Espacio de disco", { exact: true }),
+    ).toBeVisible();
+    await services.getByRole("link", { name: "Solo incidencias" }).click();
+    await expect(general).toHaveURL(/\?revision=incidencias#servicios$/);
+    await expect(
+      services.getByText("Respaldo de las últimas 24 h", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      services.getByText("Espacio de disco", { exact: true }),
+    ).toHaveCount(0);
+    await services
+      .getByRole("link", { name: "Todas las comprobaciones" })
+      .click();
+    await expect(
+      services.getByText("Espacio de disco", { exact: true }),
+    ).toBeVisible();
+    await general.evaluate(() =>
+      window.scrollTo({ top: 0, behavior: "instant" }),
+    );
+    await general.screenshot({
+      path: test.info().outputPath("operacion-escritorio.png"),
+      fullPage: true,
+    });
+    await general.setViewportSize({ width: 320, height: 760 });
+    expect(
+      await general.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+    await general.screenshot({
+      path: test.info().outputPath("operacion-movil.png"),
+      fullPage: true,
+    });
+    const accessAudit = await new AxeBuilder({ page: general })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"])
+      .analyze();
+    expect(accessAudit.violations).toEqual([]);
     const report = await general.request.get("/operacion/informe");
     expect(report.status()).toBe(200);
     expect(report.headers()["cache-control"]).toContain("no-store");
-    expect((await report.json()).activePilotLicenses).toBeGreaterThanOrEqual(2);
+    expect(report.headers()["content-disposition"]).toContain("attachment");
+    const overview = await report.json();
+    expect(overview.activePilotLicenses).toBeGreaterThanOrEqual(2);
+    expect(overview.services.monitor.checks.respaldo24h).toBe(false);
+    expect(JSON.stringify(overview)).not.toContain(address("operador"));
     const second = await browser.newPage({ baseURL });
     try {
       await signIn(second, "operador");
@@ -109,7 +177,8 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
       401,
     );
   } finally {
-    await general.close();
+    await rm(statusFile, { force: true });
+    await operatorContext.close();
   }
   for (const [role, workspace] of [
     ["familiar", family],
@@ -136,6 +205,10 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
       );
       expect((await page.request.get("/operacion/informe")).status()).toBe(403);
       if (role === "docente") {
+        await page.goto("/operacion");
+        await expect(
+          page.getByRole("link", { name: "Descargar informe agregado (JSON)" }),
+        ).toHaveCount(0);
         await page.goto("/acceso?espacio=" + family);
         await expect(
           page.getByRole("link", { name: /Familia del ensayo/ }),

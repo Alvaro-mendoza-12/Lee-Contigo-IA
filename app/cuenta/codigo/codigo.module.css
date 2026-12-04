@@ -1,0 +1,46 @@
+.card {
+  width: min(100%, 42rem);
+  margin-inline: auto;
+}
+
+.value {
+  width: 100%;
+  display: grid;
+  gap: 8px;
+  color: #244a3b;
+  font-weight: 700;
+}
+
+.value textarea {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 13px;
+  resize: none;
+  border: 1px solid #6c8d7f;
+  border-radius: 14px;
+  background: #edf5ed;
+  color: #163d31;
+  font-family: ui-monospace, monospace;
+  font-size: 1rem;
+  line-height: 1.55;
+  word-break: break-all;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.card .hint,
+.card .status {
+  font-size: 0.9rem;
+}
+
+.status:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

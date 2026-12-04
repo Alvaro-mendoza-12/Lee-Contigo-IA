@@ -189,7 +189,7 @@ test("solo la CLI revoca: conserva el historial, no reactiva al reintentar, mant
   const db = new DatabaseSync(f.path, { readOnly: true });
   try {
     assert.equal(db.prepare("SELECT count(*) n FROM workspace_events WHERE action='pilot_revoked'").get()?.n, 1);
-    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 8);
+    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 9);
   } finally { db.close(); }
 });
 
@@ -203,6 +203,7 @@ test("v3 actualiza la concesión sin cambiar fechas e invalida las invitaciones 
   // Rebuild the v3 read model of a grant and its old mailbox-only invitation.
   const db = new DatabaseSync(f.path);
   db.exec(`DROP VIEW workspace_access_terms; DROP TABLE workspace_pilot_revocations;
+    DROP TABLE account_welcomes;
     DROP TABLE account_policy_acceptances;
     CREATE VIEW workspace_access_terms AS SELECT workspace_id,plan_id,seats,starts_at,ends_at,'paid' AS source FROM workspace_cycles
       UNION ALL SELECT workspace_id,NULL,seats,starts_at,ends_at,'pilot' FROM workspace_pilots;
@@ -251,7 +252,7 @@ test("la migración v2 conserva la licencia y el pago históricos e impide solap
   const raw = new DatabaseSync(path);
   try {
     raw.exec(
-      "DROP VIEW workspace_access_terms; DROP TABLE workspace_pilots; DROP TABLE account_policy_acceptances; PRAGMA user_version=2;",
+      "DROP VIEW workspace_access_terms; DROP TABLE workspace_pilots; DROP TABLE account_policy_acceptances; DROP TABLE account_welcomes; PRAGMA user_version=2;",
     );
     raw
       .prepare(
@@ -348,6 +349,22 @@ test("solo un adulto con el correo invitado puede ingresar, los permisos se apli
   const old = await f.request(owner.sessionToken, "invite", accepted);
   const fresh = await f.request(owner.sessionToken, "invite", accepted);
   assert.equal(fresh.delivery, "manual");
+  const pending = await f.request(owner.sessionToken, "summary", {
+    workspaceId,
+  });
+  assert.deepEqual(pending.invitations.map((invite: object) => ({ ...invite })), [
+    {
+      email: "teacher@example.test",
+      role: "teacher",
+      expiresAt: fresh.expiresAt,
+    },
+  ]);
+  assert.deepEqual(Object.keys(pending.activity[0]).sort(), [
+    "action",
+    "createdAt",
+    "id",
+  ]);
+  assert.equal(pending.activity[0].action, "invite_created");
   await assert.rejects(
     f.request(teacher.sessionToken, "accept", { code: old.code }),
     /invalid_code/,
@@ -370,6 +387,26 @@ test("solo un adulto con el correo invitado puede ingresar, los permisos se apli
   assert.equal(summary.workspace.role, "teacher");
   assert.deepEqual(summary.orders, []);
   assert.deepEqual(summary.members, []);
+  assert.deepEqual(summary.invitations, []);
+  assert.deepEqual(summary.activity, []);
+  const afterAccept = await f.request(owner.sessionToken, "summary", {
+    workspaceId,
+  });
+  assert.deepEqual(afterAccept.invitations, []);
+  assert.equal(afterAccept.activity[0].action, "member_joined");
+  await f.request(owner.sessionToken, "invite", {
+    ...accepted,
+    email: "revocada@example.test",
+  });
+  await f.request(owner.sessionToken, "revoke-invite", {
+    workspaceId,
+    email: "revocada@example.test",
+  });
+  const afterRevoke = await f.request(owner.sessionToken, "summary", {
+    workspaceId,
+  });
+  assert.deepEqual(afterRevoke.invitations, []);
+  assert.equal(afterRevoke.activity[0].action, "invite_revoked");
   await assert.rejects(
     f.request(teacher.sessionToken, "order", {
       workspaceId,

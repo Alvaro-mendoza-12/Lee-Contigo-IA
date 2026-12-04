@@ -63,6 +63,7 @@ test("solo la CLI designa operadores; reautenticación, revocación y datos agre
       "licensedSeats",
       "pendingOrders",
       "reconciledGross",
+      "services",
       "workspaces",
     ].sort(),
   );

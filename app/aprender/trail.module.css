@@ -46,6 +46,27 @@
   min-height: 44px;
   font-weight: 750;
 }
+.words {
+  margin: 0.65rem 0 1rem;
+  padding: 0.25rem 0.9rem;
+  background: #fff5de;
+  border: 1px solid #dfc890;
+  border-radius: 0.9rem;
+}
+.words dl {
+  margin: 0 0 0.8rem;
+}
+.words dl div {
+  display: block;
+  padding-block: 0.5rem;
+  border-top: 1px solid #dfc890;
+}
+.words dt {
+  font-weight: 800;
+}
+.words dd {
+  margin: 0.2rem 0 0;
+}
 .choose button,
 .tabs button,
 .pager button {

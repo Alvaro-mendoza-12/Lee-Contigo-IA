@@ -349,9 +349,13 @@ export function createWorkspaces(db, now, write) {
     }
     const email = normalizeEmail(input.email);
     if (op === "revoke-invite") {
-      db.prepare(
-        "DELETE FROM workspace_invitations WHERE workspace_id=? AND email=?",
-      ).run(space.id, email);
+      const removed = db
+        .prepare(
+          "DELETE FROM workspace_invitations WHERE workspace_id=? AND email=?",
+        )
+        .run(space.id, email);
+      if (removed.changes)
+        event.run(space.id, now(), "invite_revoked", subject, null);
       return { ok: true };
     }
     if (op !== "invite") fail(400, "invalid_input");
@@ -378,6 +382,7 @@ export function createWorkspaces(db, now, write) {
       `INSERT INTO workspace_invitations VALUES(?,?,?,?,?) ON CONFLICT(workspace_id,email)
       DO UPDATE SET role=excluded.role,digest=excluded.digest,expires_at=excluded.expires_at`,
     ).run(space.id, email, input.role, digest(code), expiresAt);
+    event.run(space.id, now(), "invite_created", subject, null);
     return { code, expiresAt };
   }
   function execute(subject, op, input) {
@@ -512,6 +517,22 @@ export function createWorkspaces(db, now, write) {
               ? db
                   .prepare(
                     "SELECT a.id AS subject,a.email,m.role FROM workspace_members m JOIN accounts a ON m.subject=a.id WHERE m.workspace_id=? ORDER BY a.email",
+                  )
+                  .all(w.id)
+              : [],
+          invitations:
+            w.role === "owner"
+              ? db
+                  .prepare(
+                    "SELECT email,role,expires_at AS expiresAt FROM workspace_invitations WHERE workspace_id=? AND expires_at>? ORDER BY expires_at,email",
+                  )
+                  .all(w.id, now())
+              : [],
+          activity:
+            w.role === "owner"
+              ? db
+                  .prepare(
+                    "SELECT id,action,created_at AS createdAt FROM workspace_events WHERE workspace_id=? ORDER BY id DESC LIMIT 8",
                   )
                   .all(w.id)
               : [],

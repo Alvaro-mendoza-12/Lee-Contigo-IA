@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { PaymentPreview } from "@/components/payment-preview";
 import { redirect } from "next/navigation";
+import { Activity, ChartBar, CreditCard, Gauge, Users } from "lucide-react";
 import { InstitutionOverview, InstitutionSetup } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { supportLink } from "@/lib/support";
 import { PanelForm } from "./forms";
+import { TeamList } from "./team-list";
 import styles from "./panel.module.css";
 
 export const metadata = {
@@ -50,8 +52,26 @@ type Summary = {
   };
   orders: Order[];
   members: { subject: string; email: string; role: Role }[];
+  invitations?: {
+    email: string;
+    role: Exclude<Role, "owner">;
+    expiresAt: number;
+  }[];
+  activity?: { id: number; action: string; createdAt: number }[];
 };
 const roles = { owner: "Titular", teacher: "Docente", guardian: "Acompañante" };
+const activityLabels = new Map([
+  ["workspace_created", "Espacio creado"],
+  ["invite_created", "Invitación preparada"],
+  ["invite_revoked", "Invitación revocada"],
+  ["member_joined", "Acceso aceptado"],
+  ["member_removed", "Acceso retirado"],
+  ["pilot_granted", "Licencia de piloto concedida"],
+  ["pilot_revoked", "Licencia de piloto retirada"],
+  ["suspended", "Espacio suspendido"],
+  ["resumed", "Espacio reactivado"],
+  ["owner_transferred", "Titularidad transferida"],
+]);
 const feedback: Record<string, string> = {
   "activate-starter": "El espacio ya tiene acceso gratuito.",
   create: "Tu espacio está creado.",
@@ -104,7 +124,7 @@ function Membership({
   mailboxPending: boolean;
   sendsInvitations: boolean;
 }) {
-  const { workspace, members } = data;
+  const { workspace, members, invitations } = data;
   const school = workspace.kind === "school";
   return (
     <section id="equipo" className={styles.card}>
@@ -146,39 +166,112 @@ function Membership({
           </label>
         </PanelForm>
       )}
-      <ul className={styles.rows}>
-        {members.map((m) => (
-          <li key={m.subject}>
-            <span>
-              <b>{m.email}</b>
-              <small>{roles[m.role]}</small>
-            </span>
-            {m.role !== "owner" && (
-              <details>
-                <summary>Retirar acceso</summary>
-                <PanelForm
-                  operation="remove-member"
-                  label="Confirmar retirada"
-                  subtle
-                >
-                  <WorkspaceField id={workspace.id} />
-                  <input type="hidden" name="subject" value={m.subject} />
-                </PanelForm>
-              </details>
-            )}
-          </li>
-        ))}
-      </ul>
-      <details>
-        <summary>Revocar una invitación pendiente</summary>
-        <PanelForm operation="revoke-invite" label="Revocar invitación" subtle>
-          <WorkspaceField id={workspace.id} />
-          <label>
-            Correo invitado
-            <input type="email" name="email" required />
-          </label>
-        </PanelForm>
-      </details>
+      <h3 className={styles.subheading}>Personas con acceso</h3>
+      <TeamList
+        people={members.map((m) => ({
+          id: m.subject,
+          email: m.email,
+          row: (
+            <>
+              <span>
+                <b id={`member-${m.subject}`}>{m.email}</b>
+                <small>{roles[m.role]}</small>
+              </span>
+              {m.role !== "owner" && (
+                <details>
+                  <summary aria-describedby={`member-${m.subject}`}>
+                    Retirar acceso
+                  </summary>
+                  <PanelForm
+                    operation="remove-member"
+                    label="Confirmar retirada"
+                    descriptionId={`member-${m.subject}`}
+                    subtle
+                  >
+                    <WorkspaceField id={workspace.id} />
+                    <input type="hidden" name="subject" value={m.subject} />
+                  </PanelForm>
+                </details>
+              )}
+            </>
+          ),
+        }))}
+      />
+      <h3 className={styles.subheading}>Invitaciones pendientes</h3>
+      {invitations ? (
+        invitations.length ? (
+          <ul className={styles.rows}>
+            {invitations.map(({ email, role, expiresAt }, index) => (
+              <li key={email}>
+                <span>
+                  <b id={`invite-email-${index}`}>{email}</b>
+                  <small>
+                    {roles[role]} · Vence el {date(expiresAt)}
+                  </small>
+                </span>
+                <details>
+                  <summary aria-describedby={`invite-email-${index}`}>
+                    Revocar invitación
+                  </summary>
+                  <PanelForm
+                    operation="revoke-invite"
+                    label="Confirmar revocación"
+                    descriptionId={`invite-email-${index}`}
+                    subtle
+                  >
+                    <WorkspaceField id={workspace.id} />
+                    <input type="hidden" name="email" value={email} />
+                  </PanelForm>
+                </details>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>El equipo está al día. No hay invitaciones pendientes.</p>
+        )
+      ) : (
+        <details>
+          <summary>Revocar una invitación pendiente</summary>
+          <PanelForm
+            operation="revoke-invite"
+            label="Revocar invitación"
+            subtle
+          >
+            <WorkspaceField id={workspace.id} />
+            <label>
+              Correo invitado
+              <input type="email" name="email" maxLength={254} required />
+            </label>
+          </PanelForm>
+        </details>
+      )}
+    </section>
+  );
+}
+
+function RecentActivity({
+  events,
+}: {
+  events: NonNullable<Summary["activity"]>;
+}) {
+  const entries = events.filter(({ action }) => activityLabels.has(action));
+  return (
+    <section id="actividad" className={styles.card}>
+      <h2>Actividad reciente del espacio</h2>
+      {entries.length ? (
+        <ul className={styles.rows}>
+          {entries.map(({ id, action, createdAt }) => (
+            <li key={id}>
+              <b>{activityLabels.get(action)}</b>
+              <time dateTime={new Date(createdAt).toISOString()}>
+                {date(createdAt)}
+              </time>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>La actividad del equipo aparecerá aquí.</p>
+      )}
     </section>
   );
 }
@@ -246,6 +339,11 @@ export default async function Panel({
   }
   const institutional =
     data?.workspace.kind === "school" && data.workspace.role === "owner";
+  const showSchoolProgress = Boolean(
+    institutional &&
+    data &&
+    (data.license.active || data.license.endsAt !== null),
+  );
   const termEnded =
     data && !data.license.active && !data.license.suspended
       ? data.license.endsAt
@@ -321,6 +419,34 @@ export default async function Panel({
       )}
       {data && (
         <>
+          <nav
+            className={styles.shortcuts}
+            aria-label="Secciones de mi espacio"
+          >
+            <a href="#licencias">
+              <CreditCard aria-hidden="true" /> Plan y plazas
+            </a>
+            {showSchoolProgress && (
+              <a href="#institution-overview">
+                <ChartBar aria-hidden="true" /> Seguimiento
+              </a>
+            )}
+            {data.workspace.role === "owner" && (
+              <a href="#equipo">
+                <Users aria-hidden="true" /> Equipo
+              </a>
+            )}
+            {data.workspace.role === "owner" && data.activity && (
+              <a href="#actividad">
+                <Activity aria-hidden="true" /> Actividad
+              </a>
+            )}
+            {(stories || data.usage) && (
+              <a href="#uso">
+                <Gauge aria-hidden="true" /> Uso del plan
+              </a>
+            )}
+          </nav>
           <section id="licencias" className={styles.feature}>
             <div>
               <span>
@@ -402,19 +528,16 @@ export default async function Panel({
               hasSeats={data.license.used < data.license.capacity}
             />
           )}
-          {institutional &&
-            (data.license.active || data.license.endsAt != null) && (
-              <InstitutionOverview
-                course={typeof query.curso === "string" ? query.curso : ""}
-                data={dashboard}
-                space={data.workspace.id}
-                teachers={
-                  data.members.filter((m) => m.role === "teacher").length
-                }
-                used={data.license.used}
-                capacity={data.license.capacity}
-              />
-            )}
+          {showSchoolProgress && (
+            <InstitutionOverview
+              course={typeof query.curso === "string" ? query.curso : ""}
+              data={dashboard}
+              space={data.workspace.id}
+              teachers={data.members.filter((m) => m.role === "teacher").length}
+              used={data.license.used}
+              capacity={data.license.capacity}
+            />
+          )}
           {data.workspace.role === "owner" && (
             <div className={styles.grid}>
               <Membership
@@ -423,7 +546,8 @@ export default async function Panel({
                 mailboxPending={mailboxPending}
                 sendsInvitations={sendsInvitations}
               />
-              <div>
+              <div className={styles.sideCards}>
+                {data.activity && <RecentActivity events={data.activity} />}
                 <PaymentPreview
                   key={data.workspace.id}
                   kind={
@@ -493,7 +617,7 @@ export default async function Panel({
             </label>
           </PanelForm>
         </div>
-        <div className={styles.card}>
+        <div className={styles.card} id="unirme-a-espacio">
           <h2>Unirme con un código</h2>
           <p>
             Usa el correo al que enviaron la invitación. El titular del espacio

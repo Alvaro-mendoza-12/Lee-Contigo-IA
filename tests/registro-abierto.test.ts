@@ -127,6 +127,7 @@ test("la entrega automática verifica el buzón del adulto y mantiene privada la
     messages.map(({ to, purpose }) => [to, purpose]),
     [[email, "verify"]],
   );
+  assert.match(messages[0].code, /^[0-9]{10}$/);
   await query(family.sessionToken, "confirm-mailbox", {
     code: messages[0].code,
   });
@@ -140,6 +141,7 @@ test("la entrega automática verifica el buzón del adulto y mantiene privada la
   await tick();
   assert.equal(messages[1].purpose, "recover");
   assert.equal(messages[1].to, email);
+  assert.match(messages[1].code, /^[0-9]{10}$/);
   for (let count = 0; count < 3; count++)
     assert.deepEqual(await request(email), { accepted: true });
   await tick();
@@ -147,7 +149,7 @@ test("la entrega automática verifica el buzón del adulto y mantiene privada la
   const recovery = {
     email,
     password: "luna2026",
-    recoveryCode: messages[1].code,
+    recoveryCode: `${messages[1].code.slice(0, 5)}-${messages[1].code.slice(5)}`,
   };
   await service.execute("recover", recovery);
   await assert.rejects(service.execute("recover", recovery), { status: 400 });
@@ -158,6 +160,120 @@ test("la entrega automática verifica el buzón del adulto y mantiene privada la
     (await service.execute("login", { email, password: "luna2026" }))
       .sessionToken,
   );
+});
+
+test("el código breve caduca, queda limitado a su cuenta y la bienvenida se reclama una vez", async (t) => {
+  const proofs = new Map<string, string>();
+  const welcomes: string[] = [];
+  const deliver = Object.assign(async () => {}, {
+    async accountNotice(to: string, purpose: string, code: string) {
+      if (purpose === "verify") proofs.set(to, code);
+    },
+    async welcome(to: string) {
+      welcomes.push(to);
+    },
+  });
+  const { service, query, direct, advance, file } = await fixture(t, deliver);
+  const email = "buzon@example.invalid";
+  const owner = await direct(email);
+  const otherEmail = "otro@example.invalid";
+  const other = await direct(otherEmail);
+  await query(owner.sessionToken, "send-mailbox-proof");
+  const expired = proofs.get(email)!;
+  const proof = (sessionToken: string, code: string) => query(sessionToken, "confirm-mailbox", { code });
+  await assert.rejects(proof(other.sessionToken, expired), { status: 400 });
+  assert.deepEqual(welcomes, []);
+
+  advance(15 * 60_000);
+  await assert.rejects(proof(owner.sessionToken, expired), { status: 400 });
+  await query(owner.sessionToken, "send-mailbox-proof");
+  const fresh = proofs.get(email)!;
+  const spaced = fresh.slice(0, 5) + " " + fresh.slice(5);
+  const race = await Promise.allSettled([proof(owner.sessionToken, spaced), proof(owner.sessionToken, fresh)]);
+  assert.deepEqual(race.map((result) => result.status).sort(), ["fulfilled", "rejected"]);
+  await new Promise<void>((done) => setImmediate(done));
+  assert.deepEqual(welcomes, [email]);
+
+  await query(other.sessionToken, "send-mailbox-proof");
+  const otherCode = proofs.get(otherEmail)!;
+  const wrong = otherCode === "0000000000" ? "9999999999" : "0000000000";
+  for (let attempt = 0; attempt < 8; attempt++)
+    await assert.rejects(proof(other.sessionToken, wrong), { status: 400 });
+  await assert.rejects(proof(other.sessionToken, otherCode), { status: 429, retryAfter: 900 });
+
+  const corrected = "corregido@example.invalid";
+  service.correctEmail(email, corrected);
+  const login = await service.execute("login", { email: corrected, password });
+  const manual = service.issueMailboxProof(corrected);
+  assert.ok(manual);
+  assert.match(manual, /^[A-Za-z0-9_-]{43}$/);
+  await proof(login.sessionToken, manual);
+  await new Promise<void>((done) => setImmediate(done));
+  assert.deepEqual(welcomes, [email]);
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    assert.equal(db.prepare("SELECT subject FROM account_welcomes").get()?.subject, owner.subject);
+    service.erase(corrected);
+    assert.equal(db.prepare("SELECT 1 FROM account_welcomes LIMIT 1").get(), undefined);
+  } finally {
+    db.close();
+  }
+});
+
+test("un alta canjeada desde el buzón reclama la bienvenida aunque su transporte falle", async (t) => {
+  const enrollment = new Map<string, string>();
+  const welcomeAttempts: string[] = [];
+  const deliver = Object.assign(async (to: string, code: string | null) => {
+    if (code) enrollment.set(to, code);
+  }, {
+    async welcome(to: string) {
+      welcomeAttempts.push(to);
+      throw new Error("Fallo de correo simulado");
+    },
+  });
+  const { service, query, invited } = await fixture(t, deliver);
+  const owner = await invited("titular@example.invalid");
+  const { workspaceId } = await query(owner.sessionToken, "create", { name: "Familia invitada", kind: "family" });
+  service.grantPilot({ workspaceId, seats: 3, days: 5, reference: "TEST-WELCOME", operator: "QA" });
+  const email = "acompanante-invitada@example.invalid";
+  await query(owner.sessionToken, "invite", { workspaceId, email, role: "guardian" });
+  const inviteCode = enrollment.get(email);
+  assert.ok(inviteCode);
+  assert.match(inviteCode, /^[A-Za-z0-9_-]{43}$/);
+  assert.deepEqual(welcomeAttempts, []);
+
+  const signup = { email, password, adult: true, ...registrationPolicies, inviteCode };
+  const user = await service.execute("register", signup);
+  await assert.rejects(service.execute("register", signup), { status: 400 });
+  await new Promise<void>((done) => setImmediate(done));
+  assert.deepEqual(welcomeAttempts, [email]);
+  assert.equal((await service.execute("login", { email, password })).subject, user.subject);
+});
+
+test("la recuperación breve exige el correo vinculado y aplica ocho intentos por ventana", async (t) => {
+  let code: string | undefined;
+  const deliver = Object.assign(async () => {}, {
+    async accountNotice(_to: string, purpose: string, value: string) {
+      if (purpose === "recover") code = value;
+    },
+  });
+  const { service, direct, query, advance } = await fixture(t, deliver);
+  const email = "recuperacion@example.invalid";
+  const user = await direct(email);
+  await query(user.sessionToken, "confirm-mailbox", { code: service.issueMailboxProof(email) });
+  await service.execute("enroll", { operation: "request-recovery", email });
+  await new Promise<void>((done) => setImmediate(done));
+  assert.ok(code);
+  assert.match(code, /^[0-9]{10}$/);
+  const reset = (recoveryCode: string, address = email) =>
+    service.execute("recover", { email: address, password, recoveryCode });
+  await assert.rejects(reset(code, "otro@example.invalid"), { status: 400 });
+  const wrong = code === "0000000000" ? "9999999999" : "0000000000";
+  for (let attempt = 0; attempt < 8; attempt++)
+    await assert.rejects(reset(wrong), { status: 400 });
+  await assert.rejects(reset(code), { status: 429, retryAfter: 900 });
+  advance(15 * 60_000);
+  await assert.rejects(reset(code), { status: 400 });
 });
 
 test("un envío fallido revoca su código y un reintento conserva el código asistido vigente", async (t) => {

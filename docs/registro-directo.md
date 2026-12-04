@@ -28,11 +28,17 @@ El código dura quince minutos, está ligado al identificador de la cuenta y se 
 
 ## Activar entrega automática
 
-En el servicio privado de cuentas, instala un transporte transaccional compatible con sendmail. Configura la ruta absoluta del ejecutable dentro del contenedor en `LEECONTIGO_SENDMAIL_PATH`, el remitente autorizado en `LEECONTIGO_MAIL_FROM` y el origen oficial HTTPS en `LEECONTIGO_APP_ORIGIN`. Comprueba el transporte con un buzón de pruebas antes de configurar `LEECONTIGO_SELF_SERVICE_MAIL=1`. La web muestra la opción de envío cuando el servicio anuncia esa capacidad. El flujo asistido sigue disponible. Actualiza el código del servicio privado y de la web para habilitarla. La función reutiliza las rutas existentes del puente y SQLite v7.
+Configura el transporte en el servicio privado de cuentas siguiendo el [procedimiento de correo transaccional](interno/correo-transaccional.md). El servicio admite SMTP con TLS o un ejecutable compatible con sendmail. Configura el remitente autorizado y el origen HTTPS oficial para enviar enlaces al producto. La web muestra la opción de envío cuando el servicio anuncia esa capacidad. El flujo asistido sigue disponible.
 
 En **Perfil y sesiones**, una cuenta de alta directa puede solicitar un código para su propio correo desde una sesión válida. La recuperación automática se limita a direcciones con una confirmación registrada. Las cuentas de invitación anteriores y los buzones pendientes usan soporte. La solicitud de recuperación responde lo mismo para un buzón verificado, pendiente o inexistente. El servicio admite hasta tres solicitudes de correo por dirección por hora y veinticinco por minuto en total. Repetir una solicitud automática conserva el código vigente de verificación o recuperación. Si el envío falla, la persona puede volver a intentarlo o usar soporte.
 
 `npm run test:cuenta:correo` comprueba en el navegador la confirmación del buzón y la recuperación con una base temporal y un buzón ficticio. La comprobación del remitente y la llegada de los mensajes se realiza en el entorno autorizado con un buzón adulto de prueba antes de activar el envío.
+
+Los correos de verificación y recuperación automáticas incluyen un código de diez dígitos válido por quince minutos y un enlace que permite copiarlo. La página elimina el fragmento al leerlo y abre la pantalla correspondiente sin llevar el código en la dirección. También se puede copiar directamente desde el correo. Soporte, los códigos vigentes anteriores y las invitaciones de alta o espacio conservan el formato largo. La verificación admite ocho intentos por cuenta adulta en quince minutos, y la recuperación aplica el mismo límite por correo.
+
+La migración v8 a v9 añade un registro de bienvenida ligado a la cuenta adulta. Cuando el envío está habilitado, la primera confirmación efectiva del buzón o el canje de un alta entregada por correo reclama el mensaje junto con la actualización de la cuenta. El intento de envío sucede tras confirmar la transacción. Un fallo de correo deja la cuenta disponible y la bienvenida no se vuelve a reclamar. No se inicia ningún envío por migrar cuentas existentes.
+
+Para este cambio promueve primero la web compatible con ambos formatos. Después publica el servicio de cuentas v9, que comienza a emitir los códigos breves y los enlaces nuevos. La web anterior solo aceptaba códigos largos. El comparador de migración comprueba que el registro de bienvenidas empieza vacío.
 
 ## Recuperar una cuenta
 

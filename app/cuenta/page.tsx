@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { supportLink } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
@@ -30,7 +31,8 @@ export default async function AdultAccountPage({
 }) {
   const access = await readAdultAccess();
   const { accion, aviso, tipo, destino } = await searchParams;
-  const libraryEntry = destino === "biblioteca";
+  const destination = destino === "biblioteca" || destino === "verificar" || destino === "espacio" ? destino : undefined;
+  if (destination === "espacio" && access.status === "active") redirect("/panel#unirme-a-espacio");
   const invited = accion === "invitacion";
   const mode =
     accion === "alta" || invited
@@ -103,8 +105,11 @@ export default async function AdultAccountPage({
                   nuevo.
                 </p>
               )}
+              {aviso === "correo-limite" && (
+                <p role="alert">Hubo demasiados intentos de verificar el correo. Espera unos minutos o solicita un código nuevo cuando caduque el anterior.</p>
+              )}
               {settings?.mailboxVerified === 0 && (
-                <details className={styles.verify}>
+                <details className={styles.verify} open={destination === "verificar" || aviso === "correo-error" || undefined}>
                   <summary>
                     Verificar mi correo para recibir o enviar invitaciones
                   </summary>
@@ -127,11 +132,13 @@ export default async function AdultAccountPage({
                     <label>
                       Código de verificación de correo
                       <input
-                        type="password"
+                        type="text"
                         name="proof"
                         required
-                        maxLength={43}
+                        maxLength={48}
                         autoComplete="one-time-code"
+                        autoCapitalize="none"
+                        spellCheck={false}
                       />
                     </label>
                     <button className="button button-outline">
@@ -265,8 +272,12 @@ export default async function AdultAccountPage({
             <>
               {mode === "login" ? (
                 <p>
-                  {libraryEntry
+                  {destination === "biblioteca"
                     ? "Inicia sesión para abrir tu biblioteca."
+                    : destination === "verificar"
+                      ? "Inicia sesión con la cuenta cuyo correo vas a verificar."
+                    : destination === "espacio"
+                      ? "Inicia sesión con el correo que recibió la invitación al espacio."
                     : "Entra a tu espacio de lectura."}
                 </p>
               ) : mode === "register" ? (
@@ -295,7 +306,7 @@ export default async function AdultAccountPage({
               <AccountForm
                 mode={mode}
                 invited={invited}
-                libraryEntry={libraryEntry}
+                destination={destination}
                 initialKind={
                   tipo === "personal"
                     ? "personal"
@@ -304,7 +315,7 @@ export default async function AdultAccountPage({
                       : "family"
                 }
                 key={
-                  mode + String(invited) + String(tipo) + String(libraryEntry)
+                  mode + String(invited) + String(tipo) + String(destination)
                 }
               />
               {invited && (

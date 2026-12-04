@@ -20,6 +20,7 @@ import {
   migrateLearningLibrary,
 } from "./learning.mjs";
 import { accountMailer } from "./mail.mjs";
+import { operatorStatus } from "./operator-status.mjs";
 import { initializeProfilePrivacy } from "./profile-privacy.mjs";
 import {
   initializeSelfRegistration,
@@ -30,6 +31,8 @@ import {
 import { initializePathway } from "./pathway.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
 import { registrationPolicies } from "./registration-policies.mjs";
+import { longAccountCode, mailboxCode } from "./account-code-format.mjs";
+import { accountCodeDigest, shortAccountCode } from "./short-account-code.mjs";
 import {
   initializeOperators,
   createWorkspaceAccess,
@@ -83,7 +86,18 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 8) return;
+    if (marker === appId && version === 9) return;
+    function upgradeWelcome() {
+      db.exec(`
+        CREATE TABLE account_welcomes (
+          subject TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          claimed_at INTEGER NOT NULL
+        ) STRICT;
+        CREATE INDEX IF NOT EXISTS workspace_events_by_space ON workspace_events(workspace_id,id DESC);
+        PRAGMA user_version = 9;
+      `);
+    }
+    if (marker === appId && version === 8) return upgradeWelcome();
     function upgradePolicyAcceptance() {
       db.exec(`
         CREATE TABLE account_policy_acceptances (
@@ -91,8 +105,8 @@ function initialize(db) {
           privacy_version TEXT NOT NULL, terms_version TEXT NOT NULL,
           accepted_at INTEGER NOT NULL
         ) STRICT;
-        PRAGMA user_version = 8;
       `);
+      upgradeWelcome();
     }
     if (marker === appId && version === 7) return upgradePolicyAcceptance();
     function upgradePersonal() {
@@ -281,11 +295,11 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
   }
 
-  function issue(purpose, address, withRecoveryKey = false) {
+  function issue(purpose, address, { withRecoveryKey = false, automatic = false } = {}) {
     if (!["invite", "recover"].includes(purpose))
       throw new IdentityError(400, "invalid_input");
     const email = normalizeEmail(address);
-    const code = randomToken();
+    const code = automatic ? shortAccountCode() : randomToken();
     const writeIssue = () => {
       prune();
       if (Boolean(account.get(email)) !== (purpose === "recover"))
@@ -296,7 +310,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       db.prepare(
         `INSERT INTO codes(email,purpose,digest,expires_at) VALUES(?,?,?,?)
         ON CONFLICT(email,purpose) DO UPDATE SET digest=excluded.digest,expires_at=excluded.expires_at`,
-      ).run(email, purpose, digest(code), now() + lifetime);
+      ).run(email, purpose, accountCodeDigest(purpose, email, code), now() + lifetime);
       return code;
     };
     return db.isTransaction ? writeIssue() : transaction(db, writeIssue);
@@ -316,7 +330,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
             "SELECT 1 FROM codes WHERE email=? AND purpose='recover' AND expires_at>?",
           )
           .get(email, now());
-        return existing ? null : issue("recover", email);
+        return existing ? null : issue("recover", email, { automatic: true });
       });
       if (code) await deliver.accountNotice(email, "recover", code);
     } catch {
@@ -324,7 +338,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         console.warn("Falló la entrega de un correo de recuperación de LeeContigo.");
         db.prepare(
           "DELETE FROM codes WHERE email=? AND purpose='recover' AND digest=?",
-        ).run(email, digest(code));
+        ).run(email, accountCodeDigest("recover", email, code));
       }
     }
   }
@@ -379,6 +393,25 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     return { accepted: true };
   }
 
+  function claimWelcome(subject, email) {
+    if (typeof deliver?.welcome !== "function") return null;
+    const claimed = db.prepare(
+      "INSERT INTO account_welcomes(subject,claimed_at) VALUES(?,?) ON CONFLICT(subject) DO NOTHING",
+    ).run(subject, now());
+    return claimed.changes ? email : null;
+  }
+
+  function sendWelcome(email) {
+    if (!email) return;
+    setImmediate(async () => {
+      try {
+        await deliver.welcome(email);
+      } catch {
+        console.warn("Falló la entrega de un correo de bienvenida de LeeContigo.");
+      }
+    });
+  }
+
   function session(subject) {
     const sessionToken = randomToken();
     db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(
@@ -423,10 +456,9 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       throw new IdentityError(400, "invalid_input");
     let codeHash;
     if (!login && !direct) {
-      const code = purpose === "invite" ? body.inviteCode : body.recoveryCode;
-      if (typeof code !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(code))
-        throw new IdentityError(400, "invalid_code");
-      codeHash = digest(code);
+      const code = purpose === "invite" ? longAccountCode(body.inviteCode) : mailboxCode(body.recoveryCode);
+      if (!code) throw new IdentityError(400, "invalid_code");
+      codeHash = accountCodeDigest(purpose, email, code);
       const emailInvite =
         purpose === "invite" &&
         db
@@ -447,7 +479,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       hashing--;
     }
 
-    return transaction(db, () => {
+    let welcomeTo;
+    const result = transaction(db, () => {
       if (login) {
         // A recovery may have replaced the password while scrypt was running.
         const current = account.get(email);
@@ -458,16 +491,16 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
           throw new IdentityError(401, "invalid_credentials");
         return session(current.id);
       }
-      const redeemed =
-        direct ||
-        consume.run(email, purpose, codeHash, now()).changes ||
+      const redeemed = direct || consume.run(email, purpose, codeHash, now()).changes;
+      const provedMailbox =
+        !redeemed &&
         (purpose === "invite" &&
           db
             .prepare(
               "DELETE FROM enrollment_codes WHERE email=? AND digest=? AND expires_at>?",
             )
             .run(email, codeHash, now()).changes);
-      if (!redeemed) throw new IdentityError(400, "invalid_code");
+      if (!redeemed && !provedMailbox) throw new IdentityError(400, "invalid_code");
       if (purpose === "invite") {
         if (account.get(email))
           throw new IdentityError(
@@ -488,6 +521,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         db.prepare(
           "INSERT INTO account_policy_acceptances(subject,privacy_version,terms_version,accepted_at) VALUES (?,?,?,?)",
         ).run(subject, body.privacyVersion, body.termsVersion, acceptedAt);
+        if (provedMailbox) welcomeTo = claimWelcome(subject, email);
         if (choice) {
           const { workspaceId } = commercial.execute(subject, "create", choice);
           if (body.kind === "personal")
@@ -515,6 +549,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       ).run(current.id);
       return null;
     });
+    sendWelcome(welcomeTo);
+    return result;
   }
 
   async function execute(action, body) {
@@ -567,7 +603,14 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       if (body.operation === "confirm-mailbox") {
         if (!body.input || Object.keys(body.input).length !== 1)
           throw new IdentityError(400, "invalid_input");
-        return registrations.confirm(subject, body.input.code);
+        limit("verify-mailbox", subject);
+        const welcomeTo = transaction(db, () => {
+          registrations.confirm(subject, body.input.code);
+          const { email } = db.prepare("SELECT email FROM accounts WHERE id=?").get(subject);
+          return claimWelcome(subject, email);
+        });
+        sendWelcome(welcomeTo);
+        return { ok: true };
       }
       if (body.operation === "issue-recovery-key") {
         if (body.input && Object.keys(body.input).length)
@@ -708,9 +751,10 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
           digest(action + ":" + email).toString("hex"),
         );
       if (subject)
-        db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
-          digest("mail-sender:" + subject).toString("hex"),
-        );
+        for (const action of ["mail-sender", "verify-mailbox"])
+          db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
+            digest(action + ":" + subject).toString("hex"),
+          );
     });
   }
   function correctEmail(oldAddress, newAddress) {
@@ -767,7 +811,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       )
       .all();
   function overview(subject, sessionToken) {
-    return transaction(db, () => {
+    const snapshot = transaction(db, () => {
       if (subject !== undefined) {
         access.requireOperator(subject);
         if (
@@ -809,6 +853,9 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
           .all(),
       };
     });
+    return subject === undefined
+      ? snapshot
+      : { ...snapshot, services: operatorStatus(deliver, snapshot.asOf) };
   }
   return {
     execute,
@@ -826,7 +873,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     recoverWithKey(input) {
       return transaction(db, () => {
         registrations.consumeRecoveryKey(input.email, input.key);
-        return issue("recover", input.email, true);
+        return issue("recover", input.email, { withRecoveryKey: true });
       });
     },
     reclaimUnverified: (input) =>

@@ -39,18 +39,18 @@ export function AccountForm({
   mode,
   invited = false,
   initialKind = "family",
-  libraryEntry = false,
+  destination,
 }: {
   mode: AccountMode;
   invited?: boolean;
   initialKind?: AccountKind;
-  libraryEntry?: boolean;
+  destination?: "biblioteca" | "verificar" | "espacio";
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const direct = mode === "register" && !invited;
-  const libraryQuery = libraryEntry ? "&destino=biblioteca" : "";
+  const destinationQuery = destination ? `&destino=${destination}` : "";
   return (
     <>
       <form
@@ -59,8 +59,8 @@ export function AccountForm({
         onSubmit={() => setPasswordVisible(false)}
       >
         <input type="hidden" name="mode" value={mode} />
-        {libraryEntry && mode !== "register" && (
-          <input type="hidden" name="destino" value="biblioteca" />
+        {destination && mode !== "register" && (
+          <input type="hidden" name="destino" value={destination} />
         )}
         {mode === "register" && (
           <input
@@ -140,11 +140,11 @@ export function AccountForm({
               : "Código de recuperación"}
             <input
               name="code"
-              type="password"
+              type="text"
               autoComplete="one-time-code"
               autoCapitalize="none"
               spellCheck={false}
-              maxLength={43}
+              maxLength={48}
               required
             />
           </label>
@@ -157,7 +157,7 @@ export function AccountForm({
             {mode === "login" && (
               <Link
                 className={styles.recoveryLink}
-                href={"/cuenta?accion=recuperar" + libraryQuery}
+                href={"/cuenta?accion=recuperar" + destinationQuery}
               >
                 Recuperar mi contraseña
               </Link>
@@ -255,12 +255,12 @@ export function AccountForm({
       </form>
       <div className={styles.accountOptions}>
         {mode !== "login" && (
-          <Link href={libraryEntry ? "/cuenta?destino=biblioteca" : "/cuenta"}>
+          <Link href={destination ? `/cuenta?destino=${destination}` : "/cuenta"}>
             Ya tengo cuenta. Iniciar sesión
           </Link>
         )}
         {!direct && (
-          <Link href={"/cuenta?accion=alta" + libraryQuery}>
+          <Link href={"/cuenta?accion=alta" + destinationQuery}>
             Crear una cuenta
           </Link>
         )}
@@ -268,7 +268,7 @@ export function AccountForm({
           <details className={styles.invitation}>
             <summary>Tengo una invitación</summary>
             <p>Si recibiste un código de alta, úsalo para crear tu cuenta.</p>
-            <Link href={"/cuenta?accion=invitacion" + libraryQuery}>
+            <Link href={"/cuenta?accion=invitacion" + destinationQuery}>
               Crear una cuenta con mi invitación
             </Link>
           </details>

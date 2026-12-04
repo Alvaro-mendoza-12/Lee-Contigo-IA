@@ -26,6 +26,8 @@ La instalación Linux usa Docker, SQLite, Node 22.23+ con `node:sqlite.backup`, 
 
 Los resultados de la sonda incluyen estado, hora y latencia por comprobación. El último resultado queda en `~/.local/share/leecontigo/operacion/estado/salud.json`. Un servicio fallido sale con código distinto de cero y queda visible en systemd. El operador de turno debe consultar la cola de fallos; un aviso por mensajería externa requiere un destino autorizado. El monitor privado no consume cuotas de IA, voz o generación.
 
+El panel de superadministración y su informe agregado muestran el estado de las seis comprobaciones privadas cuando la última lectura es válida y tiene hasta quince minutos. En una publicación completa, el servicio de cuentas recibe el directorio de estado en modo de solo lectura. El panel distingue una lectura ausente de una desactualizada. El estado del correo confirma qué transporte está configurado y si el autoservicio está habilitado. La comprobación de entrega se realiza aparte.
+
 ```sh
 systemctl --user list-timers 'leecontigo-beta-*'
 systemctl --user --failed

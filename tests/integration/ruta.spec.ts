@@ -99,6 +99,7 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
       await expect(
         child.getByRole("heading", { name: item.title, exact: true }),
       ).toBeVisible();
+      await expect(child.getByText(item.word, { exact: true })).toHaveCount(0);
       await child.getByRole("button", { name: "Letra grande" }).click();
       await expect(
         child.getByRole("button", { name: "Letra grande" }),
@@ -107,9 +108,27 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
       await expect(
         child.getByRole("heading", { name: "Ahora te toca crear" }),
       ).toBeVisible();
+      const notebook = child.locator("details").filter({
+        hasText: "Palabras que descubrí",
+      });
+      await expect(notebook.getByText(item.word, { exact: true })).toHaveCount(1);
+      await notebook
+        .getByText("Palabras que descubrí", { exact: true })
+        .click();
+      await expect(
+        notebook.getByText(item.word, { exact: true }),
+      ).toBeVisible();
+      await expect(
+        notebook.getByText(item.meaning, { exact: true }),
+      ).toBeVisible();
+      await notebook
+        .getByText("Palabras que descubrí", { exact: true })
+        .click();
       await child.getByText("Una palabra para llevar · " + item.word).click();
       await expect(
-        child.getByText(item.meaning, { exact: true }),
+        child
+          .getByRole("complementary")
+          .getByText(item.meaning, { exact: true }),
       ).toBeVisible();
       await page.reload();
     }

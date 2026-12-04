@@ -94,9 +94,11 @@ if [[ "$mode" == completo ]]; then
   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 \
     -v "$release/servidor-cuentas:/app:ro" -v "$newdata:/data:rw" "$image" node --input-type=module -e 'import {openAccounts} from "/app/store.mjs";const s=openAccounts("/data/cuentas.sqlite");s.prune();s.close()'
   initial=$(snapshot "$newdata"); restore "$initial" "$lab/base-vuelta"
+  mkdir -p -- "$ops/estado"
   started_new_svc=1
   docker run -d --name "$service" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 \
     --env-file "$root/service.env" -v "$release/servidor-cuentas:/app:ro" -v "$release/node_modules/nodemailer:/node_modules/nodemailer:ro" \
+    -e LEECONTIGO_OPERATIONS_STATUS_FILE=/status/salud.json -v "$ops/estado:/status:ro" \
     -v "$newdata:/data:rw" "$image" node /app/server.mjs >/dev/null
 fi
 docker run -d --name "$web" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1.5 --memory 1g --pids-limit 160 --tmpfs /tmp:rw,nosuid,nodev,size=64m \

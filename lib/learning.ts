@@ -64,7 +64,11 @@ export type TaskResult = {
   understood: number;
   completedAt: number | null;
 };
-export type ChildTask = TaskResult & { id: string; skill?: string };
+export type ChildTask = TaskResult & {
+  id: string;
+  skill?: string;
+  vocabulary?: { word: string; meaning: string };
+};
 export type ChildWork = {
   scope: string;
   weekGoal?: { target: number; finished: number } | null;

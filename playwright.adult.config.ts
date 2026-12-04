@@ -58,7 +58,9 @@ export function adultTestConfig(fakeMail = false) {
           LEECONTIGO_IDENTITY_TOKEN: identityToken,
           LEECONTIGO_SENDMAIL_PATH: "",
           LEECONTIGO_MAIL_FROM: "",
+          LEECONTIGO_SMTP_ENABLED: "0",
           LEECONTIGO_SELF_SERVICE_MAIL: "",
+          LEECONTIGO_OPERATIONS_STATUS_FILE: database + ".salud",
         },
       },
       {

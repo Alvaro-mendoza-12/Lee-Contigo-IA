@@ -1,6 +1,6 @@
 # Correo transaccional de LeeContigo
 
-El servicio de cuentas admite SMTP autenticado con TLS para verificar el correo adulto, recuperar contraseñas y enviar invitaciones institucionales. Las claves se configuran exclusivamente en el servidor de cuentas. Para activar el servicio se necesitan un proveedor SMTP, un remitente de LeeContigo verificado con ese proveedor y un buzón de prueba autorizado. La dirección publicada de soporte recibe consultas.
+El servicio de cuentas admite SMTP autenticado con TLS para verificar el correo adulto, recuperar contraseñas, enviar invitaciones y dar la bienvenida tras acreditar un buzón. Las claves se configuran exclusivamente en el servidor de cuentas. Para activar el servicio se necesitan un proveedor SMTP, un remitente verificado con ese proveedor y un buzón de prueba autorizado. La dirección publicada de soporte recibe consultas.
 
 ## Preparación en el servidor
 
@@ -30,7 +30,7 @@ bash operaciones/activar-correo.sh activar ARCHIVO_PRIVADO
 
 `activar` verifica primero la conexión. Reinicia solo el contenedor de cuentas y conserva la base y el servidor web. Persiste el archivo candidato cuando el servicio vuelve a responder. Si falla al arrancar, el script vuelve al contenedor y la configuración anteriores.
 
-Con un buzón adulto de prueba autorizado, solicita un código en **Cuenta → Perfil y sesiones**, verifica que el mensaje llegó y úsalo. Prueba la recuperación con el mismo buzón, verifica que la contraseña anterior y la sesión anterior quedaron revocadas y vuelve a verificar el reenvío desde el panel escolar con destinatarios de ensayo. Registra la hora y el resultado sin incluir códigos. La prueba de conexión garantiza autenticación y TLS. La llegada al buzón se comprueba mediante este ensayo.
+Con un buzón adulto de prueba autorizado, solicita un código en **Cuenta → Perfil y sesiones**. Abre el enlace, copia el código y confirma el correo. Comprueba que la bienvenida llega una sola vez. Prueba la recuperación con el mismo buzón y verifica que la contraseña y la sesión anteriores quedaron revocadas. Invita desde el panel escolar a otro buzón de ensayo y comprueba que acepta el acceso con el rol previsto. Registra la hora y el resultado sin incluir códigos. La prueba de conexión comprueba autenticación y TLS. La entrega al buzón y la presentación de los botones se comprueban en este ensayo.
 
 Para volver a la atención asistida, prepara una copia privada de la configuración actual con ambas opciones en `0` y `LEECONTIGO_SENDMAIL_PATH` vacío. Ejecuta `bash operaciones/activar-correo.sh desactivar ARCHIVO_PRIVADO`. El panel ofrecerá el canal de soporte.
 

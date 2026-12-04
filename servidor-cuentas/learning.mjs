@@ -708,7 +708,14 @@ export function createLearning(db, now, commercial) {
 
       const tasks = rows.map(({ editorialKey, ...task }) => {
         const entry = pathwayCatalog.find((item) => item.key === editorialKey);
-        return entry ? { ...task, skill: skillNames[entry.skill] } : task;
+        if (!entry) return task;
+        return {
+          ...task,
+          skill: skillNames[entry.skill],
+          ...(task.completedAt !== null && {
+            vocabulary: { word: entry.word, meaning: entry.meaning },
+          }),
+        };
       });
       const selected = input.taskId
         ? tasks.find((t) => t.id === input.taskId)
