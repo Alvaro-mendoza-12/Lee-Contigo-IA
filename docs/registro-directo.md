@@ -24,6 +24,8 @@ En el servicio privado de cuentas, instala un transporte transaccional compatibl
 
 En **Perfil y sesiones**, una cuenta de alta directa puede solicitar un código para su propio correo desde una sesión válida. La recuperación automática se limita a direcciones con una confirmación registrada. Las cuentas de invitación anteriores y los buzones pendientes usan soporte. La solicitud de recuperación responde lo mismo para un buzón verificado, pendiente o inexistente. El servicio admite hasta tres solicitudes de correo por dirección por hora y veinticinco por minuto en total. Repetir una solicitud automática conserva el código vigente de verificación o recuperación. Si el envío falla, la persona puede volver a intentarlo o usar soporte.
 
+`npm run test:cuenta:correo` comprueba en el navegador la confirmación del buzón y la recuperación con una base temporal y un buzón ficticio. La comprobación del remitente y la llegada de los mensajes se realiza en el entorno autorizado con un buzón adulto de prueba antes de activar el envío.
+
 ## Recuperar una cuenta
 
 1. El adulto inicia el trámite en `/cuenta?accion=recuperar`. Soporte verifica la titularidad por su canal registrado y entrega el código de recuperación de quince minutos. Para correos verificados, se usa `admin.mjs recover` con la dirección por entrada estándar.

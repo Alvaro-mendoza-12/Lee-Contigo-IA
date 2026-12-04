@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { InstitutionOverview } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
+import { supportLink } from "@/lib/support";
 import { PanelForm } from "./forms";
 import styles from "./panel.module.css";
 
@@ -223,6 +224,10 @@ export default async function Panel({
   }
   const institutional =
     data?.workspace.kind === "school" && data.workspace.role === "owner";
+  const termEnded =
+    data && !data.license.active && !data.license.suspended
+      ? data.license.endsAt
+      : null;
   const storyReply = await workspaceRequest("story-usage");
   const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
   const report =
@@ -318,21 +323,37 @@ export default async function Panel({
                   ? `${data.license.used} de ${data.license.capacity} plazas ocupadas`
                   : data.license.suspended
                     ? "Espacio suspendido. Contacta con el equipo del piloto."
-                    : "Sin licencia vigente"}
+                    : termEnded !== null
+                      ? "La vigencia terminó el " + date(termEnded)
+                      : "Sin licencia vigente"}
                 {data.license.active && data.license.endsAt
                   ? " · Vigente hasta el " + date(data.license.endsAt)
                   : ""}
               </p>
             </div>
-            {(data.license.active || data.license.endsAt) && (
-              <Link
-                className={styles.primary}
-                href={"/aula?espacio=" + data.workspace.id}
-              >
-                {data.license.active
-                  ? "Abrir el aula de lectura"
-                  : "Consultar el avance guardado"}
-              </Link>
+            {(data.license.active || data.license.endsAt !== null) && (
+              <div className={styles.licenseActions}>
+                <Link
+                  className={styles.primary}
+                  href={"/aula?espacio=" + data.workspace.id}
+                >
+                  {data.license.active
+                    ? "Abrir el aula de lectura"
+                    : "Consultar el avance guardado"}
+                </Link>
+                {institutional && termEnded !== null && (
+                  <a
+                    className={styles.secondary}
+                    href={supportLink(
+                      "Continuidad del colegio en LeeContigo",
+                      "Quisiera revisar la continuidad del acceso de este colegio.\n\nReferencia del espacio: " +
+                        data.workspace.id,
+                    )}
+                  >
+                    Solicitar continuidad del acceso
+                  </a>
+                )}
+              </div>
             )}
           </section>
           {institutional &&

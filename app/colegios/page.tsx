@@ -61,11 +61,12 @@ export default function SchoolsPage() {
       <section>
         <h2>Empezar con un grupo pequeño</h2>
         <p>
-          La cuenta adulta se registra directamente. Activa la prueba desde el
-          espacio institucional para disponer de {limits.schoolTrial.seats}{" "}
-          plazas durante {limits.schoolTrial.days} días con perfiles ficticios.
-          Para ensayar, elige un grupo y una lectura autorizada, invita a su
-          docente y revisen juntos los resultados de esa actividad.
+          El registro institucional incluye una prueba de{" "}
+          {limits.schoolTrial.days} días con {limits.schoolTrial.seats} plazas
+          para perfiles ficticios. Puedes comprobar su vigencia y solicitar
+          continuidad desde el panel del colegio. Para ensayar, elige un grupo y
+          una lectura autorizada, invita a su docente y revisen juntos los
+          resultados de esa actividad.
         </p>
       </section>
       <SchoolProposal />

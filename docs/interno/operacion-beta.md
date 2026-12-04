@@ -42,6 +42,14 @@ El instalador crea tres timers exclusivos de LeeContigo. Las copias se ejecutan 
 
 Para preparar un host beta nuevo, instala el certificado público y la clave de recuperación en `~/.local/share/leecontigo/operacion/claves/` como `recuperacion.pem` y `recuperacion.key`. La carpeta requiere modo 0700 y la clave 0600. En el piloto, el ensayo automático usa una clave local con esos permisos. El titular debe designar custodio y destino independiente para conservar una copia cifrada y su material de recuperación en dominios de fallo distintos. Las copias del mismo host cubren errores lógicos y fallos de despliegue. Una pérdida completa del disco requiere esa segunda custodia.
 
+Para guardar una copia fuera del host, monta primero un directorio privado en el destino aprobado. Comprueba que el montaje sigue activo y que vive en un equipo o almacenamiento independiente. Usa una copia CMS ya generada. El destino debe permitir enlaces duros para publicar el archivo completo sin reemplazar una versión anterior.
+
+```sh
+node operaciones/respaldo.mjs custodiar COPIA.cms DIRECTORIO_MONTADO
+```
+
+El comando comprueba el archivo, compara el SHA-256 y devuelve la referencia para el registro de operación. Si la misma copia ya está en custodia, verifica su contenido. Conserva las copias existentes. Registra aparte quién custodia la clave de recuperación. Para ensayar la recuperación fuera del host, usa la copia custodiada en el procedimiento de restauración y arranca el servicio de ensayo en una red aislada.
+
 Ejecuta `bash operaciones/instalar-tareas.sh` con la cuenta operativa. La instalación comprueba la herramienta SQLite y el servicio de usuario, instala únicamente las unidades `leecontigo-beta-*` y ejecuta copia, simulacro y salud antes de habilitar los tres timers. Para reinstalar se reutiliza el material de recuperación. Protege las claves antiguas durante una rotación mientras sobrevivan archivos que las necesiten. Hasta aprobar el plazo de conservación, el instalador preserva las copias existentes y alerta sobre espacio disponible; una depuración requiere identificar los archivos exactos y verificar al menos una copia recuperable dentro de la política aprobada.
 
 Para recuperar el servicio, el operador sigue estos pasos:

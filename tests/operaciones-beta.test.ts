@@ -1,24 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { promisify } from "node:util";
 import { existsSync } from "node:fs";
 import {
+  mkdir,
   mkdtemp,
   copyFile,
   readFile,
   writeFile,
   rm,
   readdir,
+  symlink,
   utimes,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import type { AddressInfo } from "node:net";
 import {
   createBackup,
+  custodyBackup,
   restoreBackup,
   archivePattern,
 } from "../operaciones/respaldo.mjs";
@@ -184,7 +188,7 @@ const openssl =
       ].find(existsSync) ?? "openssl")
     : "openssl";
 
-test("snapshot WAL cifrado, restauración aislada, detección de manipulación y protección del destino", async (t) => {
+test("snapshot WAL cifrado, custodia verificada y restauración aislada", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "lectura-copia-"));
   const cleanup: { close?: () => void } = {};
   t.after(async () => {
@@ -231,10 +235,90 @@ test("snapshot WAL cifrado, restauración aislada, detección de manipulación y
   const bytes = await readFile(cipher);
   assert.equal(bytes.includes(Buffer.from("SQLite format 3")), false);
   assert.equal(bytes.includes(Buffer.from(email)), false);
+  const custody = join(dir, "custodia");
+  await mkdir(custody);
+  await assert.rejects(
+    custodyBackup(cipher, copies, openssl),
+    /destino_de_custodia_invalido/,
+  );
+  await assert.rejects(custodyBackup(cipher, join(dir, "no_montado"), openssl));
+  const sameDirectory = join(dir, "alias_de_copias");
+  await symlink(copies, sameDirectory, "junction");
+  await assert.rejects(
+    custodyBackup(cipher, sameDirectory, openssl),
+    /destino_de_custodia_invalido/,
+  );
+
+  const expected = {
+    name: archive.name,
+    bytes: archive.bytes,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+  const writes = await Promise.all([
+    custodyBackup(cipher, custody, openssl),
+    custodyBackup(cipher, custody, openssl),
+  ]);
+  assert.deepEqual(writes.map((write) => write.status).sort(), [
+    "copiada",
+    "ya_presente",
+  ]);
+  for (const result of writes)
+    assert.deepEqual(result, { ...expected, status: result.status });
+  const retained = join(custody, archive.name);
+  assert.deepEqual(await readdir(custody), [archive.name]);
+  assert.deepEqual(await readFile(retained), bytes);
+  const cli = spawnSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("../operaciones/respaldo.mjs", import.meta.url)),
+      "custodiar",
+      cipher,
+      custody,
+    ],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: [dirname(openssl), process.env.PATH].filter(Boolean).join(delimiter),
+      },
+    },
+  );
+  assert.equal(cli.status, 0, cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout), { ...expected, status: "ya_presente" });
+
+  const conflicting = join(dir, "conflicto");
+  await mkdir(conflicting);
+  await writeFile(join(conflicting, archive.name), "otro contenido");
+  await assert.rejects(
+    custodyBackup(cipher, conflicting, openssl),
+    /custodia_conflicto/,
+  );
+  assert.equal(
+    await readFile(join(conflicting, archive.name), "utf8"),
+    "otro contenido",
+  );
+  const invalid = join(dir, "entrada_invalida");
+  await mkdir(invalid);
+  const renamed = join(invalid, archive.name);
+  await copyFile(source, renamed);
+  await assert.rejects(
+    custodyBackup(renamed, custody, openssl),
+    /copia_no_cifrada/,
+  );
+  if (process.platform !== "win32") {
+    const alias = join(dir, "enlace_archivo");
+    await mkdir(alias);
+    await symlink(cipher, join(alias, archive.name));
+    await assert.rejects(
+      custodyBackup(join(alias, archive.name), custody, openssl),
+      /archivo_invalido/,
+    );
+  }
   const restored = join(dir, "ensayo");
-  assert.deepEqual(await restoreBackup(cipher, restored, cert, key, openssl), {
-    version: archive.version,
-  });
+  assert.deepEqual(
+    await restoreBackup(retained, restored, cert, key, openssl),
+    { version: archive.version },
+  );
   await assert.rejects(restoreBackup(cipher, restored, cert, key, openssl));
   const recovered = openAccounts(join(restored, "cuentas.sqlite"));
   try {

@@ -33,6 +33,10 @@ jobs:
             saved+=("$path")
           done < "$excluded/index"
           npm run build
-      - run: npx playwright install --with-deps chromium
+      - name: Instalar Chromium para Playwright
+        timeout-minutes: 12
+        run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - run: npm run test:cuenta
+      - name: Probar correo de cuentas con un buzón ficticio
+        run: npm run test:cuenta:correo

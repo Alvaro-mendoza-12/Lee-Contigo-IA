@@ -1,11 +1,26 @@
 import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { chmod, link, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { createHash, randomBytes } from "node:crypto";
+import { constants, createWriteStream } from "node:fs";
+import {
+  chmod,
+  link,
+  lstat,
+  mkdir,
+  mkdtemp,
+  open,
+  realpath,
+  rm,
+  rmdir,
+  stat,
+} from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
+import { Transform } from "node:stream";
+import { pipeline } from "node:stream/promises";
 
 const applicationId = 0x4c434941;
 export const archivePattern = /^leecontigo-\d{8}T\d{9}Z-[a-f0-9]{12}\.cms$/;
+const encryptedCmsType = Buffer.from("060b2a864886f70d0109100117", "hex");
 
 export function verifyDatabase(file) {
   const db = new DatabaseSync(file, { readOnly: true });
@@ -144,20 +159,156 @@ export async function restoreBackup(
   }
 }
 
+async function openRegularFile(path) {
+  const entry = await lstat(path, { bigint: true });
+  if (!entry.isFile()) throw new Error("archivo_invalido");
+  const flags =
+    constants.O_RDONLY |
+    (constants.O_NOFOLLOW ?? 0) |
+    (constants.O_NONBLOCK ?? 0);
+  const file = await open(path, flags);
+  try {
+    const info = await file.stat({ bigint: true });
+    if (!info.isFile() || info.dev !== entry.dev || info.ino !== entry.ino)
+      throw new Error("archivo_invalido");
+    return { file, info };
+  } catch (error) {
+    await file.close();
+    throw error;
+  }
+}
+
+async function verifyEncryptedHeader(file, size) {
+  const header = Buffer.alloc(8 + encryptedCmsType.length);
+  const { bytesRead } = await file.read(header, 0, header.length, 0);
+  // The outer DER sequence contains the AuthEnvelopedData content type.
+  const lengthBytes = header[1] >= 0x80 ? header[1] & 0x7f : 0;
+  const typeStart = 2 + lengthBytes;
+  if (
+    header[0] !== 0x30 ||
+    header[1] === 0x80 ||
+    lengthBytes > 6 ||
+    bytesRead < typeStart + encryptedCmsType.length ||
+    !header
+      .subarray(typeStart, typeStart + encryptedCmsType.length)
+      .equals(encryptedCmsType)
+  )
+    throw new Error("copia_no_cifrada");
+  const length = lengthBytes ? header.readUIntBE(2, lengthBytes) : header[1];
+  if (BigInt(typeStart + length) !== size) throw new Error("copia_no_cifrada");
+}
+
+async function fileDigest(path) {
+  const { file } = await openRegularFile(path);
+  try {
+    const hash = createHash("sha256");
+    for await (const chunk of file.createReadStream()) hash.update(chunk);
+    return hash.digest("hex");
+  } finally {
+    await file.close();
+  }
+}
+
+export async function custodyBackup(
+  ciphertext,
+  directory,
+  openssl = "openssl",
+) {
+  const name = basename(ciphertext);
+  if (!archivePattern.test(name)) throw new Error("nombre_de_copia_invalido");
+  const [source, destination] = await Promise.all([
+    realpath(dirname(resolve(ciphertext))),
+    realpath(resolve(directory)),
+  ]);
+  const [from, to] = await Promise.all([
+    stat(source, { bigint: true }),
+    stat(destination, { bigint: true }),
+  ]);
+  if (
+    !to.isDirectory() ||
+    source === destination ||
+    (from.dev === to.dev && from.ino !== 0n && from.ino === to.ino)
+  )
+    throw new Error("destino_de_custodia_invalido");
+
+  const { file, info } = await openRegularFile(join(source, name));
+  try {
+    await verifyEncryptedHeader(file, info.size);
+    const work = await mkdtemp(join(destination, ".custodiando-"));
+    const temporary = join(work, name);
+    try {
+      const hash = createHash("sha256");
+      const observe = new Transform({
+        transform(chunk, _, callback) {
+          hash.update(chunk);
+          callback(null, chunk);
+        },
+      });
+      await pipeline(
+        file.createReadStream({ start: 0 }),
+        observe,
+        createWriteStream(temporary, { flags: "wx", mode: 0o600 }),
+      );
+      const sha256 = hash.digest("hex");
+      if (
+        (await stat(temporary, { bigint: true })).size !== info.size ||
+        (await fileDigest(temporary)) !== sha256
+      )
+        throw new Error("copia_de_custodia_alterada");
+      await cms(openssl, ["-cmsout", "-noout", "-inform", "DER", "-in", temporary]);
+      const saved = await open(temporary, "r+");
+      try {
+        await saved.sync();
+      } finally {
+        await saved.close();
+      }
+
+      const target = join(destination, name);
+      let status = "copiada";
+      try {
+        await link(temporary, target);
+      } catch (error) {
+        if (error?.code !== "EEXIST") throw error;
+        if ((await fileDigest(target)) !== sha256)
+          throw new Error("custodia_conflicto");
+        status = "ya_presente";
+      }
+      if (process.platform !== "win32") {
+        const mounted = await open(destination, "r");
+        try {
+          await mounted.sync();
+        } finally {
+          await mounted.close();
+        }
+      }
+      return { name, bytes: Number(info.size), sha256, status };
+    } finally {
+      await rm(temporary, { force: true });
+      await rmdir(work);
+    }
+  } finally {
+    await file.close();
+  }
+}
+
 if (import.meta.main) {
   process.umask(0o077);
+  const [action, ...args] = process.argv.slice(2);
   try {
-    const [action, ...args] = process.argv.slice(2);
     let result;
     if (action === "crear" && args.length === 3)
       result = await createBackup(...args);
     else if (action === "restaurar" && args.length === 4)
       result = await restoreBackup(...args);
+    else if (action === "custodiar" && args.length === 2)
+      result = await custodyBackup(...args);
     else throw new Error("argumentos_invalidos");
     console.log(JSON.stringify(result));
   } catch {
     console.error(
-      "Operación de respaldo fallida. Verifica destino nuevo, permisos, espacio y material de recuperación.",
+      action === "custodiar"
+        ? "No se pudo custodiar la copia. Revisa el CMS, el directorio montado, el espacio disponible y posibles archivos con el mismo nombre."
+        : "Operación de respaldo fallida. Verifica destino nuevo, permisos, espacio y material de recuperación.",
     );
     process.exitCode = 1;
   }

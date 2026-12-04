@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { openAccount, grantPilot } from "./helpers/comercial";
+import { openAccount, grantPilot, operator } from "./helpers/comercial";
 import {
   addReader,
   assignSample,
@@ -33,8 +33,11 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
   await expect(
     payment.getByRole("button", { name: "Pagar · solo demostración" }),
   ).toBeDisabled();
-  await grantPilot(page, 25);
+  const pilot = await grantPilot(page, 25);
   await expect(page.getByText("Licencia de piloto gratuita")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Solicitar continuidad del acceso" }),
+  ).toHaveCount(0);
   await expect(page.getByText(/0 de 25 plazas ocupadas/)).toBeVisible();
   await page.getByLabel("Correo de la persona adulta").fill(teacher);
   await page.getByRole("button", { name: "Preparar invitación" }).click();
@@ -109,6 +112,29 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
     await expect(
       page.getByRole("link", { name: samples.fluidez.title }),
     ).toBeVisible();
+    operator(
+      "billing",
+      "revoke-pilot",
+      JSON.stringify({ ...pilot, operator: "qa-local" }),
+    );
+    await page.goto(panel);
+    await expect(page.getByText(/La vigencia terminó el/)).toBeVisible();
+    const continuity = page.getByRole("link", {
+      name: "Solicitar continuidad del acceso",
+    });
+    const draft = new URL((await continuity.getAttribute("href"))!);
+    expect(draft.protocol).toBe("mailto:");
+    expect(draft.searchParams.get("body")).toContain(pilot.workspaceId);
+    expect(draft.searchParams.get("body")).not.toContain("Pino");
+    await page
+      .getByRole("link", { name: "Consultar el avance guardado" })
+      .click();
+    await expect(
+      page.getByText(
+        /El piloto está inactivo. Puedes consultar el avance guardado/,
+      ),
+    ).toBeVisible();
+    await expect(page.getByText("Pino", { exact: true }).first()).toBeVisible();
   } finally {
     await member.close();
   }

@@ -75,6 +75,11 @@
 .feature p {
   margin: 0;
 }
+.licenseActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
 .form,
 .form label {
   display: grid;

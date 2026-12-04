@@ -1,6 +1,6 @@
 {
   "name": "lee-contigo-ia",
-  "version": "1.2.0-beta.4",
+  "version": "1.2.0-beta.5",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -12,6 +12,7 @@
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:cuenta": "playwright test --config=playwright.adult.config.ts",
+    "test:cuenta:correo": "playwright test --config=playwright.mail.config.ts",
     "test:e2e:webkit": "playwright test --config=playwright.webkit.config.ts"
   },
   "dependencies": {

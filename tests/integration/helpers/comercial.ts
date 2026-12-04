@@ -34,6 +34,7 @@ export async function openAccount(page: Page, email: string) {
 export async function grantPilot(page: Page, seats: number) {
   await expect(page).toHaveURL(/[?&]espacio=/);
   const workspaceId = new URL(page.url()).searchParams.get("espacio");
+  const reference = "PILOTO-" + randomUUID();
   operator(
     "billing",
     "grant-pilot",
@@ -41,9 +42,10 @@ export async function grantPilot(page: Page, seats: number) {
       workspaceId,
       seats,
       days: 28,
-      reference: "PILOTO-" + randomUUID(),
+      reference,
       operator: "qa-local",
     }),
   );
   await page.reload();
+  return { workspaceId, reference };
 }

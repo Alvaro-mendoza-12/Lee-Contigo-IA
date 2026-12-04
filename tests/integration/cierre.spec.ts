@@ -18,7 +18,7 @@ test("el informe de entrega es público y las descargas personales requieren una
     "https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA/blob/",
   );
   const release = await (await page.request.get("/api/version")).json();
-  expect(release.version).toBe("1.2.0-beta.4");
+  expect(release.version).toBe("1.2.0-beta.5");
   expect(contents).toContain("Entrada y experiencia lectora de LeeContigo");
   if (release.commit) expect(contents).toContain(release.commit);
   for (const route of ["/aula/expediente", "/cuenta/datos"]) {
