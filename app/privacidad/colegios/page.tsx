@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { supportLink } from "@/lib/support";
+import { schoolPrivacyEmail, schoolPrivacyLink } from "@/lib/support";
 import { schoolConsentVersion } from "@/servidor-cuentas/parent-consent-policy.mjs";
 
 export const metadata = { title: "Privacidad y consentimiento escolar" };
@@ -14,19 +14,28 @@ export default function SchoolPrivacy() {
         lectura en un colegio autorizado. Tu docente puede enviarte lecturas y
         ver cómo te fue.
       </p>
+      <p>Durante la beta pública, el aula escolar admite perfiles ficticios.</p>
       <h2>Antes de autorizar</h2>
       <p>
         El piloto se habilita por centro. El colegio informa quiénes gestionan
         los datos, para qué se usan, dónde se guardan, durante cuánto tiempo y
-        cómo ejercer tus derechos. El equipo comprueba por un canal privado la
-        identidad y la facultad de la persona que autoriza, y entrega un código
-        personal que se usa una sola vez.
+        cómo ejercer tus derechos.
       </p>
-      <p>
-        La persona adulta entra con el correo confirmado, revisa el nombre del
-        colegio y el grupo y decide si autoriza. Si decide esperar, pueden
-        seguir usando el aula con un perfil ficticio.
-      </p>
+      <ol>
+        <li>
+          La persona adulta coordina la revisión por el canal privado que indica
+          el colegio.
+        </li>
+        <li>
+          El equipo comprueba su identidad y que ejerce la patria potestad o
+          tutela. Si todo está en orden, le entrega un código personal de un
+          solo uso.
+        </li>
+        <li>
+          La persona adulta entra con su correo confirmado, revisa el colegio y
+          el grupo y decide si autoriza.
+        </li>
+      </ol>
       <h2>Qué se guarda y quién puede verlo</h2>
       <p>
         El perfil guarda un alias, la etapa lectora, las actividades y su
@@ -41,11 +50,14 @@ export default function SchoolPrivacy() {
         Desde tu cuenta adulta puedes descargar el expediente o retirar la
         autorización. La retirada cierra el acceso del lector a sus actividades
         y bloquea su uso en el aula. Para rectificar o solicitar la supresión,
-        contacta al centro o al{" "}
-        <a href={supportLink("Privacidad del aula escolar de LeeContigo")}>
-          equipo de privacidad
+        contacta al centro o escribe a{" "}
+        <a
+          href={schoolPrivacyLink("Privacidad del aula escolar de LeeContigo")}
+        >
+          {schoolPrivacyEmail}
         </a>
-        . Escribe primero sin adjuntar documentos.
+        . En el primer correo indica el colegio y el motivo. Reserva los
+        documentos, códigos y datos del menor para el canal privado designado.
       </p>
       <p>Versión del aviso {schoolConsentVersion}.</p>
       <Link className="button" href="/cuenta/consentimiento-escolar">

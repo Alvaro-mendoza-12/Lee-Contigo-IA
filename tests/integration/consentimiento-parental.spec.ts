@@ -69,6 +69,21 @@ test("el tutor comprueba su colegio, autoriza un lector y puede retirar su acces
   const reviewer = await browser.newPage({ baseURL });
   const child = await browser.newPage({ baseURL });
   try {
+    await page.goto("/colegios");
+    await page
+      .getByRole("link", { name: "Ver privacidad y permisos escolares" })
+      .click();
+    await expect(
+      page.getByRole("heading", {
+        name: "Privacidad y consentimiento escolar",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "administracion@novvinapp.com" }),
+    ).toHaveAttribute(
+      "href",
+      /^mailto:administracion@novvinapp\.com\?subject=/,
+    );
     await page.goto("/cuenta/consentimiento-escolar");
     await expect(page).toHaveURL(/\/cuenta\?destino=consentimiento-escolar$/);
     const workspaceId = await register(director, "institucion", directorEmail);
@@ -122,6 +137,12 @@ test("el tutor comprueba su colegio, autoriza un lector y puede retirar su acces
     });
     await page.setViewportSize({ width: 320, height: 790 });
     await page.goto("/cuenta/consentimiento-escolar");
+    await expect(
+      page.getByRole("link", { name: "administracion@novvinapp.com" }),
+    ).toHaveAttribute(
+      "href",
+      /^mailto:administracion@novvinapp\.com\?subject=/,
+    );
     await page.getByLabel("Código de autorización escolar").fill(code);
     await page
       .getByRole("button", { name: "Comprobar colegio y grupo" })

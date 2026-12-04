@@ -33,6 +33,8 @@ El piloto familiar exige la aprobación expresa del titular del proyecto y de su
 
 ### Aprobación y consentimiento escolar en Perú
 
+[Borrador del acuerdo de piloto](acuerdo-piloto-escolar.md) · [Procedimiento y constancia de verificación](verificacion-tutores-escolares.md)
+
 El registro escolar real permanece apagado en la beta pública. Para solicitar un piloto, el titular del producto proporciona la identidad y el domicilio de la entidad responsable, su canal de derechos y la persona operadora. Identifica el primer colegio, el espacio en LeeContigo y la cuenta adulta verificada que ejerce la dirección. Documenta por escrito el reparto de funciones y el encargo cuando corresponda, los proveedores y transferencias, la inscripción del banco de datos que aplique, los plazos de conservación y eliminación, los grupos, la finalidad pedagógica y el protocolo privado de verificación, incidencias y retirada. Antes de activar, entrega el aviso completo del colegio a sus familias y documenta la aprobación de ambos responsables. [Orientación del MINJUSDH para centros educativos](https://www.gob.pe/institucion/minjus/noticias/961170-instituciones-educativas-tienen-la-obligacion-de-informar-adecuadamente-sobre-el-tratamiento-de-datos-personales-de-los-estudiantes) · [Aviso escolar](https://lee-contigo-ia-tau.vercel.app/privacidad/colegios)
 
 1. Tras verificar la representación de la dirección, el operador habilita `LEECONTIGO_SCHOOL_READERS_ENABLED=1` solo en el servicio privado de cuentas y aprueba de forma individual el espacio escolar. Mantén la opción en `0` hasta disponer de la aprobación. `agreementRef` es el UUID opaco del acuerdo custodiado fuera de la plataforma.

@@ -72,7 +72,9 @@ export default function SchoolsPage() {
       <SchoolProposal />
       <nav className={styles.links} aria-label="Recursos del colegio">
         <Link href="/acceso">Entrar a mi espacio</Link>
-        <Link href="/privacidad">Consultar el uso de datos</Link>
+        <Link href="/privacidad/colegios">
+          Ver privacidad y permisos escolares
+        </Link>
       </nav>
     </article>
   );

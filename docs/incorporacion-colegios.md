@@ -14,3 +14,5 @@ Guía pública para quien coordina una demostración con la dirección y un doce
 | Cierre                | Dirección y equipo del piloto     | Acordar la actuación sobre perfiles ficticios, exportaciones descargadas y vigencia. Registrar incidencias con el identificador del espacio y sin credenciales, archivos de menores o informes adjuntos. |
 
 Cuando termina la prueba, dirección puede consultar el avance guardado y solicitar continuidad desde el panel del colegio. El enlace abre un borrador de correo con la referencia del espacio. El equipo de soporte coordina la continuación por **administracion@novvinapp.com**. La simulación de precio sigue disponible y el pago está deshabilitado. [Propuesta para colegios](https://lee-contigo-ia-tau.vercel.app/colegios) · [Manual de dirección](manual-administracion-institucional.md) · [Manual docente](manual-docente.md)
+
+El registro real requiere un acuerdo aprobado para el centro y un permiso individual de cada tutor. El buzón de privacidad coordina el acceso al canal privado de verificación. [Aviso para familias de colegios](https://lee-contigo-ia-tau.vercel.app/privacidad/colegios)

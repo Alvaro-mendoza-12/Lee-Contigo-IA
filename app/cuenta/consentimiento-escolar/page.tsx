@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adultServiceRequest } from "@/lib/workspace-client";
-import { supportLink } from "@/lib/support";
+import { schoolPrivacyEmail, schoolPrivacyLink } from "@/lib/support";
 import account from "../cuenta.module.css";
 import styles from "./page.module.css";
 import { AuthorizeSchoolReader, WithdrawSchoolReader } from "./consent-forms";
@@ -71,9 +71,12 @@ export default async function SchoolConsent({
                 : "El servicio de autorizaciones no está disponible en este momento."}
             </p>
           )}
-          <a href={supportLink("Permiso escolar de LeeContigo")}>
-            Consultar al equipo de privacidad
-          </a>
+          <p>
+            Consultas de privacidad.{" "}
+            <a href={schoolPrivacyLink("Permiso escolar de LeeContigo")}>
+              {schoolPrivacyEmail}
+            </a>
+          </p>
           <h2>Mis autorizaciones escolares</h2>
           {state?.records.map((item) => (
             <section
