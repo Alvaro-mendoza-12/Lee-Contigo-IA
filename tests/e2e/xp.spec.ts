@@ -17,18 +17,18 @@ test.use({
 });
 
 async function guardarXP(page: Page, xp: number) {
+  const scope = await page.locator("[data-reading-workspace]").getAttribute(
+    "data-reading-workspace",
+  );
+  expect(scope).toMatch(/^[a-f0-9]{64}$/);
+  const key = "lee-contigo-progreso:" + scope;
   await page.evaluate(
-    (valor) =>
-      localStorage.setItem(
-        "lee-contigo-progreso:" +
-          document
-            .querySelector("[data-reading-workspace]")
-            ?.getAttribute("data-reading-workspace"),
-        JSON.stringify({ version: 1, xp: valor, recompensas: [] }),
-      ),
-    xp,
+    ({ key, xp }) =>
+      localStorage.setItem(key, JSON.stringify({ version: 1, xp, recompensas: [] })),
+    { key, xp },
   );
   await page.reload();
+  return key;
 }
 
 test("el inicio muestra la barra y los candados del nivel 1", async ({
@@ -139,7 +139,12 @@ test("«Vamos a pensar» suma 30 XP y sube de nivel una sola vez", async ({
   page,
 }) => {
   await page.goto("/leer/luz-del-bosque?nivel=paso");
-  await guardarXP(page, 40);
+  const progressKey = await guardarXP(page, 40);
+  const savedXP = () =>
+    page.evaluate((key) => {
+      const value = localStorage.getItem(key);
+      return value ? JSON.parse(value).xp : null;
+    }, progressKey);
   await page.getByRole("button", { name: "Ajustes", exact: true }).click();
   const ajustes = page.getByRole("dialog", { name: "Ajustes de lectura" });
   await ajustes.getByRole("button", { name: "Ver relato completo" }).click();
@@ -149,19 +154,7 @@ test("«Vamos a pensar» suma 30 XP y sube de nivel una sola vez", async ({
   await expect(aviso).toContainText("¡Ahora eres Lector Brote!");
   await aviso.getByRole("button", { name: "¡Genial!" }).click();
   await expect(page).toHaveURL(/\/practicar\/luz-del-bosque/);
-  expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(
-          localStorage.getItem(
-            "lee-contigo-progreso:" +
-              document
-                .querySelector("[data-reading-workspace]")
-                ?.getAttribute("data-reading-workspace"),
-          )!,
-        ).xp,
-    ),
-  ).toBe(70);
+  await expect.poll(savedXP).toBe(70);
 
   // The same story and level never pay twice.
   await page.goBack();
@@ -170,19 +163,7 @@ test("«Vamos a pensar» suma 30 XP y sube de nivel una sola vez", async ({
   await ajustes.getByRole("button", { name: "Cerrar ajustes" }).click();
   await page.getByRole("link", { name: "Vamos a pensar" }).click();
   await expect(page).toHaveURL(/\/practicar\/luz-del-bosque/);
-  expect(
-    await page.evaluate(
-      () =>
-        JSON.parse(
-          localStorage.getItem(
-            "lee-contigo-progreso:" +
-              document
-                .querySelector("[data-reading-workspace]")
-                ?.getAttribute("data-reading-workspace"),
-          )!,
-        ).xp,
-    ),
-  ).toBe(70);
+  await expect.poll(savedXP).toBe(70);
 });
 
 async function terminarLuz(page: Page) {

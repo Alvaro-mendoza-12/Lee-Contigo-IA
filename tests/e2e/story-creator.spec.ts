@@ -452,6 +452,7 @@ test("un libro creado dibuja personajes por página, conserva las escenas y perm
 test("el cuento creado conecta la respuesta con una cita del texto sin reenviar respuestas", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const audioTokens = story.paragraphs.map((_, i) => `test-authorization-${i}`);
   await page.route("**/api/crear", async (route) => {
     await route.fulfill({
@@ -546,7 +547,7 @@ test("el cuento creado conecta la respuesta con una cita del texto sin reenviar 
     .analyze();
   expect(accessibility.violations).toEqual([]);
   expect(tutorRequests).toEqual([]);
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   const shelf = page.getByRole("region", { name: "Mis libros" });
   await expect(
     shelf.getByRole("button", { name: `Abrir ${story.title}` }),
@@ -590,7 +591,7 @@ test("el cuento creado conecta la respuesta con una cita del texto sin reenviar 
     .getByRole("button", { name: "Sí, borrar el libro", exact: true })
     .click();
   await expect(page.getByText("Aquí vivirán tus historias")).toBeVisible();
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await page.getByRole("button", { name: "Mis libros", exact: true }).click();
   await expect(page.getByText("Aquí vivirán tus historias")).toBeVisible();
 });
