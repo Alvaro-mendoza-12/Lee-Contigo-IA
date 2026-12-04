@@ -220,6 +220,14 @@ test("el historial real cambia entre muestra inicial, desafío y refuerzo; vence
     })),
   });
   assert.equal(supported.signal.mode, "modelo");
+  assert.equal(supported.signal.withHint, 0);
+  assert.equal(supported.signal.review, 2);
+  const guided = individualPath({
+    ...sample,
+    evidence: sample.evidence.map((e) => ({ ...e, attempts: 2 })),
+  });
+  assert.equal(guided.signal.withHint, 2);
+  assert.equal(guided.signal.review, 0);
   run("path-save", { part: "minutes", weekId: sample.weekId, minutes: 17 });
   assert.equal(report().minutes, 17);
   assert.throws(

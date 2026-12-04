@@ -111,6 +111,9 @@ export default async function PathPage({
           Metas y observaciones semanales
         </Link>
         <a href="#biblioteca">Colección de actividades</a>
+        <Link href={"/taller-lectura?etapa=" + report.level + "#guia-taller"}>
+          Guía del taller de lectura y escritura
+        </Link>
       </nav>
       <PathOverview report={report} assign={assign} />
       {report.editable && (

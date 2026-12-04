@@ -12,7 +12,7 @@ import {
   Sprout,
   Star,
 } from "lucide-react";
-import type { ChildTask } from "@/lib/learning";
+import type { ChildTask, Stage } from "@/lib/learning";
 import styles from "./trail.module.css";
 
 const avatars = {
@@ -31,12 +31,14 @@ export function ReaderTrail({
   alias,
   tasks,
   current,
+  level,
   scope,
   goal,
 }: {
   alias: string;
   tasks: ChildTask[];
   current?: string;
+  level: Stage;
   scope: string;
   goal?: { target: number; finished: number } | null;
 }) {
@@ -318,6 +320,9 @@ export function ReaderTrail({
         </Link>
         <Link className={styles.explore} href="/herramientas">
           Herramientas de lectura <ArrowRight aria-hidden="true" />
+        </Link>
+        <Link className={styles.explore} href={"/taller-lectura?etapa=" + level}>
+          Taller de lectura y escritura <ArrowRight aria-hidden="true" />
         </Link>
       </div>
     </section>

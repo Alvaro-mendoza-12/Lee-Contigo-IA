@@ -136,8 +136,10 @@ export function PathOverview({
                 {s.recent.length
                   ? s.alone +
                     " al primer intento · " +
-                    s.helped +
-                    " con pista o por conversar"
+                    s.withHint +
+                    " con pista · " +
+                    s.review +
+                    " para conversar"
                   : "Aún sin respuestas recientes"}
               </p>
             </div>

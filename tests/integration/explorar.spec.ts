@@ -45,6 +45,10 @@ test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de 
   });
   try {
     await enter(child, a);
+    await child.getByRole("link", { name: "Taller de lectura y escritura" }).click();
+    await expect(child.getByRole("heading", { name: "Agua para el huerto" })).toBeVisible();
+    await expect(child.getByRole("heading", { name: "Qué observar al acompañar" })).toHaveCount(0);
+    await child.goto("/aprender");
     await child.getByText("Elegir mi avatar", { exact: true }).click();
     await child.getByRole("button", { name: "Concha", exact: true }).click();
     await expect(child.getByText("Nube · Avatar Concha")).toBeVisible();

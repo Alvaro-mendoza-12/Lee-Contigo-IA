@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight, PencilLine } from "lucide-react";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireReadingAccess } from "@/lib/reading-access";
 import art from "@/public/images/portada-lectura-compartida.webp";
@@ -29,6 +29,11 @@ export default async function ReadingToolsPage() {
           </div>
           <Image src={art} alt="" sizes="(max-width: 640px) 100vw, 390px" />
         </header>
+        <Link className={styles.workshop} href="/taller-lectura">
+          <PencilLine aria-hidden="true" size={22} />
+          <span>Taller de lectura y escritura</span>
+          <ArrowRight aria-hidden="true" size={18} />
+        </Link>
         <ReadingTools />
       </div>
     </ReadingWorkspace>

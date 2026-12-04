@@ -110,6 +110,7 @@ export default async function LearningRoom({
               alias={work.alias}
               scope={work.scope}
               tasks={work.tasks}
+              level={work.level}
               current={current?.id}
               goal={work.weekGoal}
             />

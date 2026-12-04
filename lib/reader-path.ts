@@ -67,9 +67,10 @@ export function individualPath(report: PathReport) {
     const alone = recent.filter(
       (row) => row.understood && row.attempts === 1,
     ).length;
-    const helped = recent.length - alone;
+    const withHint = recent.filter((row) => row.understood && row.attempts > 1).length;
+    const review = recent.length - alone - withHint;
     const mode: Mode =
-      helped >= 2
+      withHint + review >= 2
         ? "modelo"
         : alone >= 2 &&
             recent
@@ -77,7 +78,7 @@ export function individualPath(report: PathReport) {
               .every((row) => row.understood && row.attempts === 1)
           ? "reto"
           : "practica";
-    return { skill, recent, alone, helped, mode };
+    return { skill, recent, alone, withHint, review, mode };
   };
   const signals = skills.map(assessed);
   const eligible = (skill: string, mode: Mode) =>
@@ -120,7 +121,7 @@ export function individualPath(report: PathReport) {
         " Una lectura nueva permitirá observar cómo responde."
       : signal.mode === "modelo"
         ? "En " +
-          signal.helped +
+          (signal.withHint + signal.review) +
           " de las últimas " +
           signal.recent.length +
           " lecturas de esta habilidad necesitó una pista o quedó una pregunta por conversar. Conviene modelar un ejemplo."
