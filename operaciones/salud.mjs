@@ -10,9 +10,16 @@ const timeout = 10000;
 const isCommit = (value) =>
   typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
 
+function httpsOrigin(value) {
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.href !== url.origin + "/")
+    throw new TypeError("La sonda necesita un origen HTTPS sin ruta ni credenciales.");
+  return url.origin;
+}
+
 /**
  * @param {string} backupDir
- * @param {{request?: typeof fetch, includePublic?: boolean, expectedCommit?: string, now?: () => number}} [options]
+ * @param {{request?: typeof fetch, includePublic?: boolean, expectedCommit?: string, hostedOrigin?: string, now?: () => number}} [options]
  */
 export async function inspectBeta(
   backupDir,
@@ -20,6 +27,7 @@ export async function inspectBeta(
     request = fetch,
     includePublic = false,
     expectedCommit = undefined,
+    hostedOrigin = undefined,
     now = Date.now,
   } = {},
 ) {
@@ -28,6 +36,7 @@ export async function inspectBeta(
     (!includePublic || !isCommit(expectedCommit))
   )
     throw new TypeError("La verificación de Vercel exige un SHA completo.");
+  const hosted = hostedOrigin ? httpsOrigin(hostedOrigin) : undefined;
   /** @type {Record<string, {ok:boolean,ms:number}>} */
   const checks = {};
   const check = async (name, run) => {
@@ -61,12 +70,20 @@ export async function inspectBeta(
       !html.includes("No pudimos comprobar tu sesión")
     );
   };
+  const releaseCommit = async (origin) => {
+    const response = await get(origin + "/api/version");
+    if (!response.ok) return null;
+    const release = await response.json();
+    return release?.product === "LeeContigo" && isCommit(release.commit)
+      ? release.commit
+      : null;
+  };
   await Promise.all([
     check("cuentas", async () => {
       const res = await get("http://127.0.0.1:4782/healthz");
       return res.ok && (await res.json()).ready === true;
     }),
-    check("sesionPrivada", () => login(web, false)),
+    check("sesionPrivada", () => login(web, Boolean(hosted))),
     check("accesoEstudiante", async () => {
       const res = await get(web + "/aprender");
       return res.ok && /<input\b[^>]*\bname="code"/i.test(await res.text());
@@ -104,14 +121,21 @@ export async function inspectBeta(
       : []),
     ...(expectedCommit
       ? [
-          check("commitVercel", async () => {
-            const res = await get(publico + "/api/version");
-            if (!res.ok) return false;
-            const release = await res.json();
-            return (
-              release.product === "LeeContigo" &&
-              release.commit === expectedCommit
-            );
+          check(
+            "commitVercel",
+            async () => (await releaseCommit(publico)) === expectedCommit,
+          ),
+        ]
+      : []),
+    ...(hosted
+      ? [
+          check("sesionHttps", () => login(hosted, true)),
+          check("commitHttps", async () => {
+            const [live, local] = await Promise.all([
+              releaseCommit(hosted),
+              releaseCommit(web),
+            ]);
+            return live !== null && live === local;
           }),
         ]
       : []),
@@ -150,6 +174,7 @@ if (import.meta.main) {
     const result = await inspectBeta(folder, {
       includePublic,
       expectedCommit,
+      hostedOrigin: process.env.LEECONTIGO_HEALTH_PUBLIC_ORIGIN,
     });
     console.log(JSON.stringify(result));
     if (!result.ok) process.exitCode = 1;

@@ -546,3 +546,47 @@ test("el monitor distingue la página provisional, un puente abierto y copias ca
   assert.equal(failure.checks.sesionPrivada.ok, false);
   assert.equal(JSON.stringify(failure).includes("leecontigo-adulto"), false);
 });
+
+test("la sonda HTTPS valida el acceso y compara la versión atendida con la local", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-monitor-https-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "leecontigo-20261203T120000000Z-110022330044.cms"), "fixture");
+  const hostedOrigin = "https://lectura.example.test:8443";
+  const current = "a".repeat(40);
+  let published = current;
+  let available = true;
+  const request: typeof fetch = async (url, options) => {
+    const target = new URL(String(url));
+    const publicRoute = target.origin === hostedOrigin;
+    if (target.pathname === "/healthz") return Response.json({ ready: true });
+    if (target.pathname === "/v1/session")
+      return Response.json({ error: "unauthorized_service" }, { status: 401 });
+    if (target.pathname === "/aprender") return new Response('<input name="code">');
+    if (target.pathname === "/api/version")
+      return Response.json({ product: "LeeContigo", commit: publicRoute ? published : current });
+    assert.equal(target.pathname, "/cuenta");
+    assert.equal(options?.redirect, "error");
+    assert.match(
+      new Headers(options?.headers).get("cookie") ?? "",
+      /^__Host-leecontigo-adulto=[A-Za-z0-9_-]{43}$/,
+    );
+    return new Response(
+      publicRoute && !available
+        ? 'No pudimos comprobar tu sesión <input type="password">'
+        : '<input type="password">',
+    );
+  };
+
+  const healthy = await inspectBeta(dir, { request, hostedOrigin });
+  assert.equal(healthy.checks.sesionPrivada.ok, true);
+  assert.equal(healthy.checks.sesionHttps.ok, true);
+  assert.equal(healthy.checks.commitHttps.ok, true);
+  published = "b".repeat(40);
+  available = false;
+  const failure = await inspectBeta(dir, { request, hostedOrigin });
+  assert.equal(failure.ok, false);
+  assert.equal(failure.checks.sesionPrivada.ok, true);
+  assert.equal(failure.checks.sesionHttps.ok, false);
+  assert.equal(failure.checks.commitHttps.ok, false);
+  await assert.rejects(inspectBeta(dir, { request, hostedOrigin: hostedOrigin + "/cuenta" }), /origen HTTPS/);
+});

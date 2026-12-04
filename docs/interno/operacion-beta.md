@@ -15,13 +15,14 @@ El panel web `/operacion` presenta agregados a las cuentas adultas expresamente 
 
 ## Supervisión, soporte e incidentes
 
-La instalación Linux usa Docker, SQLite, Node 22.23+ con `node:sqlite.backup`, OpenSSL 3, Python 3.12+ y systemd de usuario con persistencia tras cerrar sesión. Los dos servicios de aplicación y el puente escuchan en loopback. El nodo Tailscale dedicado publica únicamente el puente autorizado. Vercel autentica sus funciones de producción con OIDC y el secreto de cuentas permanece en el host. [Contrato y revocación del puente](../puente-vercel.md)
+La instalación Linux usa Docker, SQLite, Node 22.23+ con `node:sqlite.backup`, OpenSSL 3, Python 3.12+ y systemd de usuario con persistencia tras cerrar sesión. La web, las cuentas y el puente escuchan en loopback. El nodo dedicado ofrece rutas HTTPS independientes para la web del servidor y para el puente de Vercel, que autentica las llamadas con OIDC. El secreto y la base de cuentas permanecen en el host. [Contrato y revocación del puente](../puente-vercel.md)
 
 | Indicador | Frecuencia y alcance | Acción |
 | --- | --- | --- |
 | Salud de cuentas, autenticación web privada, código de estudiante y rechazo de solicitudes sin OIDC | Cada cinco minutos. La sonda de sesión usa una cookie aleatoria y comprueba el formulario real. | Si falla, revisa el proceso y su conectividad antes de reiniciarlo. Un HTTP 200 con la pantalla de indisponibilidad cuenta como fallo. |
 | Espacio y antigüedad de la copia | El mismo monitor exige al menos 1 GiB, 10 % libre y una copia de menos de 24 h. | Comprueba el directorio de destino, capacidad y timer. Protege la última copia íntegra. |
 | Acceso y versión desde el alias público | Prueba tras el despliegue con `node operaciones/salud.mjs DIRECTORIO_COPIAS --publico --commit SHA`. Usa el SHA completo de 40 caracteres autorizado para la entrega. | Una cookie sintética recorre Vercel, OIDC, el nodo dedicado y cuentas. La comprobación `commitVercel` falla si el alias todavía sirve otra versión. |
+| Web HTTPS servida por el host | Configura `LEECONTIGO_HEALTH_PUBLIC_ORIGIN` con el origen público HTTPS de LeeContigo en un archivo de configuración de `leecontigo-beta-salud.service`. El temporizador usa el mismo origen cada cinco minutos. | `sesionHttps` valida el formulario con una cookie sintética. `commitHttps` compara la versión HTTPS con la versión local. El resultado queda en systemd y en el archivo de estado. |
 | Restauración aislada | Mensual y antes de cambios de esquema. | Investiga errores de descifrado, identidad, integridad, relaciones o revocación. |
 
 Los resultados de la sonda incluyen estado, hora y latencia por comprobación. El último resultado queda en `~/.local/share/leecontigo/operacion/estado/salud.json`. Un servicio fallido sale con código distinto de cero y queda visible en systemd. El operador de turno debe consultar la cola de fallos; un aviso por mensajería externa requiere un destino autorizado. El monitor privado no consume cuotas de IA, voz o generación.
