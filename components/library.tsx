@@ -98,12 +98,19 @@ export function Library({
           <p>
             Explora una colección o vuelve a la historia que dejaste abierta.
           </p>
-          <Link href="/aprender" className="inline-link">
-            {adult
-              ? "Entrar con mi código de lectura"
-              : "Volver a mis actividades"}{" "}
-            <ArrowRight size={16} aria-hidden="true" />
-          </Link>
+          <div className={styles.welcomeLinks}>
+            <Link href="/aprender" className="inline-link">
+              {adult
+                ? "Entrar con mi código de lectura"
+                : "Volver a mis actividades"}{" "}
+              <ArrowRight size={16} aria-hidden="true" />
+            </Link>
+            {adult && (
+              <Link href="/acceso" className="inline-link">
+                Mi espacio <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            )}
+          </div>
         </div>
         <LumaCompanion />
       </header>

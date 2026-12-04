@@ -22,8 +22,16 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
   await page.getByLabel("Tipo de espacio").selectOption("school");
   await page.getByRole("button", { name: "Crear espacio" }).click();
   await expect(page.getByText("Sin licencia vigente")).toBeVisible();
+  const payment = page.getByRole("region", { name: "Muestra de pago" });
   await expect(
-    page.getByRole("button", { name: "Pagar · solo demostración" }),
+    payment.getByText("Colegio por aula", { exact: true }),
+  ).toBeVisible();
+  await expect(payment.getByRole("combobox")).toHaveCount(0);
+  await payment.getByLabel("Bloques de 25 lectores").fill("2");
+  await expect(payment).toContainText(/240[.,]00/);
+  await expect(payment).toContainText("50 plazas");
+  await expect(
+    payment.getByRole("button", { name: "Pagar · solo demostración" }),
   ).toBeDisabled();
   await grantPilot(page, 25);
   await expect(page.getByText("Licencia de piloto gratuita")).toBeVisible();

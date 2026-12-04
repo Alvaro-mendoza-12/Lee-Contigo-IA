@@ -3,17 +3,18 @@ import { expect, test } from "@playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("la portada compacta conserva el acceso y deja una ilustración fija con movimiento reducido", async ({
+test("la portada muestra la ilustración entera y conserva el acceso con movimiento reducido", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "¿Qué leer después?" }),
-  ).toBeVisible();
+  const heading = page.getByRole("heading", { name: "¿Qué leer después?" });
+  await expect(heading).toBeVisible();
+  const hero = page.locator("article > header").filter({ has: heading });
   const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
   const first = carousel.getByRole("img", { name: /semilla brota/ });
   await expect(first).toBeVisible();
+  await expect(first).toHaveCSS("object-fit", "contain");
   await expect(carousel.locator("img")).toHaveCount(1);
   await expect(carousel.getByRole("button")).toHaveCount(0);
   await expect(
@@ -21,7 +22,10 @@ test("la portada compacta conserva el acceso y deja una ilustración fija con mo
   ).toHaveCount(0);
   const start = page.getByRole("link", { name: "Comenzar", exact: true });
   await expect(start).toBeInViewport();
-  await expect(carousel).toBeInViewport({ ratio: 1 });
+  await expect(hero).toBeInViewport({ ratio: 1 });
+  expect((await hero.boundingBox())?.width ?? 0).toBeGreaterThan(
+    page.viewportSize()!.width * 0.88,
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -48,37 +52,69 @@ test("la portada compacta conserva el acceso y deja una ilustración fija con mo
   ).toHaveAttribute("href", "/cuenta?accion=alta&tipo=personal");
 });
 
-test("las cinco ilustraciones cambian cada dos segundos y la pausa por teclado y toque persiste", async ({
+test("el carrusel mantiene el ciclo real de dos segundos con el puntero encima", async ({
   page,
   isMobile,
 }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.clock.install({ time: new Date("2026-01-10T12:00:00Z") });
-  await page.clock.pauseAt(new Date("2026-01-10T12:00:03Z"));
+  await page.goto("/");
+  const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
+  if (!isMobile) await carousel.hover();
+  const caption = carousel.locator("figcaption");
+  await expect(caption).toHaveText("La semilla viajera");
+  const changes = await caption.evaluate(
+    (element) =>
+      new Promise<{ title: string; time: number }[]>((resolve) => {
+        const changes: { title: string; time: number }[] = [];
+        let title = element.textContent?.trim();
+        const observer = new MutationObserver(() => {
+          const nextTitle = element.textContent?.trim();
+          if (!nextTitle || nextTitle === title) return;
+          title = nextTitle;
+          changes.push({ title, time: performance.now() });
+          if (changes.length === 5) finish();
+        });
+        const timeout = window.setTimeout(finish, 13_000);
+        function finish() {
+          window.clearTimeout(timeout);
+          observer.disconnect();
+          resolve(changes);
+        }
+        observer.observe(element, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        });
+      }),
+  );
+  expect(changes.map(({ title }) => title)).toEqual([
+    "Una luz en el bosque",
+    "Una historia compartida",
+    "La cometa que aprendió a volar",
+    "El camino al faro",
+    "La semilla viajera",
+  ]);
+  for (let index = 1; index < changes.length; index++) {
+    const duration = changes[index].time - changes[index - 1].time;
+    expect(duration).toBeGreaterThan(1500);
+    expect(duration).toBeLessThan(2700);
+  }
+});
+
+test("la pausa por teclado y toque persiste y el carrusel se detiene al ocultar la pestaña", async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/presentacion");
   const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
+  const caption = carousel.locator("figcaption");
   const pause = carousel.getByRole("button", { name: "Pausar ilustraciones" });
   await expect(pause).toHaveCount(1);
   await expect(pause.locator("span")).toHaveCSS("opacity", "0");
   await expect(
     carousel.getByRole("button", { name: /anterior|siguiente/i }),
   ).toHaveCount(0);
-  await expect(carousel.getByRole("img")).toHaveAccessibleName(/semilla/);
-
-  const slides = [
-    ["bosque", /luciérnaga/],
-    ["lectores", /Dos niños/],
-    ["cometa", /cometa azul/],
-    ["faro", /tortuga/],
-    ["semilla", /semilla/],
-  ] as const;
-  for (const [file, description] of slides) {
-    await carousel
-      .locator(`img[src*="${file}."]`)
-      .evaluate((image: HTMLImageElement) => image.decode());
-    await page.clock.runFor(2000);
-    await expect(carousel.getByRole("img")).toHaveAccessibleName(description);
-  }
   await pause.focus();
   await page.keyboard.press("Space");
   const resume = carousel.getByRole("button", {
@@ -87,13 +123,12 @@ test("las cinco ilustraciones cambian cada dos segundos y la pausa por teclado y
   await expect(resume).toBeFocused();
   await expect(resume.locator("span")).toHaveCSS("opacity", "1");
   await page.keyboard.press("Tab");
-  await page.clock.runFor(6000);
-  await expect(carousel.getByRole("img")).toHaveAccessibleName(/semilla/);
+  const pausedTitle = await caption.innerText();
+  await page.waitForTimeout(2300);
+  await expect(caption).toHaveText(pausedTitle);
   if (isMobile) await resume.tap();
   else await resume.click();
-  await page.mouse.move(0, 0);
-  await page.clock.runFor(2000);
-  await expect(carousel.getByRole("img")).toHaveAccessibleName(/luciérnaga/);
+  await expect(caption).not.toHaveText(pausedTitle, { timeout: 3500 });
 
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
@@ -102,12 +137,12 @@ test("las cinco ilustraciones cambian cada dos segundos y la pausa por teclado y
     });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await page.clock.runFor(6000);
-  await expect(carousel.getByRole("img")).toHaveAccessibleName(/luciérnaga/);
+  const hiddenTitle = await caption.innerText();
+  await page.waitForTimeout(2300);
+  await expect(caption).toHaveText(hiddenTitle);
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await page.clock.runFor(2000);
-  await expect(carousel.getByRole("img")).toHaveAccessibleName(/Dos niños/);
+  await expect(caption).not.toHaveText(hiddenTitle, { timeout: 3500 });
 });

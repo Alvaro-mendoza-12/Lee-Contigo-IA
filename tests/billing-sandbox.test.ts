@@ -89,12 +89,39 @@ test("el laboratorio cotiza según catálogo, concilia exactamente una vez y emi
     () => simulateBilling([{ ...quote, card: "TEST" }]),
     /campo_invalido/,
   );
-  const school = simulateBilling([
-    { ...quote, plan: "school-month", quantity: 2 },
+});
+
+test("una compra escolar de prueba activa sus plazas y deja cero ingresos registrados", () => {
+  const schoolQuote = {
+    ...quote,
+    client: "TEST-COLEGIO-1",
+    plan: "school-month",
+    quantity: 2,
+  };
+  const schoolConfirm = { ...confirm, amountMinor: 24000 };
+  const pending = simulateBilling([schoolQuote]).orders[0];
+  assert.equal(pending.activeSeats, 0);
+  assert.equal(pending.seats, 50);
+  assert.throws(
+    () => simulateBilling([schoolQuote, confirm]),
+    /importe_o_moneda_distintos/,
+  );
+
+  const steps = [schoolQuote, schoolConfirm, receipt, schoolConfirm, receipt];
+  const result = simulateBilling(steps);
+  assert.equal(result.mode, "sandbox");
+  assert.equal(result.registersSales, false);
+  assert.equal(result.orders.length, 1);
+  const activated = result.orders[0];
+  assert.equal(activated.amountMinor, 24000);
+  assert.equal(activated.activeSeats, 50);
+  assert.equal(activated.receipt?.fiscal, false);
+
+  const expired = simulateBilling([
+    ...steps,
+    { op: "inspect", order, at: new Date(activated.endsAt).toISOString() },
   ]).orders[0];
-  assert.equal(school.amountMinor, 24000);
-  assert.equal(school.seats, 50);
-  assert.equal(school.activeSeats, 0);
+  assert.equal(expired.activeSeats, 0);
 });
 
 test("cancelar un pedido y dejarlo expirar impiden confirmación; el vencimiento de una licencia termina sus plazas", () => {

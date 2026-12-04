@@ -354,7 +354,9 @@ export default async function Panel({
               <div>
                 <PaymentPreview
                   key={data.workspace.id}
-                  kind={data.workspace.kind}
+                  kind={
+                    data.workspace.personal ? "personal" : data.workspace.kind
+                  }
                 />
                 <PreviousOrders orders={data.orders} />
               </div>

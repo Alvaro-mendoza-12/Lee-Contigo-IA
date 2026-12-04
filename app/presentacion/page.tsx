@@ -32,7 +32,7 @@ export default async function Presentacion({
             años.
           </p>
           <div className={s.actions}>
-            <Link className={s.primary} href="/acceso">
+            <Link className={s.primary} href="/biblioteca">
               Comenzar <ArrowRight size={18} aria-hidden="true" />
             </Link>
             <Link className={s.secondary} href="/planes">

@@ -15,7 +15,7 @@ export default async function LibraryPage({
 }: {
   searchParams: Promise<{ nivel?: string }>;
 }) {
-  const { scope, kind } = await requireReadingAccess();
+  const { scope, kind } = await requireReadingAccess("biblioteca");
   const { nivel } = await searchParams;
   const level = getLevel(nivel);
   return (

@@ -77,6 +77,65 @@ test("el alta académica directa crea una prueba propia; la familiar abre su aul
   }
 });
 
+test("Comenzar lleva a cuentos después del acceso y Mi espacio conserva el panel escolar", async ({
+  page,
+}) => {
+  const email = "comenzar-" + randomUUID() + "@example.invalid";
+  await signup(page, "institucion", email);
+  await expect(page).toHaveURL(/\/panel\?espacio=/);
+  const schoolPanel = page.url();
+  await page.goto("/cuenta");
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Iniciar sesión" }),
+  ).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Comenzar", exact: true }).click();
+  await expect(page).toHaveURL(/\/cuenta\?aviso=lectura&destino=biblioteca$/);
+  const libraryHeading = page.getByRole("heading", {
+    name: /Qué cuento leemos hoy/,
+  });
+  await expect(libraryHeading).toHaveCount(0);
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await page
+    .getByRole("button", { name: "Iniciar sesión", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/biblioteca$/);
+  await expect(libraryHeading).toBeVisible();
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Comenzar", exact: true }).click();
+  await expect(page).toHaveURL(/\/biblioteca$/);
+  await expect(libraryHeading).toBeVisible();
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "Mi espacio", exact: true })
+    .click();
+  await expect(page).toHaveURL(schoolPanel);
+  await expect(
+    page.getByRole("heading", { name: "Administración del colegio" }),
+  ).toBeVisible();
+
+  await page.goto("/cuenta");
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Iniciar sesión" }),
+  ).toBeVisible();
+  await page.goto("/cuenta?destino=https%3A%2F%2Fexample.invalid%2F");
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await page
+    .getByRole("button", { name: "Iniciar sesión", exact: true })
+    .click();
+  await expect(page).toHaveURL(schoolPanel);
+});
+
 test("una persona adulta se registra sin nombrar un hogar y vuelve a entrar con ocho caracteres", async ({
   page,
 }) => {

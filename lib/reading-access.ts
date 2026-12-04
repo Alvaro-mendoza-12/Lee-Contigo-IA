@@ -27,9 +27,14 @@ export const readingAccess = cache(async (): Promise<Reader | null> => {
     : null;
 });
 
-export async function requireReadingAccess() {
+export async function requireReadingAccess(entry?: "biblioteca") {
   const identity = await readingAccess();
-  if (!identity) redirect("/cuenta?aviso=lectura");
+  if (!identity)
+    redirect(
+      entry === "biblioteca"
+        ? "/cuenta?aviso=lectura&destino=biblioteca"
+        : "/cuenta?aviso=lectura",
+    );
   return identity;
 }
 export async function requireAdultReadingAccess() {

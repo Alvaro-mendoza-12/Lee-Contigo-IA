@@ -17,18 +17,24 @@ export function AccountForm({
   mode,
   invited = false,
   initialKind = "family",
+  libraryEntry = false,
 }: {
   mode: AccountMode;
   invited?: boolean;
   initialKind?: AccountKind;
+  libraryEntry?: boolean;
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
   const direct = mode === "register" && !invited;
+  const libraryQuery = libraryEntry ? "&destino=biblioteca" : "";
   return (
     <>
       <form action={submit} className={styles.form}>
         <input type="hidden" name="mode" value={mode} />
+        {libraryEntry && mode !== "register" && (
+          <input type="hidden" name="destino" value="biblioteca" />
+        )}
         {mode === "register" && (
           <input
             type="hidden"
@@ -121,7 +127,7 @@ export function AccountForm({
             {mode === "login" && (
               <Link
                 className={styles.recoveryLink}
-                href="/cuenta?accion=recuperar"
+                href={"/cuenta?accion=recuperar" + libraryQuery}
               >
                 Recuperar mi contraseña
               </Link>
@@ -166,14 +172,20 @@ export function AccountForm({
       </form>
       <div className={styles.accountOptions}>
         {mode !== "login" && (
-          <Link href="/cuenta">Ya tengo cuenta. Iniciar sesión</Link>
+          <Link href={libraryEntry ? "/cuenta?destino=biblioteca" : "/cuenta"}>
+            Ya tengo cuenta. Iniciar sesión
+          </Link>
         )}
-        {!direct && <Link href="/cuenta?accion=alta">Crear una cuenta</Link>}
+        {!direct && (
+          <Link href={"/cuenta?accion=alta" + libraryQuery}>
+            Crear una cuenta
+          </Link>
+        )}
         {!invited && (
           <details className={styles.invitation}>
             <summary>Tengo una invitación</summary>
             <p>Si recibiste un código de alta, úsalo para crear tu cuenta.</p>
-            <Link href="/cuenta?accion=invitacion">
+            <Link href={"/cuenta?accion=invitacion" + libraryQuery}>
               Crear una cuenta con mi invitación
             </Link>
           </details>

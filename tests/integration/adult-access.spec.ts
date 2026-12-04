@@ -88,7 +88,8 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
     await recovery.addInitScript(() =>
       localStorage.setItem("tutorial-visto", "true"),
     );
-    await recovery.goto("/cuenta");
+    await recovery.goto("/");
+    await recovery.getByRole("link", { name: "Comenzar", exact: true }).click();
     await recovery
       .getByRole("link", { name: "Recuperar mi contraseña" })
       .click();
@@ -106,11 +107,14 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
     await expect(
       recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
     ).toBeVisible();
+    await expect(recovery).toHaveURL(
+      /\/cuenta\?aviso=recuperada&destino=biblioteca$/,
+    );
     expect(await requestStory(page)).toBe(401); // La recuperación revoca el otro navegador.
     await recovery.getByLabel("Correo de la persona adulta").fill(email);
     await recovery.getByLabel("Contraseña", { exact: true }).fill(newPassword);
     await recovery.getByRole("button", { name: "Iniciar sesión" }).click();
-    await expect(recovery).toHaveURL(/\/panel$/);
+    await expect(recovery).toHaveURL(/\/biblioteca$/);
     await recovery.goto("/cuenta");
     await expect(
       recovery.getByRole("button", { name: "Cerrar sesión" }),

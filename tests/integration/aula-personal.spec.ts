@@ -52,4 +52,15 @@ test("mi aula personal guía la creación de un perfil y conserva la ruta al vol
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
+  await page.getByRole("link", { name: "Revisar uso del plan" }).click();
+  const payment = page.getByRole("region", { name: "Muestra de pago" });
+  await expect(
+    payment.getByText("Individual mensual", { exact: true }),
+  ).toBeVisible();
+  await expect(payment.getByRole("combobox")).toHaveCount(0);
+  await expect(payment).toContainText(/12[.,]90/);
+  await expect(payment).toContainText(/1 plaza/);
+  await expect(
+    payment.getByRole("button", { name: "Pagar · solo demostración" }),
+  ).toBeDisabled();
 });

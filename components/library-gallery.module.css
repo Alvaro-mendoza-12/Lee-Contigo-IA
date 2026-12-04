@@ -1,3 +1,14 @@
+.welcomeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1.1rem;
+}
+@media (max-width: 640px) {
+  .welcomeLinks {
+    justify-content: center;
+  }
+}
 .collections {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));

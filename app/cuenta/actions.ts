@@ -23,6 +23,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   const mode = data.get("mode");
   if (mode !== "login" && mode !== "register" && mode !== "recover")
     return "Elige una acción de cuenta.";
+  const libraryEntry = data.get("destino") === "biblioteca";
   const email = data.get("email");
   const password = data.get("password");
   if (
@@ -91,7 +92,12 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     }
     return unavailable;
   }
-  if (mode === "recover") redirect("/cuenta?aviso=recuperada");
+  if (mode === "recover")
+    redirect(
+      libraryEntry
+        ? "/cuenta?aviso=recuperada&destino=biblioteca"
+        : "/cuenta?aviso=recuperada",
+    );
   const session = await response.json().catch(() => null);
   if (
     !validSessionToken(session?.sessionToken) ||
@@ -100,7 +106,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return unavailable;
   await startAdultSession(config, session.sessionToken);
-  redirect("/acceso");
+  redirect(mode === "login" && libraryEntry ? "/biblioteca" : "/acceso");
 }
 
 export async function confirmMailbox(data: FormData) {

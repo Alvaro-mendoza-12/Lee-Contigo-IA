@@ -1,6 +1,8 @@
 # Accesos por rol
 
-Tras el alta o inicio de sesión, el servidor consulta la cuenta, sus membresías y la vigencia de los espacios. El selector de `/acceso` presenta únicamente los destinos autorizados. Una cuenta con un solo destino entra directamente. El selector vuelve a comprobar la membresía cuando recibe un identificador de espacio.
+**Comenzar** abre la biblioteca. Si falta una sesión válida, el formulario de cuenta conserva ese destino durante el inicio de sesión y la recuperación de contraseña. La biblioteca solo se entrega después de comprobar la sesión. Desde allí, las personas adultas pueden abrir **Mi espacio**.
+
+Para **Mi espacio** y el alta de cuentas, el servidor consulta la cuenta, sus membresías y la vigencia de los espacios. El selector de `/acceso` presenta únicamente los destinos autorizados. Una cuenta con un solo destino entra directamente. El selector vuelve a comprobar la membresía cuando recibe un identificador de espacio.
 
 | Quién entra | Destino | Alcance |
 | --- | --- | --- |

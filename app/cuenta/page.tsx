@@ -24,10 +24,12 @@ export default async function AdultAccountPage({
     accion?: string | string[];
     tipo?: string | string[];
     aviso?: string | string[];
+    destino?: string | string[];
   }>;
 }) {
   const access = await readAdultAccess();
-  const { accion, aviso, tipo } = await searchParams;
+  const { accion, aviso, tipo, destino } = await searchParams;
+  const libraryEntry = destino === "biblioteca";
   const invited = accion === "invitacion";
   const mode =
     accion === "alta" || invited
@@ -244,7 +246,11 @@ export default async function AdultAccountPage({
           ) : (
             <>
               {mode === "login" ? (
-                <p>Entra a tu espacio de lectura.</p>
+                <p>
+                  {libraryEntry
+                    ? "Inicia sesión para abrir tu biblioteca."
+                    : "Entra a tu espacio de lectura."}
+                </p>
               ) : mode === "register" ? (
                 <>
                   <h2>Crear mi cuenta de LeeContigo</h2>
@@ -274,6 +280,7 @@ export default async function AdultAccountPage({
               <AccountForm
                 mode={mode}
                 invited={invited}
+                libraryEntry={libraryEntry}
                 initialKind={
                   tipo === "personal"
                     ? "personal"
@@ -281,7 +288,9 @@ export default async function AdultAccountPage({
                       ? "school"
                       : "family"
                 }
-                key={mode + String(invited) + String(tipo)}
+                key={
+                  mode + String(invited) + String(tipo) + String(libraryEntry)
+                }
               />
               {invited && (
                 <details>
