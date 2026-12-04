@@ -97,8 +97,7 @@ export default async function PathPage({
         <label>
           <span>
             <input required type="checkbox" name="reviewed" /> He revisado la
-            lectura original, su pregunta y su pista para estos lectores
-            ficticios.
+            lectura original, su pregunta y su pista para estos lectores.
           </span>
         </label>
       </PathForm>
@@ -157,7 +156,7 @@ export default async function PathPage({
                 </select>
               </label>
               <label>
-                Edad orientativa del perfil ficticio
+                Edad orientativa del lector
                 <select
                   name="ageBand"
                   defaultValue={report.preferences.ageBand ?? ""}

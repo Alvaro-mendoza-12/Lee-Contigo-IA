@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { parentConsentVersion } from "@/servidor-cuentas/parent-consent-policy.mjs";
 import {
   adultServiceRequest,
   sameWorkspaceOrigin,
@@ -28,6 +29,7 @@ export async function updateLearning(
       "delete-profile",
       "rectify-alias",
       "confirm-synthetic",
+      "revoke-parent-consent",
       "assign",
       "reuse-material",
       "withdraw-material",
@@ -47,10 +49,38 @@ export async function updateLearning(
     "materialId",
   ])
     if (form.has(key)) input[key] = value(key);
-  if (operation === "delete-profile" || operation === "withdraw-material")
+  if (
+    ["delete-profile", "withdraw-material", "revoke-parent-consent"].includes(
+      operation,
+    )
+  )
     input.confirm = form.get("confirm") === "on";
-  if (operation === "profile" || operation === "confirm-synthetic")
+  if (operation === "revoke-parent-consent" && input.confirm !== true)
+    return { message: "Confirma la retirada antes de continuar." };
+  const realRegistration = operation === "profile" && form.has("consentCode");
+  if (realRegistration) {
+    const consentCode = value("consentCode").trim();
+    if (value("consentVersion") !== parentConsentVersion)
+      return {
+        message:
+          "Vuelve a abrir el formulario para leer la versión vigente del aviso.",
+      };
+    if (
+      form.get("parentConsent") !== "on" ||
+      !/^[A-Za-z0-9_-]{43}$/.test(consentCode)
+    )
+      return {
+        message:
+          "Confirma la autorización y comprueba el código parental de 43 caracteres.",
+      };
+    Object.assign(input, {
+      consentCode,
+      consentVersion: parentConsentVersion,
+      parentConsent: true,
+    });
+  } else if (operation === "profile" || operation === "confirm-synthetic") {
     input.synthetic = form.get("synthetic") === "on";
+  }
   if (operation === "assign" && value("target") === "library")
     operation = "save-material";
   if (operation === "assign" || operation === "reuse-material") {
@@ -102,6 +132,26 @@ export async function updateLearning(
   const response = await adultServiceRequest("learning", { operation, input });
   const result = await response.json().catch(() => null);
   if (!response.ok) {
+    if (result?.error === "parent_consent_required")
+      return {
+        message:
+          "Lee el aviso vigente y confirma el consentimiento con un código de autorización.",
+      };
+    if (result?.error === "parent_consent_unavailable")
+      return {
+        message:
+          "El alta con autorización parental está en pausa para este espacio.",
+      };
+    if (result?.error === "invalid_consent_code")
+      return {
+        message:
+          "El código de autorización no está disponible. Comprueba el código con el equipo de privacidad.",
+      };
+    if (result?.error === "processing_blocked")
+      return {
+        message:
+          "El acceso de este lector está en pausa. Revisa el consentimiento desde su ficha.",
+      };
     if (result?.error === "synthetic_required")
       return {
         message:
@@ -150,6 +200,7 @@ export async function updateLearning(
       "restore",
       "delete-profile",
       "confirm-synthetic",
+      "revoke-parent-consent",
       "assign",
       "reuse-material",
       "withdraw-material",
@@ -162,6 +213,10 @@ export async function updateLearning(
     typeof result?.id === "string"
   ) {
     const next = new URLSearchParams({ espacio: value("workspaceId") });
+    if (realRegistration) {
+      next.set("perfil", result.id);
+      redirect("/aula?" + next + "#consentimiento-registrado");
+    }
     const material = value("returnMaterial");
     if (material && material.length <= 64) next.set("material", material);
     const section = next.has("material")
@@ -169,8 +224,24 @@ export async function updateLearning(
       : "lector-" + encodeURIComponent(result.id);
     redirect("/aula?" + next + "#" + section);
   }
-  if (["withdraw-material", "reuse-material", "assign"].includes(operation))
+  if (
+    [
+      "withdraw-material",
+      "reuse-material",
+      "assign",
+      "revoke-parent-consent",
+    ].includes(operation)
+  )
     revalidatePath("/aprender");
+  if (operation === "revoke-parent-consent") {
+    revalidatePath("/aula/ruta");
+    revalidatePath("/aula/semana");
+    revalidatePath("/acompanar");
+    return {
+      ok: true,
+      message: "Consentimiento retirado. El acceso del lector está cerrado.",
+    };
+  }
   if (operation === "entry")
     return {
       ok: true,

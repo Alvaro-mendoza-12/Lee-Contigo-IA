@@ -13,7 +13,7 @@ export function initializeProfilePrivacy(db) {
 export function exportProfile(db, profile, workspaceId) {
   const profileId = profile.id;
   return {
-    version: 2,
+    version: profile.parentConsent ? 3 : 2,
     readingPreferences:
       db
         .prepare(
@@ -30,6 +30,7 @@ export function exportProfile(db, profile, workspaceId) {
       level: profile.level,
       archived: Boolean(profile.archived),
       syntheticDeclaredAt: profile.syntheticDeclaredAt,
+      ...(profile.parentConsent && { parentConsent: profile.parentConsent }),
     },
     activities: db
       .prepare(

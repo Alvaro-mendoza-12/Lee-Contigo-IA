@@ -1,7 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { stages, type Dashboard, type LibraryMaterial } from "@/lib/learning";
+import {
+  allowsReaderProcessing,
+  stages,
+  type Dashboard,
+  type LibraryMaterial,
+} from "@/lib/learning";
 import { DestinationOptions, SchoolForm } from "./forms";
 import styles from "./learning.module.css";
 
@@ -32,7 +37,9 @@ export function MaterialLibrary({
       (!stage || item.level === stage) &&
       searchKey(item.title).includes(needle),
   );
-  const canAssign = data.active && data.profiles.some((p) => !p.archived);
+  const canAssign =
+    data.active &&
+    data.profiles.some((p) => !p.archived && allowsReaderProcessing(p));
   return (
     <section
       id="materiales"

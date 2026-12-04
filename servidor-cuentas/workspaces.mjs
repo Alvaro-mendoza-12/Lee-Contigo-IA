@@ -287,6 +287,7 @@ export function createWorkspaces(db, now, write) {
     db.prepare("DELETE FROM workspace_invitations WHERE workspace_id=?").run(
       id,
     );
+    db.prepare("DELETE FROM parent_consent_codes WHERE workspace_id=?").run(id);
     db.prepare(
       `UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
       WHERE workspace_id=? AND (entry_hash IS NOT NULL OR session_hash IS NOT NULL)`,
@@ -575,6 +576,8 @@ export function createWorkspaces(db, now, write) {
         )
         .get(id);
       if (prior?.subject === next.id) return { ok: true };
+      if (db.prepare(`SELECT 1 FROM parent_consents c JOIN learning_profiles p ON p.id=c.profile_id
+        WHERE p.workspace_id=? LIMIT 1`).get(id)) fail(409, "processing_blocked");
       // The previous owner could issue a learner credential for any group. There is no issuer on legacy credentials.
       db.prepare(
         "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL WHERE workspace_id=?",
@@ -582,6 +585,7 @@ export function createWorkspaces(db, now, write) {
       db.prepare("DELETE FROM workspace_invitations WHERE workspace_id=?").run(
         id,
       );
+      db.prepare("DELETE FROM parent_consent_codes WHERE workspace_id=?").run(id);
       // This CLI belongs to the trusted operator who independently verifies representation.
       if (prior)
         db.prepare(

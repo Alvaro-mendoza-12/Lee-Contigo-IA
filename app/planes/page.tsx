@@ -19,6 +19,9 @@ const monthly = offers.find((o) => o.id === "family-month")!;
 const individual = offers.find((o) => o.id === "individual-month")!;
 const annual = offers.find((o) => o.id === "family-year")!;
 const school = offers.find((o) => o.id === "school-month")!;
+const annualSavings = monthly.unitPriceMinor * 12 - annual.unitPriceMinor;
+const firstReaderOverCapacity = school.unitSeats + 1;
+const doubleBlockPrice = school.unitPriceMinor * 2;
 const personalSignup = "/cuenta?accion=alta&tipo=personal";
 const familySignup = "/cuenta?accion=alta&tipo=familia";
 const schoolSignup = "/cuenta?accion=alta&tipo=institucion";
@@ -90,6 +93,12 @@ export default function Plans() {
             <h2>{plan.label}</h2>
             <div className={styles.price}>{price}</div>
             <p>{period}</p>
+            {plan === limits.family && annualSavings > 0 && (
+              <p className={p.comparison}>
+                El anual cuesta {money(annualSavings)} menos que 12
+                mensualidades.
+              </p>
+            )}
             <p>
               <strong>
                 {plan.seats}{" "}
@@ -163,8 +172,13 @@ export default function Plans() {
           <p>
             Prueba {limits.schoolTrial.seats} plazas durante{" "}
             {limits.schoolTrial.days} días. La oferta de muestra crece en
-            bloques de {school.unitSeats} plazas. Un colegio con{" "}
-            {school.unitSeats + 1} lectores necesitaría dos bloques.
+            bloques de {school.unitSeats} plazas.
+          </p>
+          <p className={p.comparison}>
+            Con {school.unitSeats} lectores, un bloque equivale a{" "}
+            {money(school.unitPriceMinor / school.unitSeats)} por lector al mes.
+            Con {firstReaderOverCapacity} lectores necesitarías dos bloques por{" "}
+            {money(doubleBlockPrice)} al mes en total.
           </p>
           <Link href="/colegios">Preparar una propuesta institucional</Link>
         </div>
@@ -211,6 +225,31 @@ export default function Plans() {
             </a>
           </p>
           <Link href="/presentacion">Ver cómo se acompaña una lectura</Link>
+          <details className={p.feedback}>
+            <summary>Opinar sobre los precios</summary>
+            <p>
+              Si eres una persona adulta, cuéntanos qué precio elegirías y por
+              qué. Usa solo información del plan y la cantidad de plazas.
+            </p>
+            <div className={p.feedbackLinks}>
+              <a
+                href={supportLink(
+                  "Opinión sobre el precio familiar de LeeContigo",
+                  `Los precios de muestra son ${money(monthly.unitPriceMinor)} al mes o ${money(annual.unitPriceMinor)} al año.\n\n¿Qué opción elegirías y por qué?\n¿Con qué alternativa la comparas?`,
+                )}
+              >
+                Opinar como familia por correo
+              </a>
+              <a
+                href={supportLink(
+                  "Opinión sobre el precio escolar de LeeContigo",
+                  `El precio de muestra es ${money(school.unitPriceMinor)} al mes por bloque de ${school.unitSeats} plazas.\n\n¿Cuántas plazas usarían?\n¿Qué alternativa elegiría el colegio y por qué?`,
+                )}
+              >
+                Opinar como colegio por correo
+              </a>
+            </div>
+          </details>
         </section>
       </div>
     </article>

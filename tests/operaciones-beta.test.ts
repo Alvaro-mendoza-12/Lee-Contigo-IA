@@ -58,6 +58,8 @@ test("el comparador exige la revocación exacta de las credenciales estudiantile
       ALTER TABLE workspaces DROP COLUMN personal;
       DROP TABLE account_policy_acceptances;
       DROP TABLE account_welcomes;
+      DROP TABLE parent_consent_codes;
+      DROP TABLE parent_consents;
       INSERT INTO workspaces VALUES('familia','Ficticia','family',0,1);
       INSERT INTO learning_profiles(id,workspace_id,alias,level,entry_hash,entry_until,session_hash,session_until) VALUES
       ('entrada','familia','Entrada','lectura','huella-entrada',88,NULL,77),

@@ -244,7 +244,7 @@ test("la migración desde v7 conserva las cuentas y sesiones sin asignarles una 
   });
   previous.close();
   const raw = new DatabaseSync(file.path);
-  raw.exec("DROP TABLE account_policy_acceptances; DROP TABLE account_welcomes; PRAGMA user_version=7");
+  raw.exec("DROP TABLE account_policy_acceptances; DROP TABLE account_welcomes; DROP TABLE parent_consent_codes; DROP TABLE parent_consents; PRAGMA user_version=7");
   raw.close();
 
   const migrated = openAccounts(file.path, () => clock, null);
@@ -263,7 +263,7 @@ test("la migración desde v7 conserva las cuentas y sesiones sin asignarles una 
   assert.equal(Object.hasOwn(data, "policyAcceptance"), false);
   const check = new DatabaseSync(file.path, { readOnly: true });
   try {
-    assert.equal(check.prepare("PRAGMA user_version").get()?.user_version, 9);
+    assert.equal(check.prepare("PRAGMA user_version").get()?.user_version, 10);
     assert.equal(check.prepare("SELECT COUNT(*) AS count FROM account_policy_acceptances").get()?.count, 0);
     assert.equal(check.prepare("SELECT COUNT(*) AS count FROM account_welcomes").get()?.count, 0);
   } finally {

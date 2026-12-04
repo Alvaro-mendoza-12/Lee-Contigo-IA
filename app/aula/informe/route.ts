@@ -1,5 +1,10 @@
 import { adultServiceRequest } from "@/lib/workspace-client";
-import { stages, type Dashboard, type TaskResult } from "@/lib/learning";
+import {
+  allowsReaderProcessing,
+  stages,
+  type Dashboard,
+  type TaskResult,
+} from "@/lib/learning";
 
 function cell(value: unknown) {
   const plain = String(value ?? "");
@@ -73,7 +78,9 @@ export async function GET(request: Request) {
       "Resueltas",
     ]);
     const names = new Map(groups.map((g) => [g.id, g.name]));
-    for (const p of profiles)
+    for (const p of profiles.filter(
+      (profile) => !profile.parentConsent || allowsReaderProcessing(profile),
+    ))
       rows.push([
         p.alias,
         names.get(p.groupId ?? "") ?? "",

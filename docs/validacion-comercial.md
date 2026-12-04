@@ -4,6 +4,33 @@ El titular puede abrir el [registro de cohortes](registro-cohortes.html) en su n
 
 **Etapa actual.** El titular ha confirmado que la demostración es gratuita, sin comercio contratado ni cobros habilitados. El único contacto autorizado de soporte es `administracion@novvinapp.com`. El registro abre en **Demo y cortesías gratuitas**. Permite medir demos a adultos, cuentas adultas gratuitas, sesiones de lectura agregadas y costo de ofrecerlas. Cada fila de demo excluye altas pagadas, renovaciones, ingresos y costos de servicio pagado. La opción comercial sirve para cierres futuros respaldados por abonos, cuando el titular autorice vender.
 
+## Revisión de precios para Perú, 4 de diciembre de 2026
+
+**Decisión para la beta.** Mantener **S/ 19,90 por mes o S/ 199 por año para Familia** y **S/ 120 por mes por bloque de 25 plazas para Colegio**. Familia incluye hasta tres lectores. El anual cuesta S/ 39,80 menos que doce mensualidades, un 16,7 %. Con 25 lectores activos, Colegio equivale a S/ 4,80 por lector al mes. Con 26 sube a S/ 240 por dos bloques y a S/ 9,23 por lector. Conservar el número de plazas efectivamente ocupadas al evaluar la propuesta. [Catálogo único en PEN](../servidor-cuentas/offers.json) · [Planes públicos](https://lee-contigo-ia-tau.vercel.app/planes)
+
+| Referencia | Precio o evidencia publicada | Qué comprobar con adultos |
+| --- | --- | --- |
+| Macro, Perú | S/ 24,90 por mes o S/ 199 al año para una biblioteca digital personal. El catálogo de la suscripción excluye los textos escolares. | Si el seguimiento de tres lectores y la siguiente práctica justifican una suscripción familiar del mismo importe anual. [Editorial Macro](https://editorialmacro.com/personal/) |
+| Smile and Learn y BNP, Perú | La ficha peruana de Apple lista Premium a S/ 21,90. La periodicidad de esa compra queda sin especificar en la ficha. La BNP ofrece préstamo digital gratuito. | Si el hogar prefiere contenidos de varias materias, préstamo de libros o una rutina específica de comprensión. [App Store Perú](https://apps.apple.com/pe/app/smile-and-learn/id1062523369) · [Biblioteca Nacional del Perú](https://www.bnp.gob.pe/preguntas-frecuentes/) |
+| BeeReaders, Perú, y Fiction Express, Latinoamérica | Un colegio de Ica documenta BeeReaders en su oferta de 2026. La guía peruana del proveedor exige elegir colegio al tramitar la licencia. Fiction Express publica cuestionarios, seguimiento y una prueba. En estas páginas falta un precio institucional público comparable. | Pedir al decisor el presupuesto que realmente usa, el número de lectores y su cotización vigente. [Colegio de La Cruz, p. 20](https://www.colegiodelacruzica.edu.pe/wp-content/uploads/2025/12/BOLETIN-INFORMATIVO-DISPOSICIONES-GENERALES-PARA-EL-ANO-2026-CEP-DE-LA-CRUZ.pdf#page=20) · [Beeverso](https://soporte.beeverso.org/preguntasfrecuentes/como-comprar-la-licencia-en-efectivo) · [Fiction Express](https://lat.fictionexpress.com/) |
+
+### Margen y recuperación de la captación
+
+Los escenarios usan importes finales, impuesto total de 18 % si corresponde, costes de servicio del [modelo moderado](negocio-empresarial.md#modelo-financiero-empresarial), comisión familiar de referencia de 3,44 % más S/ 0,74 por pago y transferencia escolar sin comisión como supuesto. Los resultados usan el neto de impuestos. El costo variable familiar antes de comisión es S/ 3,16 por mes. El escolar es S/ 36 por bloque, incluidos 45 minutos de soporte a S/ 24 por hora. La captación supuesta es S/ 32 por hogar y S/ 180 por colegio. Todas estas cifras son hipótesis para contrastar con facturas, ventas y renovaciones. [Culqi](https://ayuda.culqi.com/portal/es/kb/articles/cual-es-la-comision-de-culqionline) · [SUNAT](https://orientacion.sunat.gob.pe/3053-concepto-tasa-y-operaciones-gravadas-igv-empresas)
+
+| Oferta de referencia | Neto mensual | Costo directo mensual | Margen bruto | Meses para recuperar captación |
+| --- | ---: | ---: | ---: | ---: |
+| Familia mensual, S/ 19,90 | S/ 16,86 | S/ 4,58 | S/ 12,28 · 72,8 % | 2,61 |
+| Familia anual, S/ 199, devengado por mes | S/ 14,05 | S/ 3,79 | S/ 10,26 · 73,0 % | 3,12 |
+| Colegio, un bloque de S/ 120 | S/ 101,69 | S/ 36,00 | S/ 65,69 · 64,6 % | 2,74 |
+| Colegio, mismo precio con 60 minutos de soporte | S/ 101,69 | S/ 42,00 | S/ 59,69 · 58,7 % | 3,02 |
+
+**Decisiones de ensayo.** Para el plan anual, medir captación por canal. Con estos costos, el CAC máximo para recuperar la inversión en tres meses es **S/ 30,78**. El adelanto de caja financia doce meses de servicio. El precio escolar conserva el objetivo de margen bruto de 60 % si el costo directo permanece por debajo de **S/ 40,68 por bloque**. Preguntar aparte a centros de 26 a 35 alumnos por el salto a dos bloques. Contrastar ocupación, minutos de implantación y valor del informe antes de ofrecer descuentos.
+
+Una eventual comparación controlada puede mostrar **S/ 17,90** a hogares y **S/ 110 por bloque** a colegios, con las mismas prestaciones y canal. Para igualar el margen bruto inicial por oferta antes de fijos, los precios menores necesitarían una tasa de compra respectivamente **15,3 %** y **14,8 %** mayor, si el uso, el costo por oferta y la renovación permanecen iguales. Los importes alternativos quedan como hipótesis de investigación. El rendimiento del negocio sigue dependiendo de costos fijos, retención y volumen.
+
+En [Planes](https://lee-contigo-ia-tau.vercel.app/planes), **Opinar sobre los precios** abre un borrador voluntario al buzón adulto con la oferta mostrada. Registrar la opinión por modalidad y contar respuestas favorables, negativas e indecisas. Los clics y las opiniones forman evidencia de interés declarado. El cierre comercial requiere ofertas a decisores identificados, pagos conciliados y renovaciones, según el procedimiento de cohortes.
+
 ## Qué validar mientras el pago está deshabilitado
 
 Para organizar pruebas con acompañantes, estudiantes bajo autorización, docentes, dirección y administración institucional, utiliza el protocolo por perfil y la hoja de observación. [Investigación con cinco perfiles](investigacion-cinco-perfiles.md)

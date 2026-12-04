@@ -38,11 +38,12 @@ try {
         "revoke-operator",
         "release-unverified",
         "recover-with-key",
+        "issue-parent-consent",
       ].includes(action) &&
       args[1] === "--confirm")
   )) {
     throw new Error(
-      "Uso: node servidor-cuentas/admin.mjs invite | recover | verify-mailbox | recover-with-key --confirm | release-unverified --confirm | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | revoke-restored --confirm",
+      "Uso: node servidor-cuentas/admin.mjs invite | recover | verify-mailbox | recover-with-key --confirm | release-unverified --confirm | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | issue-parent-consent --confirm | revoke-restored --confirm",
     );
   }
   process.umask(0o077);
@@ -53,6 +54,7 @@ try {
       "revoke-operator",
       "release-unverified",
       "recover-with-key",
+      "issue-parent-consent",
     ].includes(action) &&
     process.stdin.isTTY
   )
@@ -69,6 +71,8 @@ try {
       process.stdout.write(accounts.recoverWithKey(JSON.parse(address)) + "\n");
     else if (action === "release-unverified")
       accounts.reclaimUnverified(JSON.parse(address));
+    else if (action === "issue-parent-consent")
+      process.stdout.write(accounts.issueParentConsent(JSON.parse(address)) + "\n");
     else if (action === "erase") accounts.erase(address);
     else if (action === "grant-operator" || action === "revoke-operator") {
       const change = JSON.parse(address);

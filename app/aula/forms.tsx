@@ -1,12 +1,20 @@
 "use client";
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { updateLearning, type FormResult } from "./actions";
-import { samples, stages, type Dashboard, type Stage } from "@/lib/learning";
+import {
+  allowsReaderProcessing,
+  samples,
+  stages,
+  type Dashboard,
+  type Stage,
+} from "@/lib/learning";
 import styles from "./learning.module.css";
 import { PdfFragment } from "./pdf-fragment";
 
 export function DestinationOptions({ data }: { data: Dashboard }) {
-  const active = data.profiles.filter((p) => !p.archived);
+  const active = data.profiles.filter(
+    (p) => !p.archived && allowsReaderProcessing(p),
+  );
   return (
     <>
       {active.map((p) => (
@@ -84,7 +92,9 @@ export function AssignmentForm({
   space: string;
   data: Dashboard;
 }) {
-  const active = data.profiles.filter((p) => !p.archived);
+  const active = data.profiles.filter(
+    (p) => !p.archived && allowsReaderProcessing(p),
+  );
   const [chosenTarget, setChosenTarget] = useState<string | null>(null);
   const target =
     chosenTarget === "library" ||

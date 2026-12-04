@@ -49,3 +49,5 @@ jobs:
       - run: npm run test:cuenta
       - name: Probar correo de cuentas con un buzón ficticio
         run: npm run test:cuenta:correo
+      - name: Probar consentimiento parental con perfiles de ensayo
+        run: npx playwright test --config=playwright.consent.config.ts

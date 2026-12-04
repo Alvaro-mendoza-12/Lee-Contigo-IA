@@ -232,8 +232,8 @@ export function DraftWorkshop({
             <label>
               <span>
                 <input type="checkbox" required name="rights" /> He comprobado
-                el contenido, la clave, su adecuación para este perfil ficticio
-                y el permiso para compartirlo.
+                el contenido, la clave, su adecuación para este lector y el
+                permiso para compartirlo.
               </span>
             </label>
             <button type="submit" className="button" disabled={pending}>

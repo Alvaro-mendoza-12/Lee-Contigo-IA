@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { BookOpen, UsersRound, NotebookPen } from "lucide-react";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import {
+  allowsReaderProcessing,
   stages,
   type Dashboard,
   type LibraryMaterial,
@@ -17,6 +18,7 @@ import { recentPractice, type WeeklyReport } from "@/lib/weekly-plan";
 import { AssignmentForm, SchoolForm, StageChoice } from "./forms";
 import { MaterialLibrary } from "./material-library";
 import { RefreshClassroom } from "./refresh-classroom";
+import { ParentConsentFields, ParentConsentStatus } from "./parent-consent";
 import styles from "./learning.module.css";
 
 export const metadata = {
@@ -108,8 +110,12 @@ export default async function Classroom({
     ? (await materialReply.json()).material
     : null;
   const profile = data?.profiles.find((p) => p.id === query.perfil);
+  const processingAllowed = profile ? allowsReaderProcessing(profile) : false;
+  const restrictedRealReader = Boolean(
+    profile?.parentConsent && !processingAllowed,
+  );
   const [reportResponse, weeklyResponse] =
-    profile && space
+    profile && space && !restrictedRealReader
       ? await Promise.all(
           ["report", "weekly-report"].map((operation) =>
             adultServiceRequest("learning", {
@@ -128,10 +134,15 @@ export default async function Classroom({
   const family = data?.kind === "family";
   const active = data?.profiles.filter((p) => !p.archived) ?? [];
   const personal = data?.personal === true;
+  const creatingReal =
+    family &&
+    data.role === "owner" &&
+    data.realReadersEnabled === true &&
+    query.accion === "lector-real";
   const creating =
     family &&
     data.active &&
-    query.accion === "lector" &&
+    (query.accion === "lector" || creatingReal) &&
     (!personal || active.length === 0);
   const schoolSetup =
     data?.kind === "school" && data.active && data.role === "owner";
@@ -222,11 +233,13 @@ export default async function Classroom({
               <div className={styles.heading}>
                 <UsersRound aria-hidden="true" />
                 <h2>
-                  {family
-                    ? personal
-                      ? "Crear mi perfil ficticio"
-                      : "Nuevo lector ficticio"
-                    : "Lectores y grupos"}
+                  {creatingReal
+                    ? "Registrar a un menor con autorización"
+                    : family
+                      ? personal
+                        ? "Crear mi perfil ficticio"
+                        : "Nuevo lector ficticio"
+                      : "Lectores y grupos"}
                 </h2>
               </div>
               {!family && (
@@ -406,7 +419,11 @@ export default async function Classroom({
                   <SchoolForm
                     space={space.id}
                     operation="profile"
-                    button="Guardar lector"
+                    button={
+                      creatingReal
+                        ? "Autorizar y crear perfil"
+                        : "Guardar lector"
+                    }
                   >
                     {family && (
                       <input type="hidden" name="showReaderCard" value="yes" />
@@ -426,19 +443,31 @@ export default async function Classroom({
                     <label>
                       Alias del lector
                       <ReaderAliasInput
-                        focusOnOpen={creating || openingReader}
+                        focusOnOpen={
+                          !creatingReal && (creating || openingReader)
+                        }
                       />
                     </label>
-                    <label className={styles.check}>
-                      <input required type="checkbox" name="synthetic" />
-                      Este lector es ficticio. Usaré datos de ejemplo y no
-                      asociaré el perfil a un menor real.
-                    </label>
-                    <p>
-                      Elige un apodo. Cada etapa puede cambiarse según cómo lee
-                      hoy.
-                    </p>
+                    {creatingReal ? (
+                      <p>
+                        Usa un apodo, sin nombre completo, fecha de nacimiento
+                        ni datos de contacto.
+                      </p>
+                    ) : (
+                      <>
+                        <label className={styles.check}>
+                          <input required type="checkbox" name="synthetic" />
+                          Este lector es ficticio. Usaré datos de ejemplo y no
+                          asociaré el perfil a un menor real.
+                        </label>
+                        <p>
+                          Elige un apodo. Cada etapa puede cambiarse según cómo
+                          lee hoy.
+                        </p>
+                      </>
+                    )}
                     <StageChoice />
+                    {creatingReal && <ParentConsentFields />}
                     {!family && (
                       <label>
                         Grupo
@@ -451,19 +480,22 @@ export default async function Classroom({
                         </select>
                       </label>
                     )}
-                    {family && !personal && data.team.length > 0 && (
-                      <label>
-                        Adulto que acompaña
-                        <select name="responsible">
-                          <option value="">Yo</option>
-                          {data.team.map((m) => (
-                            <option value={m.subject} key={m.subject}>
-                              {m.email}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    )}
+                    {family &&
+                      !creatingReal &&
+                      !personal &&
+                      data.team.length > 0 && (
+                        <label>
+                          Adulto que acompaña
+                          <select name="responsible">
+                            <option value="">Yo</option>
+                            {data.team.map((m) => (
+                              <option value={m.subject} key={m.subject}>
+                                {m.email}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
                   </SchoolForm>
                   {family && (
                     <Link href={route(space.id) + "#lectores"}>
@@ -476,33 +508,57 @@ export default async function Classroom({
           )}
           {profile && (
             <section key={profile.id} id="perfil" className={styles.card}>
-              <h2>Progreso de {profile.alias}</h2>
-              <Link
-                href={
-                  "/aula/semana?" +
-                  new URLSearchParams({ espacio: space.id, perfil: profile.id })
-                }
-              >
-                Plan y avance semanal
-              </Link>
-              {" · "}
-              <Link
-                href={
-                  "/aula/ruta?" +
-                  new URLSearchParams({ espacio: space.id, perfil: profile.id })
-                }
-              >
-                Ruta individual y próxima lectura
-              </Link>
-              {" · "}
-              <a
-                href={
-                  "/aula/informe?" +
-                  new URLSearchParams({ espacio: space.id, perfil: profile.id })
-                }
-              >
-                Descargar informe de este lector (CSV)
-              </a>
+              <h2>
+                {restrictedRealReader ? "Ficha de" : "Progreso de"}{" "}
+                {profile.alias}
+              </h2>
+              {profile.parentConsent && data.role === "owner" && (
+                <ParentConsentStatus
+                  space={space.id}
+                  profile={profile.id}
+                  consent={profile.parentConsent}
+                  processingAllowed={processingAllowed}
+                />
+              )}
+              {!restrictedRealReader && (
+                <>
+                  <Link
+                    href={
+                      "/aula/semana?" +
+                      new URLSearchParams({
+                        espacio: space.id,
+                        perfil: profile.id,
+                      })
+                    }
+                  >
+                    Plan y avance semanal
+                  </Link>
+                  {" · "}
+                  <Link
+                    href={
+                      "/aula/ruta?" +
+                      new URLSearchParams({
+                        espacio: space.id,
+                        perfil: profile.id,
+                      })
+                    }
+                  >
+                    Ruta individual y próxima lectura
+                  </Link>
+                  {" · "}
+                  <a
+                    href={
+                      "/aula/informe?" +
+                      new URLSearchParams({
+                        espacio: space.id,
+                        perfil: profile.id,
+                      })
+                    }
+                  >
+                    Descargar informe de este lector (CSV)
+                  </a>
+                </>
+              )}
               {data.role === "owner" && (
                 <details className={styles.disclosure}>
                   <summary>Privacidad y corrección del perfil</summary>
@@ -535,68 +591,73 @@ export default async function Classroom({
                       />
                     </label>
                   </SchoolForm>
-                  {profile.syntheticDeclaredAt == null && (
-                    <SchoolForm
-                      space={space.id}
-                      profile={profile.id}
-                      operation="confirm-synthetic"
-                      button="Confirmar perfil de ejemplo"
-                    >
-                      <p>
-                        Este perfil es anterior a la declaración de datos
-                        ficticios. Las actividades quedan bloqueadas hasta su
-                        revisión. Si corresponde a una persona real, solicita la
-                        retirada por el canal de privacidad.
-                      </p>
-                      <label className={styles.check}>
-                        <input required type="checkbox" name="synthetic" />
-                        He revisado el perfil. Su historial y sus asignaciones
-                        son ficticios.
-                      </label>
-                    </SchoolForm>
-                  )}
+                  {profile.syntheticDeclaredAt == null &&
+                    !profile.parentConsent && (
+                      <SchoolForm
+                        space={space.id}
+                        profile={profile.id}
+                        operation="confirm-synthetic"
+                        button="Confirmar perfil de ejemplo"
+                      >
+                        <p>
+                          Este perfil es anterior a la declaración de datos
+                          ficticios. Las actividades quedan bloqueadas hasta su
+                          revisión. Si corresponde a una persona real, solicita
+                          la retirada por el canal de privacidad.
+                        </p>
+                        <label className={styles.check}>
+                          <input required type="checkbox" name="synthetic" />
+                          He revisado el perfil. Su historial y sus asignaciones
+                          son ficticios.
+                        </label>
+                      </SchoolForm>
+                    )}
                 </details>
               )}
-              <p>
-                <strong>{stages[profile.level].name}</strong> ·{" "}
-                {stages[profile.level].ages}. El nivel se elige por las
-                habilidades que está practicando.
-              </p>
-              {practice && (
-                <p>
-                  {practice.evidence} {practice.activity}
-                </p>
+              {!restrictedRealReader && (
+                <>
+                  <p>
+                    <strong>{stages[profile.level].name}</strong> ·{" "}
+                    {stages[profile.level].ages}. El nivel se elige por las
+                    habilidades que está practicando.
+                  </p>
+                  {practice && (
+                    <p>
+                      {practice.evidence} {practice.activity}
+                    </p>
+                  )}
+                  {report ? (
+                    report.tasks.length > 0 ? (
+                      <ul className={styles.roster}>
+                        {report.tasks.map((t, i) => (
+                          <li key={i}>
+                            <span>{t.title}</span>
+                            <small>
+                              {t.completedAt
+                                ? t.understood
+                                  ? "Resolvió la pregunta" +
+                                    (t.attempts === 2
+                                      ? " con pista"
+                                      : " al primer intento")
+                                  : "Para conversar juntos"
+                                : t.attempts
+                                  ? "En práctica con pista"
+                                  : "Pendiente"}
+                            </small>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p>Aún no tiene actividades asignadas.</p>
+                    )
+                  ) : (
+                    <p>
+                      No se pudo recuperar el detalle. Vuelve a abrir el perfil.
+                    </p>
+                  )}
+                </>
               )}
-              {report ? (
-                report.tasks.length > 0 ? (
-                  <ul className={styles.roster}>
-                    {report.tasks.map((t, i) => (
-                      <li key={i}>
-                        <span>{t.title}</span>
-                        <small>
-                          {t.completedAt
-                            ? t.understood
-                              ? "Resolvió la pregunta" +
-                                (t.attempts === 2
-                                  ? " con pista"
-                                  : " al primer intento")
-                              : "Para conversar juntos"
-                            : t.attempts
-                              ? "En práctica con pista"
-                              : "Pendiente"}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>Aún no tiene actividades asignadas.</p>
-                )
-              ) : (
-                <p>
-                  No se pudo recuperar el detalle. Vuelve a abrir el perfil.
-                </p>
-              )}
-              {!profile.archived && data.active && (
+              {!profile.archived && data.active && processingAllowed && (
                 <>
                   <SchoolForm
                     space={space.id}
@@ -626,6 +687,7 @@ export default async function Classroom({
                 <summary>Gestionar perfil</summary>
                 {data.active &&
                   data.role === "owner" &&
+                  !profile.parentConsent &&
                   (family ? data.team.length > 0 : data.groups.length > 1) && (
                     <SchoolForm
                       operation="transfer"
@@ -675,19 +737,21 @@ export default async function Classroom({
                       )}
                     </SchoolForm>
                   )}
-                <SchoolForm
-                  operation={profile.archived ? "restore" : "archive"}
-                  space={space.id}
-                  profile={profile.id}
-                  button={
-                    profile.archived ? "Reactivar lector" : "Archivar lector"
-                  }
-                >
-                  <p>
-                    Archivar libera su plaza, cierra el acceso de estudiante y
-                    conserva su avance.
-                  </p>
-                </SchoolForm>
+                {(!restrictedRealReader || !profile.archived) && (
+                  <SchoolForm
+                    operation={profile.archived ? "restore" : "archive"}
+                    space={space.id}
+                    profile={profile.id}
+                    button={
+                      profile.archived ? "Reactivar lector" : "Archivar lector"
+                    }
+                  >
+                    <p>
+                      Archivar libera su plaza, cierra el acceso de estudiante y
+                      conserva su avance.
+                    </p>
+                  </SchoolForm>
+                )}
                 {Boolean(profile.archived) && data.role === "owner" && (
                   <SchoolForm
                     operation="delete-profile"

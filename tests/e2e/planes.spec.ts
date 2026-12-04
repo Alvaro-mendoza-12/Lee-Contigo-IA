@@ -15,16 +15,41 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
     page.getByRole("heading", { name: "Colegio", exact: true }),
   ).toBeVisible();
   await expect(
+    page.getByText(/39[.,]80 menos que 12 mensualidades/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/4[.,]80 por lector al mes.*26 lectores.*240[.,]00/),
+  ).toBeVisible();
+  await expect(
     page.getByRole("button", { name: "Pagar · solo demostración" }),
   ).toBeDisabled();
+  const payment = page.getByRole("region", { name: "Muestra de pago" });
+  await page.getByLabel("Plan de muestra").selectOption("family-year");
+  await expect(payment).toContainText(/199[.,]00/);
+  await expect(payment).toContainText("3 plazas · por año");
   await page.getByLabel("Plan de muestra").selectOption("school-month");
   await page.getByLabel("Bloques de 25 lectores").fill("2");
-  await expect(
-    page.getByRole("region", { name: "Muestra de pago" }),
-  ).toContainText("240");
+  await expect(payment).toContainText(/240[.,]00/);
+  await expect(payment).toContainText("50 plazas · por mes");
+  await expect(payment.getByRole("button", { name: /Pagar/ })).toBeDisabled();
   await expect(
     page.getByRole("link", { name: /Consultar a administracion/ }),
   ).toHaveAttribute("href", /^mailto:administracion@novvinapp\.com/);
+  await page.getByText("Opinar sobre los precios", { exact: true }).click();
+  const familyDraft = await page
+    .getByRole("link", { name: "Opinar como familia por correo" })
+    .getAttribute("href");
+  const schoolDraft = await page
+    .getByRole("link", { name: "Opinar como colegio por correo" })
+    .getAttribute("href");
+  expect(familyDraft).toMatch(/^mailto:administracion@novvinapp\.com\?/);
+  expect(schoolDraft).toMatch(/^mailto:administracion@novvinapp\.com\?/);
+  expect(new URL(familyDraft!).searchParams.get("body")).toMatch(
+    /19[.,]90.*199[.,]00/,
+  );
+  expect(new URL(schoolDraft!).searchParams.get("body")).toMatch(
+    /120[.,]00 al mes por bloque de 25 plazas/,
+  );
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,

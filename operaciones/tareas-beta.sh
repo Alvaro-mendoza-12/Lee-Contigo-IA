@@ -54,6 +54,8 @@ try {
      db.prepare("SELECT 1 FROM platform_operators LIMIT 1").get()) process.exitCode=1;
   if(db.prepare("PRAGMA user_version").get().user_version>=6 &&
      db.prepare("SELECT 1 FROM adult_registrations WHERE proof_hash IS NOT NULL OR proof_until IS NOT NULL OR recovery_hash IS NOT NULL LIMIT 1").get()) process.exitCode=1;
+  if(db.prepare("PRAGMA user_version").get().user_version>=10 &&
+     (db.prepare("SELECT 1 FROM parent_consent_codes LIMIT 1").get() || db.prepare("SELECT 1 FROM parent_consents c JOIN learning_profiles p ON p.id=c.profile_id WHERE c.revoked_at IS NULL OR p.archived=0 LIMIT 1").get())) process.exitCode=1;
   if(db.prepare("SELECT 1 FROM learning_profiles WHERE entry_hash IS NOT NULL OR session_hash IS NOT NULL OR entry_until IS NOT NULL OR session_until IS NOT NULL LIMIT 1").get() ||
      db.prepare("PRAGMA integrity_check").get().integrity_check!=="ok" || db.prepare("PRAGMA foreign_key_check").get()) process.exitCode=1;
 }finally {db.close();}

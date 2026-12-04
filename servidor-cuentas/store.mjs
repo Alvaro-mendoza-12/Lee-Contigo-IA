@@ -22,6 +22,7 @@ import {
 import { accountMailer } from "./mail.mjs";
 import { operatorStatus } from "./operator-status.mjs";
 import { initializeProfilePrivacy } from "./profile-privacy.mjs";
+import { createParentConsent, initializeParentConsent } from "./parent-consent.mjs";
 import {
   initializeSelfRegistration,
   createRegistrationService,
@@ -86,7 +87,12 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 9) return;
+    if (marker === appId && version === 10) return;
+    function upgradeParentConsent() {
+      initializeParentConsent(db);
+      db.exec("PRAGMA user_version = 10");
+    }
+    if (marker === appId && version === 9) return upgradeParentConsent();
     function upgradeWelcome() {
       db.exec(`
         CREATE TABLE account_welcomes (
@@ -94,8 +100,8 @@ function initialize(db) {
           claimed_at INTEGER NOT NULL
         ) STRICT;
         CREATE INDEX IF NOT EXISTS workspace_events_by_space ON workspace_events(workspace_id,id DESC);
-        PRAGMA user_version = 9;
       `);
+      upgradeParentConsent();
     }
     if (marker === appId && version === 8) return upgradeWelcome();
     function upgradePolicyAcceptance() {
@@ -182,7 +188,12 @@ function initialize(db) {
 }
 
 /** @param {import("./mail.mjs").AccountMailDelivery | null} [deliver] */
-export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
+export function openAccounts(
+  path,
+  now = Date.now,
+  deliver = accountMailer(),
+  { realReadersEnabled = process.env.LEECONTIGO_REAL_READERS_ENABLED === "1" } = {},
+) {
   if (!path || !isAbsolute(path))
     throw new Error("Se requiere una ruta absoluta para la base propia.");
   const db = new DatabaseSync(path);
@@ -198,7 +209,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     db.isTransaction ? fn() : transaction(db, fn),
   );
   const registrations = createRegistrationService(db, now);
-  const learning = createLearning(db, now, commercial);
+  const parentConsent = createParentConsent(db, now, realReadersEnabled, registrations.hasVerifiedMailbox);
+  const learning = createLearning(db, now, commercial, parentConsent);
   const access = createWorkspaceAccess(db, now, commercial);
   const account = db.prepare(
     "SELECT id,salt,password_hash FROM accounts WHERE email=?",
@@ -223,6 +235,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       "UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL WHERE proof_until<=?",
     ).run(t);
     db.prepare("DELETE FROM workspace_invitations WHERE expires_at<=?").run(t);
+    db.prepare("DELETE FROM parent_consent_codes WHERE expires_at<=?").run(t);
     db.prepare(
       "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL WHERE entry_until<=?",
     ).run(t);
@@ -744,6 +757,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     return transaction(db, () => {
       const subject = account.get(email)?.id;
       commercial.forget(email, subject);
+      if (subject)
+        db.prepare("DELETE FROM learning_profiles WHERE id IN (SELECT profile_id FROM parent_consents WHERE parent=?)").run(subject);
       db.prepare("DELETE FROM codes WHERE email=?").run(email);
       db.prepare("DELETE FROM accounts WHERE email=?").run(email);
       for (const action of ["login", "register", "recover", "mail-to"])
@@ -775,6 +790,9 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         next,
         current.id,
       );
+      db.prepare("DELETE FROM parent_consent_codes WHERE parent=? OR reviewer=?").run(current.id, current.id);
+      db.prepare(`UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
+        WHERE id IN (SELECT profile_id FROM parent_consents WHERE parent=?)`).run(current.id);
       db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
       access.setOperator(current.id, false, "EMAIL_CHANGE");
       db.prepare(
@@ -786,9 +804,11 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     return transaction(db, () => {
       db.exec(`UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL,recovery_hash=NULL;
         DELETE FROM platform_operators; DELETE FROM sessions; DELETE FROM codes;
-        DELETE FROM enrollment_codes; DELETE FROM workspace_invitations;
+        DELETE FROM enrollment_codes; DELETE FROM workspace_invitations; DELETE FROM parent_consent_codes;
         UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
         WHERE entry_hash IS NOT NULL OR entry_until IS NOT NULL OR session_hash IS NOT NULL OR session_until IS NOT NULL;`);
+      db.prepare("UPDATE parent_consents SET revoked_at=? WHERE revoked_at IS NULL").run(now());
+      db.exec("UPDATE learning_profiles SET archived=1 WHERE id IN (SELECT profile_id FROM parent_consents)");
       db.prepare(
         "INSERT INTO workspace_events(workspace_id,created_at,action) VALUES(NULL,?,'restore_access_revoked')",
       ).run(now());
@@ -870,6 +890,23 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       });
     },
     issueMailboxProof: registrations.issueProof,
+    issueParentConsent(input) {
+      if (!realReadersEnabled) throw new IdentityError(403, "parent_consent_unavailable");
+      const fields = ["workspaceId", "parentEmail", "operatorEmail", "evidenceRef"];
+      if (!input || Object.keys(input).length !== fields.length || fields.some((key) => typeof input[key] !== "string"))
+        throw new IdentityError(400, "invalid_input");
+      return transaction(db, () => {
+        const parent = account.get(normalizeEmail(input.parentEmail))?.id;
+        const reviewer = account.get(normalizeEmail(input.operatorEmail))?.id;
+        if (!parent || !reviewer || parent === reviewer || !registrations.hasVerifiedMailbox(reviewer))
+          throw new IdentityError(403, "forbidden");
+        access.requireOperator(reviewer);
+        const membership = commercial.access(parent, input.workspaceId);
+        if (!parentConsent.canCreate(parent, membership))
+          throw new IdentityError(403, "parent_consent_unavailable");
+        return parentConsent.issue(input.workspaceId, parent, reviewer, input.evidenceRef, membership.endsAt);
+      });
+    },
     recoverWithKey(input) {
       return transaction(db, () => {
         registrations.consumeRecoveryKey(input.email, input.key);

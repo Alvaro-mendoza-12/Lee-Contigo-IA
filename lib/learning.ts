@@ -16,8 +16,15 @@ export const stages = {
   },
 } as const;
 export type Stage = keyof typeof stages;
+export type ReaderParentConsent = {
+  version: string;
+  acceptedAt: number;
+  revokedAt: number | null;
+};
 export type LearningProfile = {
   syntheticDeclaredAt?: number | null;
+  parentConsent?: ReaderParentConsent | null;
+  processingAllowed?: boolean;
   id: string;
   alias: string;
   level: Stage;
@@ -28,6 +35,9 @@ export type LearningProfile = {
   finished: number;
   understood: number;
 };
+export function allowsReaderProcessing(profile: LearningProfile) {
+  return profile.processingAllowed ?? profile.syntheticDeclaredAt != null;
+}
 export type LearningGroup = {
   id: string;
   name: string;
@@ -52,6 +62,7 @@ export type Dashboard = {
   kind: "school" | "family";
   personal?: boolean;
   active: boolean;
+  realReadersEnabled?: boolean;
   groups: LearningGroup[];
   profiles: LearningProfile[];
   team: { subject: string; email: string }[];

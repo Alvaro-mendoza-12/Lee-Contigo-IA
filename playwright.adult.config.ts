@@ -13,9 +13,12 @@ const offline = Object.fromEntries(
     .map((key) => [key, ""]),
 );
 const mailSpec = "**/correo-autoservicio.spec.ts";
+const consentSpec = "**/consentimiento-parental.spec.ts";
 
-export function adultTestConfig(fakeMail = false) {
-  const appPort = fakeMail ? 3957 : 3947;
+export function adultTestConfig(mode: "adult" | "mail" | "consent" = "adult") {
+  const fakeMail = mode === "mail";
+  const consent = mode === "consent";
+  const appPort = fakeMail ? 3957 : consent ? 3967 : 3947;
   const identityPort = appPort + 1;
   const app = "http://127.0.0.1:" + appPort;
   const identity = "http://127.0.0.1:" + identityPort;
@@ -36,13 +39,15 @@ export function adultTestConfig(fakeMail = false) {
 
   return defineConfig({
     testDir: "./tests/integration",
-    testMatch: fakeMail ? mailSpec : undefined,
-    testIgnore: fakeMail ? undefined : mailSpec,
+    testMatch: fakeMail ? mailSpec : consent ? consentSpec : undefined,
+    testIgnore: mode === "adult" ? [mailSpec, consentSpec] : undefined,
     // The private identity service admits two simultaneous password derivations.
     workers: 2,
-    outputDir: fakeMail
-      ? "./test-results/cuenta-correo"
-      : "./test-results/cuenta",
+    outputDir: consent
+      ? "./test-results/cuenta-consentimiento"
+      : fakeMail
+        ? "./test-results/cuenta-correo"
+        : "./test-results/cuenta",
     timeout: 100_000,
     expect: { timeout: 30_000 },
     use: { baseURL: app, browserName: "chromium" },
@@ -60,6 +65,7 @@ export function adultTestConfig(fakeMail = false) {
           LEECONTIGO_MAIL_FROM: "",
           LEECONTIGO_SMTP_ENABLED: "0",
           LEECONTIGO_SELF_SERVICE_MAIL: "",
+          LEECONTIGO_REAL_READERS_ENABLED: consent ? "1" : "0",
           LEECONTIGO_OPERATIONS_STATUS_FILE: database + ".salud",
         },
       },

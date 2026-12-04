@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BookMarked, CalendarDays, ArrowRight, Sprout } from "lucide-react";
-import { stages, type Dashboard } from "@/lib/learning";
+import { allowsReaderProcessing, stages, type Dashboard } from "@/lib/learning";
 import styles from "./learning.module.css";
 
 export function ClassroomOverview({
@@ -22,6 +22,8 @@ export function ClassroomOverview({
     const addParams = new URLSearchParams({ espacio: space, accion: "lector" });
     if (selectedMaterial) addParams.set("material", selectedMaterial);
     const addLink = "/aula?" + addParams.toString() + "#alias-del-lector";
+    addParams.set("accion", "lector-real");
+    const realReaderLink = "/aula?" + addParams.toString() + "#nuevo-perfil";
     const canAdd =
       data.active && !creating && (!personal || readers.length === 0);
     return (
@@ -43,9 +45,11 @@ export function ClassroomOverview({
           {!readers.length && !creating && (
             <p>
               {data.active
-                ? personal
-                  ? "Elige un alias ficticio y la etapa que quieres practicar. Después podrás escoger tu primera actividad."
-                  : "Empiecen con un alias ficticio y elijan la etapa de lectura. Después podrán preparar la primera actividad para ese lector."
+                ? data.realReadersEnabled
+                  ? "Para empezar, elige un perfil de ejemplo o registra a un menor a tu cargo con autorización."
+                  : personal
+                    ? "Elige un alias ficticio y la etapa que quieres practicar. Después podrás escoger tu primera actividad."
+                    : "Empiecen con un alias ficticio y elijan la etapa de lectura. Después podrán preparar la primera actividad para ese lector."
                 : "No hay perfiles activos en este espacio."}
             </p>
           )}
@@ -58,39 +62,53 @@ export function ClassroomOverview({
                 perfil: p.id,
               });
               const pending = p.assigned - p.finished;
+              const restricted = Boolean(
+                p.parentConsent && !allowsReaderProcessing(p),
+              );
               return (
                 <li id={"lector-" + p.id} tabIndex={-1} key={p.id}>
                   <div className={styles.readerCardTitle}>
                     <Sprout aria-hidden="true" />
                     <h3>{p.alias}</h3>
                   </div>
-                  <p>{stages[p.level].name}</p>
-                  <p>
-                    {p.assigned
-                      ? `${p.finished} de ${p.assigned} actividades terminadas`
-                      : "Primera actividad por preparar"}
-                  </p>
-                  {pending > 0 && (
-                    <span>
-                      {pending === 1
-                        ? "1 actividad pendiente"
-                        : pending + " actividades pendientes"}
-                    </span>
+                  {restricted ? (
+                    <p>
+                      {p.parentConsent?.revokedAt != null
+                        ? "Consentimiento retirado"
+                        : "Acceso en pausa"}
+                    </p>
+                  ) : (
+                    <>
+                      <p>{stages[p.level].name}</p>
+                      <p>
+                        {p.assigned
+                          ? `${p.finished} de ${p.assigned} actividades terminadas`
+                          : "Primera actividad por preparar"}
+                      </p>
+                      {pending > 0 && (
+                        <span>
+                          {pending === 1
+                            ? "1 actividad pendiente"
+                            : pending + " actividades pendientes"}
+                        </span>
+                      )}
+                      <Link
+                        className={styles.familyAction}
+                        href={"/aula/ruta?" + params}
+                      >
+                        {personal ? "Mi próxima lectura" : "Próxima lectura"}
+                        <span className="sr-only"> de {p.alias}</span>
+                        <ArrowRight size={17} aria-hidden="true" />
+                      </Link>
+                    </>
                   )}
-                  <Link
-                    className={styles.familyAction}
-                    href={"/aula/ruta?" + params}
-                  >
-                    {personal ? "Mi próxima lectura" : "Próxima lectura"}
-                    <span className="sr-only"> de {p.alias}</span>
-                    <ArrowRight size={17} aria-hidden="true" />
-                  </Link>
                   <Link
                     className={styles.familyTextLink}
                     prefetch={false}
                     href={"/aula?" + params + "#perfil"}
                   >
-                    Ver progreso<span className="sr-only"> de {p.alias}</span>
+                    {restricted ? "Ver ficha" : "Ver progreso"}
+                    <span className="sr-only"> de {p.alias}</span>
                   </Link>
                 </li>
               );
@@ -112,6 +130,14 @@ export function ClassroomOverview({
             <ArrowRight size={17} aria-hidden="true" />
           </a>
         )}
+        {canAdd && data.realReadersEnabled && (
+          <Link
+            className={`${styles.familyTextLink} ${styles.parentRegisterLink}`}
+            href={realReaderLink}
+          >
+            Registrar a un menor con autorización
+          </Link>
+        )}
         {archived.length > 0 && (
           <details className={styles.disclosure}>
             <summary>Perfiles archivados ({archived.length})</summary>
@@ -126,7 +152,10 @@ export function ClassroomOverview({
                       "#perfil"
                     }
                   >
-                    Ver progreso de {p.alias}
+                    {p.parentConsent && !allowsReaderProcessing(p)
+                      ? "Ver ficha"
+                      : "Ver progreso"}{" "}
+                    de {p.alias}
                   </Link>
                 </li>
               ))}

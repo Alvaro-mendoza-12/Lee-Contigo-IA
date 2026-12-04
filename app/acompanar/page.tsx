@@ -6,7 +6,12 @@ import { CompanionPlanner } from "@/components/companion-planner";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireAdultReadingAccess } from "@/lib/reading-access";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
-import { stages, type Dashboard, type TaskResult } from "@/lib/learning";
+import {
+  allowsReaderProcessing,
+  stages,
+  type Dashboard,
+  type TaskResult,
+} from "@/lib/learning";
 import {
   observedConversation,
   recentPractice,
@@ -50,7 +55,7 @@ export default async function Guide({
   const data: Dashboard | null = dash?.ok ? await dash.json() : null;
   const readers =
     data?.profiles.filter(
-      (item) => !item.archived && item.syntheticDeclaredAt != null,
+      (item) => !item.archived && allowsReaderProcessing(item),
     ) ?? [];
   const reader = query.perfil
     ? readers.find((item) => item.id === query.perfil)
