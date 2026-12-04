@@ -12,22 +12,24 @@ const labels = {
   inicio: "Primera lectura",
   apoyo: "Dos lecturas con apoyo",
   desafio: "Dos respuestas al primer intento",
+  seguimiento: "La misma habilidad en dos días",
 };
 type Case = keyof typeof labels;
 function example(selected: Case): PathReport {
   const base = Date.UTC(2026, 5, 11, 14);
-  const entries: Evidence[] =
-    selected === "inicio"
-      ? []
-      : (selected === "apoyo"
-          ? ["tinta-grabado", "sensor-puerta"]
-          : ["tinta-grabado", "surco-huerto"]
-        ).map((key, i) => ({
-          key,
-          completedAt: base - i * 86400000,
-          understood: selected === "apoyo" && i === 0 ? 0 : 1,
-          attempts: selected === "apoyo" ? 2 : 1,
-        }));
+  const keys: Record<Case, string[]> = {
+    inicio: [],
+    apoyo: ["tinta-grabado", "sensor-puerta"],
+    desafio: ["tinta-grabado", "surco-huerto"],
+    seguimiento: ["papel-con-tiza", "tinta-grabado"],
+  };
+  const entries: Evidence[] = keys[selected].map((key, i) => ({
+    key,
+    completedAt: base - i * 86400000,
+    understood: selected === "apoyo" && i === 0 ? 0 : 1,
+    attempts:
+      selected === "apoyo" || (selected === "seguimiento" && i === 1) ? 2 : 1,
+  }));
   return {
     alias: "Río",
     level: "fluidez",
@@ -59,7 +61,9 @@ export default async function PathSample({
   const { kind } = await requireReadingAccess();
   const { caso } = await searchParams;
   const selected: Case =
-    caso === "apoyo" || caso === "desafio" ? caso : "inicio";
+    caso === "apoyo" || caso === "desafio" || caso === "seguimiento"
+      ? caso
+      : "inicio";
   return (
     <article className={styles.page} data-reading-kind={kind}>
       <Link href="/muestra?etapa=fluidez">← Probar la lectura de Río</Link>
@@ -67,8 +71,8 @@ export default async function PathSample({
         <h2>Explora una ruta ficticia</h2>
         <p>
           Río practica vocabulario. Cambia su historial de ejemplo para ver qué
-          actividad se propone y por qué. Los tres escenarios usan las mismas
-          reglas que el aula privada.
+          actividad se propone y por qué. Los escenarios usan las mismas reglas
+          que el aula privada.
         </p>
         <nav aria-label="Escenarios de ejemplo" className={styles.nav}>
           {(Object.keys(labels) as Case[]).map((k) => (

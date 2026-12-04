@@ -28,6 +28,8 @@ Para un colegio privado, la hipótesis de valor es reducir el tiempo entre detec
 
 CommonLit permite asignar una lección a un lector o a un grupo y consultar su estado por actividad. En LeeContigo, el ensayo incorpora esa misma necesidad de aula con una decisión concreta después de cada práctica. El docente revisa quién la terminó y elige a quién conviene escuchar leer, explicar o escribir. [Asignaciones en CommonLit](https://support.commonlit.org/article/483-how-do-i-assign-a-lesson-to-a-single-student-or-small-group-of-students)
 
+La comparación ampliada, los criterios de adaptación y los requisitos para el ensayo peruano quedan en la [investigación de lectura primaria](investigacion-lectura-primaria.md).
+
 ## Ensayo y criterios
 
 1. Con cuentas ficticias, el docente recorre las tres etapas y revisa vocabulario, ortografía y problemas en contexto. Registra si el texto, las consignas y las pistas se entienden en móvil y con teclado. Comprueba que los permisos de aula delimitan a quién puede seguir.

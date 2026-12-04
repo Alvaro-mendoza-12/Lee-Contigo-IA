@@ -156,8 +156,8 @@ test("el interés decide entre dos prácticas posibles y el objetivo adulto pued
   assert.equal(individualPath(report()).next?.key, "tinta-grabado");
 });
 
-test("el catálogo original cubre las seis habilidades, las tres modalidades y los ocho temas", () => {
-  assert.equal(new Set(pathwayCatalog.map((a) => a.key)).size, 18);
+test("el catálogo original cubre las ocho habilidades, las tres modalidades y los ocho temas", () => {
+  assert.equal(new Set(pathwayCatalog.map((a) => a.key)).size, 26);
   assert.equal(new Set(pathwayCatalog.map((a) => a.topic)).size, 8);
   assert.ok(new Set(pathwayCatalog.map((a) => a.genre)).size >= 10);
   for (const [level, skills] of Object.entries(stageSkills))
@@ -263,6 +263,45 @@ test("el historial real cambia entre muestra inicial, desafío y refuerzo; vence
   );
   assert.equal(profileId.length > 0, true);
 });
+test("la ruta muestra preguntas por habilidad y compara modalidades iguales en días distintos", (t) => {
+  const { report } = school(t);
+  const initial = report();
+  const base = Date.parse("2026-06-09T18:00:00Z");
+  const mock = (key: string, day: number, attempts: number, understood: number) => ({
+    key, completedAt: base + day * 86_400_000, understood, attempts,
+  });
+  const pathFor = (evidence: PathReport["evidence"]) => individualPath({
+    ...initial, preferences: {...initial.preferences, focus: "vocabulario"}, evidence,
+  });
+  const newest = mock("papel-con-tiza", 1, 1, 1);
+  const earlier = mock("tinta-grabado", 0, 2, 1);
+  const difficult = mock("surco-huerto", -1, 2, 0);
+  const path = pathFor([newest, earlier, earlier, difficult]);
+  assert.equal(path.signal.recent.length, 3);
+  assert.equal(path.signal.mode, "practica");
+  assert.equal(path.signal.followUp?.earlier.item.key, "tinta-grabado");
+  assert.equal(path.signal.followUp?.latest.item.key, "papel-con-tiza");
+  assert.match(path.teaching.check, /explique una palabra/);
+  assert.equal(pathFor([newest, difficult]).signal.followUp, null);
+  assert.equal(pathFor([newest, {...earlier, completedAt: newest.completedAt - 2000}]).signal.followUp, null);
+  assert.equal(pathFor([earlier, difficult]).signal.mode, "modelo");
+  assert.equal(pathFor([{...newest, completedAt: null}, earlier]).signal.mode, "practica");
+});
+
+test("la ruta distingue localizar un dato de deducirlo y acota la práctica a la etapa elegida", (t) => {
+  const base = school(t).report();
+  const path = (level: PathReport["level"], focus: string) => individualPath({
+    ...base, level, preferences: {...base.preferences, focus},
+  });
+  const literal = path("inicial", "literal");
+  assert.equal(literal.next?.key, "agua-para-perro");
+  assert.match(literal.teaching.check, /muestre dónde/);
+  const inference = path("interpretacion", "inferencia");
+  assert.equal(inference.next?.key, "huellas-sin-sendero");
+  assert.match(inference.teaching.check, /dos detalles/);
+  assert.ok(!path("inicial", "inferencia").signals.some(({ skill }) => skill === "inferencia"));
+});
+
 test("la asignación revisada respeta grupo y vigencia; una retirada impide ofrecer el texto otra vez", (t) => {
   const { run, call, report, profileId, profile2, assign, db } = school(t);
   assert.throws(

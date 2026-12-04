@@ -22,12 +22,24 @@ test("la muestra protegida explica muestra inicial, refuerzo y desafío tras ide
   await expect(
     next.getByRole("heading", { name: "Una línea en la tierra" }),
   ).toBeVisible();
+  await expect(next.getByText("Qué observar en otro texto")).toBeVisible();
+  await page.getByText("Ver preguntas y resultados", { exact: true }).click();
+  await expect(
+    page.getByText("¿Qué otra cosa haría un sensor parecido?", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/En dos días, con textos del mismo tipo/),
+  ).toHaveCount(0);
   await page
     .getByRole("link", { name: "Dos respuestas al primer intento" })
     .click();
   await expect(
     next.getByRole("heading", { name: "El aviso de la puerta" }),
   ).toBeVisible();
+  await page
+    .getByRole("link", { name: "La misma habilidad en dos días" })
+    .click();
+  await expect(page.getByText(/Con pista → Al primer intento/)).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
@@ -83,7 +95,7 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
     await expect(
       child.getByRole("heading", { name: "Las lecturas de Nube ejemplo" }),
     ).toBeVisible();
-    for (const key of ["tinta-grabado", "surco-huerto"]) {
+    for (const key of ["tinta-grabado", "papel-con-tiza"]) {
       const item = pathwayCatalog.find((a) => a.key === key)!;
       await next
         .getByText("Revisar «" + item.title + "»", { exact: true })
@@ -111,7 +123,9 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
       const notebook = child.locator("details").filter({
         hasText: "Palabras que descubrí",
       });
-      await expect(notebook.getByText(item.word, { exact: true })).toHaveCount(1);
+      await expect(notebook.getByText(item.word, { exact: true })).toHaveCount(
+        1,
+      );
       await notebook
         .getByText("Palabras que descubrí", { exact: true })
         .click();

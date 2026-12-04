@@ -165,8 +165,10 @@ export function ClassroomOverview({
       </section>
     );
   }
-  const pending = readers.reduce((sum, p) => sum + p.assigned - p.finished, 0);
-  const review = readers.filter((p) => p.finished > p.understood).length;
+  const trackable = readers.filter(allowsReaderProcessing);
+  const completed = trackable.reduce((sum, p) => sum + p.finished, 0);
+  const pending = trackable.reduce((sum, p) => sum + p.assigned - p.finished, 0);
+  const review = trackable.filter((p) => p.finished > p.understood).length;
   return (
     <section className={styles.teacherBrief} aria-labelledby="teacher-focus">
       <div>
@@ -177,6 +179,14 @@ export function ClassroomOverview({
         <div>
           <dt>Grupos a cargo</dt>
           <dd>{data.groups.length}</dd>
+        </div>
+        <div>
+          <dt>Lectores habilitados</dt>
+          <dd>{data.active ? trackable.length : 0}</dd>
+        </div>
+        <div>
+          <dt>Lecturas con pregunta terminadas</dt>
+          <dd>{completed}</dd>
         </div>
         <div>
           <dt>Tareas pendientes</dt>

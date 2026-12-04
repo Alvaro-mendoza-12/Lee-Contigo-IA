@@ -52,7 +52,8 @@ export function PathOverview({
   report: PathReport;
   assign?: (item: CatalogItem) => ReactNode;
 }) {
-  const { signal, signals, next, basis, support } = individualPath(report);
+  const { signal, signals, next, basis, support, teaching } =
+    individualPath(report);
   const observation = report.observation;
   return (
     <>
@@ -104,9 +105,6 @@ export function PathOverview({
               {next.genre} · {next.topic} ·{" "}
               {modeNames[next.mode as keyof typeof modeNames]}
             </p>
-            <p>
-              <b>Al acompañar.</b> {support} {next.extension}
-            </p>
             <ActivityPreview item={next}>{assign?.(next)}</ActivityPreview>
           </>
         ) : (
@@ -116,6 +114,19 @@ export function PathOverview({
             fragmento nuevo para esta habilidad en el aula.
           </p>
         )}
+        <dl className={styles.teaching}>
+          <div>
+            <dt>Qué hacer juntos</dt>
+            <dd>
+              {teaching.cue} {support}
+            </dd>
+          </div>
+          <div>
+            <dt>Qué observar en otro texto</dt>
+            <dd>{teaching.check}</dd>
+          </div>
+        </dl>
+        {assign && <a href="#biblioteca">Elegir otro texto de la colección</a>}
       </section>
       <section className={styles.panel}>
         <h2>Lo que muestran las respuestas</h2>
@@ -138,6 +149,32 @@ export function PathOverview({
                     " para conversar"
                   : "Aún sin respuestas recientes"}
               </p>
+              {!!s.recent.length && (
+                <details className={styles.preview}>
+                  <summary>Ver preguntas y resultados</summary>
+                  <ol className={styles.evidence}>
+                    {s.recent.map(({ item, result, day }) => (
+                      <li key={item.key}>
+                        <strong>{item.title}</strong>
+                        <span>
+                          {day} · {outcome(result)}
+                        </span>
+                        <span>{item.question}</span>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
+              {s.followUp && (
+                <p>
+                  <strong>
+                    En dos días, con textos del mismo tipo de práctica.
+                  </strong>{" "}
+                  {outcome(s.followUp.earlier.result)} →{" "}
+                  {outcome(s.followUp.latest.result)}. Pídele que explique qué
+                  parte del texto le ayudó.
+                </p>
+              )}
             </div>
           ))}
         </div>
@@ -145,7 +182,8 @@ export function PathOverview({
           <p>
             <b>Observación del adulto.</b>{" "}
             {weeklySkills[observation.skill].label}, semana del{" "}
-            {weekLabel(observation.week)}. {observationLabels[observation.support]}.
+            {weekLabel(observation.week)}.{" "}
+            {observationLabels[observation.support]}.
           </p>
         )}
       </section>
