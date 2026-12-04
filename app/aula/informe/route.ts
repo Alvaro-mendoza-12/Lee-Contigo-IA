@@ -1,6 +1,7 @@
 import { adultServiceRequest } from "@/lib/workspace-client";
 import {
   allowsReaderProcessing,
+  readingGroupProgress,
   stages,
   type Dashboard,
   type TaskResult,
@@ -19,8 +20,14 @@ export async function GET(request: Request) {
   const query = new URL(request.url).searchParams;
   const workspaceId = query.get("espacio");
   const profileId = query.get("perfil");
+  const groupId = query.get("grupo");
   const scope = { workspaceId };
   const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+  if (profileId && groupId)
+    return new Response("Elige un grupo o un lector.", {
+      status: 400,
+      headers,
+    });
   const dashboard = await adultServiceRequest("learning", {
     operation: "dashboard",
     input: scope,
@@ -30,9 +37,35 @@ export async function GET(request: Request) {
       status: dashboard.status,
       headers,
     });
-  const { profiles, groups }: Dashboard = await dashboard.json();
+  const { kind, profiles, groups }: Dashboard = await dashboard.json();
   const rows: (string | number)[][] = [];
-  if (profileId) {
+  if (groupId) {
+    const group =
+      kind === "school" && groups.find((item) => item.id === groupId);
+    if (!group)
+      return new Response("Grupo no disponible.", { status: 404, headers });
+    const progress = readingGroupProgress(profiles, group.id);
+    rows.push(
+      [
+        "Grupo",
+        "Curso",
+        "Lectores habilitados",
+        "Actividades asignadas",
+        "Terminadas",
+        "Pendientes",
+        "Para conversar",
+      ],
+      [
+        group.name,
+        group.course,
+        progress.readers,
+        progress.assigned,
+        progress.finished,
+        progress.assigned - progress.finished,
+        progress.review,
+      ],
+    );
+  } else if (profileId) {
     const profile = profiles.find((p) => p.id === profileId);
     if (!profile)
       return new Response("Perfil no disponible.", { status: 404, headers });
@@ -97,7 +130,7 @@ export async function GET(request: Request) {
       headers: {
         ...headers,
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="informe-lectura.csv"',
+        "Content-Disposition": `attachment; filename="${groupId ? "informe-grupo.csv" : "informe-lectura.csv"}"`,
       },
     },
   );

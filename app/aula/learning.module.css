@@ -36,8 +36,7 @@
 }
 .heading,
 .nav,
-.roster li,
-.groups {
+.roster li {
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -69,12 +68,63 @@
   list-style: none;
 }
 .groups {
-  gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 0.85rem;
 }
-.groups li {
-  padding: 0.4rem 0.7rem;
-  background: var(--sage);
-  border-radius: 0.5rem;
+.groups > li {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #cad5e3;
+  border-radius: 0.9rem;
+  background: #f2f5fa;
+  color: #233652;
+}
+.groups h3 {
+  margin: 0;
+}
+.groups .groupCourse {
+  margin: 0.2rem 0 0.75rem;
+  font-size: 0.95rem;
+}
+.groupNumbers {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+.groupNumbers div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  align-items: baseline;
+}
+.groupNumbers dd {
+  margin: 0;
+  font-weight: 850;
+}
+.groupMeter {
+  display: block;
+  width: 100%;
+  height: 0.9rem;
+  margin-top: 0.65rem;
+  accent-color: var(--forest);
+}
+.groupActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin-top: 0.35rem;
+}
+.groupActions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 44px;
+}
+.readerDirectory {
+  scroll-margin-top: 5.5rem;
 }
 .roster li {
   justify-content: space-between;

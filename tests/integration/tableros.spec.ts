@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { openAccount, grantPilot } from "./helpers/comercial";
-import { addReader } from "./helpers/aula";
+import { addReader, assignSample } from "./helpers/aula";
 
 test("la dirección consulta plazas y grupos; el aula encuentra perfiles por actividad y alias", async ({
   page,
@@ -27,6 +27,17 @@ test("la dirección consulta plazas y grupos; el aula encuentra perfiles por act
   await page.getByRole("button", { name: "Guardar grupo" }).click();
   await expect(page.getByText("Editar grupo Bosque")).toBeVisible();
   await addReader(page, "Ámbar", "fluidez");
+  const groupReport = page.getByRole("link", {
+    name: "Descargar avance de Bosque (CSV)",
+  });
+  const csv = await page.request.get((await groupReport.getAttribute("href"))!);
+  expect(csv.status()).toBe(200);
+  expect(csv.headers()["content-disposition"]).toContain("informe-grupo.csv");
+  expect(await csv.text()).toContain('"Bosque","Lectura","1","0","0","0","0"');
+  expect(await csv.text()).not.toContain("Ámbar");
+  await page.getByRole("link", { name: "Ver lectores de Bosque" }).click();
+  await expect(page).toHaveURL(/grupo=.+#directorio-lectores$/);
+  await expect(page.getByLabel("Filtrar por grupo")).not.toHaveValue("");
   await page.getByLabel("Buscar por alias").fill("ambar");
   await page.getByLabel("Actividad del lector").selectOption("new");
   await expect(
@@ -39,13 +50,28 @@ test("la dirección consulta plazas y grupos; el aula encuentra perfiles por act
   await page
     .getByRole("button", { name: "Quitar filtros y ver el directorio" })
     .click();
+  await assignSample(page, "fluidez", "Grupo completo · Bosque");
+  await expect(
+    page.getByRole("meter", { name: "Avance de Bosque" }),
+  ).toHaveAttribute("max", "1");
+  const withAssignment = await page.request.get(
+    (await groupReport.getAttribute("href"))!,
+  );
+  expect(await withAssignment.text()).toContain(
+    '"Bosque","Lectura","1","1","0","1","0"',
+  );
+  const groupAudit = await new AxeBuilder({ page })
+    .include('ul[aria-label="Avance por grupo"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(groupAudit.violations).toEqual([]);
   await page.getByRole("link", { name: "Ver progreso de Ámbar" }).click();
   await expect(
     page.getByRole("link", { name: "Ruta individual y próxima lectura" }),
   ).toHaveAttribute("href", /\/aula\/ruta\?espacio=.+&perfil=.+/);
   await page.goto(panel);
   await expect(page.getByRole("row", { name: /Bosque Lectura/ })).toContainText(
-    "0 / 0",
+    "0 / 1",
   );
   await expect(page.getByRole("meter",{name:"Ocupación de plazas"})).toHaveAttribute("value", "1");
   await page.getByLabel("Curso del informe").selectOption("Lectura");

@@ -23,6 +23,14 @@ Como referencia de escala, el censo escolar de 2024 registró **3.716.712 matrí
 
 Los precios de catálogo son referencias comerciales públicas. La evidencia de una compra efectivamente pagada por una escuela sigue pendiente. La prueba de diez minutos consiste en pedir al docente que prepare la misma actividad con su recurso habitual y con LeeContigo. Cronometrar ambas preparaciones y pedir que explique qué haría si el estudiante necesitara otra pista. El ahorro de tiempo, la disposición a sustituir material impreso y la utilidad durante fallas de conectividad son tres hipótesis independientes. [Recorrido de LeeContigo](../README.md)
 
+### Referencias para el aula de primaria privada
+
+La IEP BH School SMP incluyó BeeReaders en su documentación para familias de 2022. Es un caso documentado de uso institucional en Perú. La documentación de BeeReaders muestra que el acompañamiento docente incluye revisar actividades y respuestas, además de asignar lecturas. [BH School, metodología escolar de 2022](https://www.bhschool.edu.pe/assets/documentos-de-informaci%C3%B3n-a-los-usuarios-2022.pdf#page=12) · [Reportes de BeeReaders](https://soporte.beeverso.org/preguntasfrecuentes/qu%C3%A9-muestra-secci%C3%B3n-informaci%C3%B3n-general)
+
+Raz-Plus Español separa el espacio de práctica del alumno del panel docente y permite asignar por grupo o lector. Epic ofrece colecciones por grado y registros de lectura para el docente. Estas referencias ayudan a priorizar asignaciones, seguimiento y acciones que le ahorren tiempo al adulto. [Raz-Plus Español](https://www.learninga-z.com/site/products/raz-plus-espanol/overview) · [Recursos docentes de Epic](https://www.getepic.com/learn/get-your-classroom-ready-with-teaching-resources-from-epic/)
+
+LeeContigo incorpora avances por grupo en la Mesa docente, un acceso directo a los perfiles de esa clase y una descarga agregada para coordinación. Se contabilizan actividades asignadas, terminadas, pendientes y para conversar de lectores habilitados. En una próxima demostración, observar cuánto tarda el docente en encontrar un grupo y elegir qué retomar. Medir la utilidad percibida por coordinación al recibir el reporte y contrastarla con el costo del servicio. La evaluación del Plan Lector de Minedu incluye una etapa de monitoreo y evaluación. [Plan Lector de Minedu](https://www.gob.pe/institucion/minedu/normas-legales/1736852-062-2021-)
+
 ## Precio, entrega y captación
 
 El piloto de un aula incluye hasta 25 lectores, ocho actividades de catálogo a lo largo de cuatro semanas, una inducción para el docente y una conversación de cierre. La escuela puede evaluar la propuesta y solicitar información desde la página para colegios. La institución y el equipo acuerdan disponibilidad, condiciones y precio antes del cobro. Una carta de interés, una orden y un pago representan etapas diferentes. [Propuesta para colegios](../app/colegios/page.tsx)

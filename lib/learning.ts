@@ -40,6 +40,26 @@ export type LearningProfile = {
 export function allowsReaderProcessing(profile: LearningProfile) {
   return profile.processingAllowed ?? profile.syntheticDeclaredAt != null;
 }
+
+export function readingGroupProgress(
+  profiles: readonly LearningProfile[],
+  groupId: string,
+) {
+  const progress = { readers: 0, assigned: 0, finished: 0, review: 0 };
+  for (const profile of profiles) {
+    if (
+      profile.groupId !== groupId ||
+      profile.archived ||
+      !allowsReaderProcessing(profile)
+    )
+      continue;
+    progress.readers++;
+    progress.assigned += profile.assigned;
+    progress.finished += profile.finished;
+    progress.review += profile.finished - profile.understood;
+  }
+  return progress;
+}
 export type LearningGroup = {
   id: string;
   name: string;

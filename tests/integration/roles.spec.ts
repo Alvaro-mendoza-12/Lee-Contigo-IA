@@ -48,9 +48,11 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
       }
       const profile=await rpc("familiar","profile",{workspaceId:family,alias:"Lector de prueba",level:"fluidez",synthetic:true,creationId:randomUUID()},"learning");
       const {code}=await rpc("familiar","entry",{workspaceId:family,profileId:profile.id},"learning");
-      console.log(JSON.stringify({school,family,code}));
+      const {id: teacherGroup}=await rpc("centro","group",{workspaceId:school,name:"Grupo del docente",course:"Lectura",responsible:accounts.docente.subject,creationId:randomUUID()},"learning");
+      const {id: otherGroup}=await rpc("centro","group",{workspaceId:school,name:"Otro grupo",course:"Lectura",creationId:randomUUID()},"learning");
+      console.log(JSON.stringify({school,family,code,teacherGroup,otherGroup}));
     } finally { db.close(); }`;
-  const { school, family, code } = JSON.parse(
+  const { school, family, code, teacherGroup, otherGroup } = JSON.parse(
     execFileSync(
       process.execPath,
       ["--input-type=module", "-e", seed, suffix, password],
@@ -205,6 +207,18 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
       );
       expect((await page.request.get("/operacion/informe")).status()).toBe(403);
       if (role === "docente") {
+        const ownGroup = await page.request.get(
+          `/aula/informe?espacio=${school}&grupo=${teacherGroup}`,
+        );
+        expect(ownGroup.status()).toBe(200);
+        expect(await ownGroup.text()).toContain('"Grupo del docente"');
+        expect(
+          (
+            await page.request.get(
+              `/aula/informe?espacio=${school}&grupo=${otherGroup}`,
+            )
+          ).status(),
+        ).toBe(404);
         await page.goto("/operacion");
         await expect(
           page.getByRole("link", { name: "Descargar informe agregado (JSON)" }),

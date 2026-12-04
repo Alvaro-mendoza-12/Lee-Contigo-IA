@@ -20,15 +20,15 @@ export function ReaderDirectory({
   profiles,
   groups,
   space,
-  family,
+  initialGroup = "",
 }: {
   profiles: Omit<LearningProfile, "syntheticDeclaredAt" | "guardianId">[];
   groups: Pick<LearningGroup, "id" | "name" | "course">[];
   space: string;
-  family: boolean;
+  initialGroup?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [group, setGroup] = useState("");
+  const [group, setGroup] = useState(initialGroup);
   const [status, setStatus] = useState("");
   const matches = profiles.filter(
     (p) =>
@@ -45,45 +45,41 @@ export function ReaderDirectory({
                 : p.assigned === 0))),
   );
   return (
-    <>
-      {!family && (
-        <div className={styles.filters}>
-          <label>
-            Buscar por alias
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </label>
-          <label>
-            Filtrar por grupo
-            <select value={group} onChange={(e) => setGroup(e.target.value)}>
-              <option value="">Todos mis grupos</option>
-              {groups.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name} · {g.course}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Actividad del lector
-            <select value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">Todos los lectores</option>
-              <option value="pending">Con tareas pendientes</option>
-              <option value="review">Con respuestas para conversar</option>
-              <option value="new">Sin actividad asignada</option>
-              <option value="archived">Archivados</option>
-            </select>
-          </label>
-        </div>
-      )}
-      {!family && (
-        <p role="status">
-          {matches.length} de {profiles.length} perfiles visibles
-        </p>
-      )}
+    <div id="directorio-lectores" className={styles.readerDirectory}>
+      <div className={styles.filters}>
+        <label>
+          Buscar por alias
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        <label>
+          Filtrar por grupo
+          <select value={group} onChange={(e) => setGroup(e.target.value)}>
+            <option value="">Todos mis grupos</option>
+            {groups.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name} · {g.course}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Actividad del lector
+          <select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Todos los lectores</option>
+            <option value="pending">Con tareas pendientes</option>
+            <option value="review">Con respuestas para conversar</option>
+            <option value="new">Sin actividad asignada</option>
+            <option value="archived">Archivados</option>
+          </select>
+        </label>
+      </div>
+      <p role="status">
+        {matches.length} de {profiles.length} perfiles visibles
+      </p>
       {matches.length ? (
         <ul className={styles.roster}>
           {matches.map((p) => (
@@ -121,6 +117,6 @@ export function ReaderDirectory({
           Quitar filtros y ver el directorio
         </button>
       )}
-    </>
+    </div>
   );
 }

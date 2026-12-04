@@ -99,6 +99,7 @@ export default defineConfig({
             AI_GATEWAY_API_KEY: "",
             VERCEL_OIDC_TOKEN: "",
             OPENROUTER_API_KEYS: "[]",
+            OPENROUTER_API_KEYS_ADDITIONAL: "[]",
             CLOUDFLARE_API_TOKEN: "",
           },
         },

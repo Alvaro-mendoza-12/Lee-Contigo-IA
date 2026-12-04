@@ -5,10 +5,17 @@ import { ReaderDirectory } from "./reader-directory";
 import { ReaderAliasInput } from "./reader-alias-input";
 import { ClassroomOverview } from "./classroom-overview";
 import { randomUUID } from "node:crypto";
-import { BookOpen, UsersRound, NotebookPen } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpen,
+  Download,
+  UsersRound,
+  NotebookPen,
+} from "lucide-react";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import {
   allowsReaderProcessing,
+  readingGroupProgress,
   stages,
   type Dashboard,
   type LibraryMaterial,
@@ -82,6 +89,7 @@ export default async function Classroom({
     perfil?: string;
     material?: string;
     accion?: string;
+    grupo?: string;
   }>;
 }) {
   const query = await searchParams;
@@ -146,6 +154,7 @@ export default async function Classroom({
     (!personal || active.length === 0);
   const schoolSetup =
     data?.kind === "school" && data.active && data.role === "owner";
+  const selectedGroup = data?.groups.find((group) => group.id === query.grupo);
   const openingGroup = schoolSetup && query.accion === "grupo";
   const openingReader = schoolSetup && query.accion === "lector";
   const finished = data?.profiles.reduce((sum, p) => sum + p.finished, 0) ?? 0;
@@ -253,17 +262,58 @@ export default async function Classroom({
                 </p>
               )}
               {data.groups.length > 0 && (
-                <ul className={styles.groups}>
+                <ul className={styles.groups} aria-label="Avance por grupo">
                   {data.groups.map((g) => {
-                    const members = active.filter((p) => p.groupId === g.id);
+                    const progress = readingGroupProgress(active, g.id);
+                    const groupParams = new URLSearchParams({
+                      espacio: space.id,
+                      grupo: g.id,
+                    });
                     return (
                       <li key={g.id}>
-                        <strong>{g.name}</strong> · {g.course} ·{" "}
-                        {members.length}{" "}
-                        {members.length === 1 ? "lector" : "lectores"} ·{" "}
-                        Actividades terminadas:{" "}
-                        {members.reduce((n, p) => n + p.finished, 0)} de{" "}
-                        {members.reduce((n, p) => n + p.assigned, 0)}
+                        <h3>{g.name}</h3>
+                        <p className={styles.groupCourse}>{g.course}</p>
+                        <dl className={styles.groupNumbers}>
+                          <div>
+                            <dt>Lectores habilitados</dt>
+                            <dd>{progress.readers}</dd>
+                          </div>
+                          <div>
+                            <dt>Actividades terminadas</dt>
+                            <dd>
+                              {progress.finished} de {progress.assigned}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>Actividades para conversar</dt>
+                            <dd>{progress.review}</dd>
+                          </div>
+                        </dl>
+                        {progress.assigned > 0 && (
+                          <meter
+                            className={styles.groupMeter}
+                            min={0}
+                            max={progress.assigned}
+                            value={progress.finished}
+                            aria-label={`Avance de ${g.name}`}
+                          />
+                        )}
+                        <div className={styles.groupActions}>
+                          {data.profiles.length > 0 && (
+                            <Link
+                              href={`/aula?${groupParams}#directorio-lectores`}
+                            >
+                              Ver lectores{" "}
+                              <span className="sr-only">de {g.name}</span>
+                              <ArrowRight size={16} aria-hidden="true" />
+                            </Link>
+                          )}
+                          <a href={`/aula/informe?${groupParams}`}>
+                            <Download size={16} aria-hidden="true" /> Descargar
+                            avance
+                            <span className="sr-only"> de {g.name} (CSV)</span>
+                          </a>
+                        </div>
                         {data.active && (
                           <details className={styles.disclosure}>
                             <summary>Editar grupo {g.name}</summary>
@@ -342,7 +392,7 @@ export default async function Classroom({
               )}
               {!family && data.profiles.length > 0 && (
                 <ReaderDirectory
-                  key={space.id}
+                  key={space.id + ":" + (selectedGroup?.id ?? "")}
                   profiles={data.profiles.map(
                     ({
                       id,
@@ -370,7 +420,7 @@ export default async function Classroom({
                     course,
                   }))}
                   space={space.id}
-                  family={family}
+                  initialGroup={selectedGroup?.id}
                 />
               )}
               {data.active && !family && (

@@ -53,6 +53,29 @@ test("an invalid optional pool preserves the configured server credentials", () 
   assert.deepEqual(getOpenRouterKeys({}), []);
 });
 
+test("an additional pool preserves and deduplicates the existing production credentials", () => {
+  const environment = {
+    OPENROUTER_API_KEY: "principal",
+    OPENROUTER_API_KEY_2: "respaldo",
+    OPENROUTER_API_KEYS: '["lote anterior","respaldo"]',
+    OPENROUTER_API_KEYS_ADDITIONAL:
+      '["lote nuevo","principal","lote anterior"]',
+  };
+  assert.deepEqual(getOpenRouterKeys(environment), [
+    "principal",
+    "respaldo",
+    "lote anterior",
+    "lote nuevo",
+  ]);
+  assert.deepEqual(
+    getOpenRouterKeys({
+      ...environment,
+      OPENROUTER_API_KEYS_ADDITIONAL: "invalid",
+    }),
+    ["principal", "respaldo", "lote anterior"],
+  );
+});
+
 test("OpenRouter permits only free models and does not rotate account rate limits", () => {
   assert.ok(
     getFreeOpenRouterModels().every(
