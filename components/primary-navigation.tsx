@@ -50,7 +50,9 @@ export function PrimaryNavigation() {
   const path = usePathname();
   const within = (route: string) =>
     path === route || path.startsWith(route + "/");
-  const stories = ["/biblioteca", "/leer", "/practicar"].some(within);
+  const stories = ["/biblioteca", "/leer", "/practicar", "/herramientas"].some(
+    within,
+  );
   const account = useSyncExternalStore(subscribe, accountContext, () => null);
   const student = account === "student";
   const inPanel = ["/aula", "/panel"].some(within);

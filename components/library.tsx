@@ -10,6 +10,7 @@ import {
   HeartHandshake,
   Leaf,
   Sparkles,
+  Timer,
   Users,
 } from "lucide-react";
 import { storyCategories, type Level } from "@/lib/story-metadata";
@@ -183,14 +184,30 @@ export function Library({
           </Link>
         ) : (
           <Link className="home-destination" href="/aprender">
-            <Compass aria-hidden="true" />
+            <Compass
+              className="home-destination-icon"
+              size={28}
+              aria-hidden="true"
+            />
             <span>
               <strong>Mi camino</strong>
               <small>Mis actividades y logros</small>
             </span>
-            <ArrowRight aria-hidden="true" />
+            <ArrowRight size={22} aria-hidden="true" />
           </Link>
         )}
+        <Link className="home-destination" href="/herramientas">
+          <Timer
+            className="home-destination-icon"
+            size={28}
+            aria-hidden="true"
+          />
+          <span>
+            <strong>Herramientas</strong>
+            <small>Tiempo y preguntas de lectura</small>
+          </span>
+          <ArrowRight size={22} aria-hidden="true" />
+        </Link>
       </div>
 
       <details className={styles.trail}>

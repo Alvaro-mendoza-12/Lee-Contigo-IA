@@ -97,6 +97,11 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
     await expect(
       trail.getByRole("link", { name: title, exact: true }),
     ).toHaveCount(0);
+    await trail.getByRole("link", { name: "Herramientas de lectura" }).click();
+    await expect(
+      child.getByRole("heading", { name: "Tiempo para leer" }),
+    ).toBeVisible();
+    await expect(child.locator('[data-reading-kind="student"]')).toBeVisible();
   } finally {
     await studentContext.close();
   }

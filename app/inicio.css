@@ -82,7 +82,7 @@
 
 .inicio-page .home-destinations {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: clamp(12px, 2vw, 24px);
   margin-block: clamp(20px, 3vw, 32px);
 }
@@ -111,6 +111,22 @@
   border-color: #a6cfca;
   background: #e4f5f2;
   box-shadow: 0 4px 0 #a6cfca;
+}
+
+.inicio-page .home-destination:nth-child(4) {
+  border-color: #d9b6a6;
+  background: #faece2;
+  box-shadow: 0 4px 0 #d9b6a6;
+}
+
+@media (max-width: 1120px) {
+  .inicio-page .home-destinations {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 555px) {
+  .inicio-page .home-destinations { grid-template-columns: minmax(0, 1fr); }
 }
 
 .inicio-page .home-destination > span {

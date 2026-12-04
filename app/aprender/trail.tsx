@@ -316,6 +316,9 @@ export function ReaderTrail({
         <Link className={styles.explore} href="/crear">
           Inventar un cuento en tres escenas <ArrowRight aria-hidden="true" />
         </Link>
+        <Link className={styles.explore} href="/herramientas">
+          Herramientas de lectura <ArrowRight aria-hidden="true" />
+        </Link>
       </div>
     </section>
   );

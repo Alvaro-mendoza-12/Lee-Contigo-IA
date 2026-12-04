@@ -3,14 +3,14 @@ import AxeBuilder from "@axe-core/playwright";
 import { storiesForShelf } from "../../lib/stories";
 import { coverLinks } from "./helpers/library";
 
-test("los tres destinos del inicio funcionan y Cuentos enfoca la biblioteca", async ({
+test("los destinos del inicio funcionan y Cuentos enfoca la biblioteca", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/biblioteca");
   const destinations = page.getByRole("group", { name: "¿Qué quieres hacer?" });
-  await expect(destinations.getByRole("link")).toHaveCount(3);
+  await expect(destinations.getByRole("link")).toHaveCount(4);
   await expect(page.getByRole("radio")).toHaveCount(0);
   await page.getByText("Mi recorrido de biblioteca", { exact: true }).click();
   await expect(page.locator("[data-slot='barra-xp']")).toContainText("Nivel 5");
@@ -33,6 +33,8 @@ test("los tres destinos del inicio funcionan y Cuentos enfoca la biblioteca", as
   await expect(
     page.getByRole("contentinfo").getByRole("link", { name: "Planes" }),
   ).toHaveAttribute("href", "/planes");
+  await page.getByRole("link", { name: "Herramientas de lectura" }).click();
+  await expect(page).toHaveURL(/\/herramientas$/);
   expect(errors).toEqual([]);
 });
 
@@ -44,6 +46,7 @@ test("el menú resalta solo la sección actual, también al volver y dentro del 
     ["/biblioteca", "Cuentos"],
     ["/crear", "Crear"],
     ["/acompanar", "Acompañar"],
+    ["/herramientas", "Cuentos"],
     ["/leer/luz-del-bosque?nivel=paso", "Cuentos"],
     ["/practicar/luz-del-bosque?nivel=paso", "Cuentos"],
   ]) {
@@ -85,7 +88,7 @@ for (const [width, height] of [
     const destinations = page.getByRole("group", {
       name: "¿Qué quieres hacer?",
     });
-    for (const name of ["Cuentos", "Crear", "Acompañar"]) {
+    for (const name of ["Cuentos", "Crear", "Acompañar", /^Herramientas\b/]) {
       const link = destinations.getByRole("link", { name, exact: true });
       await expect(link).toBeVisible();
       const box = (await link.boundingBox())!;

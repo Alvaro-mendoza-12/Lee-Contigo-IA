@@ -33,7 +33,7 @@ test("recuerda que el lector apagó el giro de páginas", async ({ page }) => {
   await expect(page.getByLabel("Animar páginas")).not.toBeChecked();
 });
 
-test("Seguir leyendo mantiene tres destinos y permite volver al inicio", async ({
+test("Seguir leyendo conserva las herramientas y permite volver al inicio", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
@@ -41,7 +41,9 @@ test("Seguir leyendo mantiene tres destinos y permite volver al inicio", async (
   await page.getByRole("button", { name: "Página siguiente" }).click();
   await page.goto("/biblioteca");
   const destinations = page.getByRole("group", { name: "¿Qué quieres hacer?" });
-  await expect(destinations.getByRole("link")).toHaveCount(3);
+  await expect(
+    destinations.getByRole("link", { name: /^Herramientas\b/ }),
+  ).toBeVisible();
   await destinations
     .getByRole("link", { name: "Seguir leyendo El puente de las ardillas" })
     .click();

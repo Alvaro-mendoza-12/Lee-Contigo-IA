@@ -84,6 +84,14 @@ Si falla el ensayo, los procesos previos siguen atendiendo. Si falla el corte, e
 
 ## Secretos y migración a alojamiento comercial
 
+### Rotar la credencial de OpenRouter
+
+1. Revoca las claves comprometidas en OpenRouter y genera una clave dedicada de LeeContigo. [Claves de OpenRouter](https://openrouter.ai/settings/keys)
+2. Guarda la nueva clave como secreto de servidor `OPENROUTER_API_KEY` para Production en el proyecto `novvin/lee-contigo-ia`. Retira las entradas antiguas de `OPENROUTER_API_KEY_N` y `OPENROUTER_API_KEYS` que hayan sido revocadas. Evita copiar el valor a archivos versionados, tickets o registros. [Secretos en Vercel](https://vercel.com/docs/environment-variables/sensitive-environment-variables)
+3. Despliega de nuevo y comprueba la ruta de IA con una sesión adulta y contenido ficticio. Registra el resultado sin incluir la clave ni el contenido de la solicitud. Las claves adicionales comparten los límites de la cuenta. El respaldo de OpenRouter admite solo modelos gratuitos. [Límites de OpenRouter](https://openrouter.ai/docs/api_reference/limits)
+
+### Secretos de infraestructura
+
 La cuenta de servicio tiene acceso a sus volúmenes y env privados. Revisa modo 0600 de los archivos de secretos y 0700 de su carpeta. En el diseño actual el grupo Docker tiene control operativo amplio del host; limita y revisa su pertenencia. Los procesos web, cuentas y puente se ejecutan sin privilegios de root y con sistema de archivos de solo lectura salvo sus montajes imprescindibles. El puente usa la clave del servicio únicamente en el host. Mantén el token compartido fuera de Vercel, telemetría, tickets y repositorio. Una rotación exige actualizar coordinadamente cuentas, web privada y puente; valida el camino privado y OIDC con una sesión sintética. Ante compromiso, verifica también los permisos del proyecto Vercel y del nodo dedicado.
 
 Para una migración comercial, el titular selecciona alojamiento autorizado con volumen persistente, ubicación y condiciones adecuadas. Acuerda responsable, retención, destino independiente, custodia y conectividad antes de copiar información. Vercel documenta Hobby para uso personal no comercial; la titularidad de un alias público no acredita un plan comercial. El operador compara requisitos, exporta el mismo SHA y lockfile, prepara las variables privadas y realiza un ensayo cifrado en destino sin red. Compara contenido y mide duración antes de reservar el corte. La fase final usa congelación de escrituras, copia definitiva, migración y reversión coordinada como en el entorno beta. Las contrataciones, cambios de facturación y apertura de tráfico comercial requieren autorización del titular. [Condiciones de Hobby](https://vercel.com/docs/plans/hobby)

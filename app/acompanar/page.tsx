@@ -119,6 +119,9 @@ export default async function Guide({
             <a className={s.textLink} href="#leer-juntos">
               Preparar una actividad <ArrowRight aria-hidden="true" size={16} />
             </a>
+            <Link className={s.textLink} href="/herramientas">
+              Herramientas de lectura <ArrowRight aria-hidden="true" size={16} />
+            </Link>
           </div>
         </div>
         <div className={s.art}>
