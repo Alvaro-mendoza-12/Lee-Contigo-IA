@@ -3,6 +3,10 @@ import {
   skillNames,
   stageSkills,
 } from "../servidor-cuentas/pathway-catalog.mjs";
+import {
+  firstTry,
+  practiceMode,
+} from "../servidor-cuentas/pathway-evidence.mjs";
 import type { Stage } from "./learning";
 import type { Skill, Support } from "./weekly-plan";
 
@@ -45,7 +49,7 @@ const limaDay = new Intl.DateTimeFormat("es-PE", {
   timeZone: "America/Lima",
 });
 
-const teaching = {
+export const teaching = {
   sonidos: {
     cue: "Pronuncien dos palabras en voz alta y marquen con una palmada su primera sílaba.",
     check:
@@ -131,22 +135,12 @@ export function individualPath(report: PathReport) {
       if (distinct.size === 3) break;
     }
     const recent = [...distinct.values()];
-    const alone = recent.filter(
-      ({ result }) => result.understood && result.attempts === 1,
-    ).length;
+    const alone = recent.filter(({ result }) => firstTry(result)).length;
     const withHint = recent.filter(
       ({ result }) => result.understood && result.attempts > 1,
     ).length;
     const review = recent.length - alone - withHint;
-    const latestTwo = recent.slice(0, 2);
-    const firstTry = ({ result }: RecentAnswer) =>
-      result.understood && result.attempts === 1;
-    const mode: Mode =
-      latestTwo.length === 2 && latestTwo.every((answer) => !firstTry(answer))
-        ? "modelo"
-        : latestTwo.length === 2 && latestTwo.every(firstTry)
-          ? "reto"
-          : "practica";
+    const mode: Mode = practiceMode(recent.map(({ result }) => result));
     return {
       skill,
       recent,

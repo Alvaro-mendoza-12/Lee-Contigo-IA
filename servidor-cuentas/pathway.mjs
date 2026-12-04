@@ -1,6 +1,7 @@
 import { IdentityError } from "./store.mjs";
 import { readingWeek, initializeObservedMinutes } from "./weekly-reading.mjs";
 import { interests, stageSkills } from "./pathway-catalog.mjs";
+import { evidenceWindow } from "./pathway-evidence.mjs";
 
 export function initializePathway(db) {
   initializeObservedMinutes(db);
@@ -38,7 +39,7 @@ export function pathwayReport(db, profile, workspaceId, now, editable) {
       `SELECT c.activity_key AS key,t.completed_at AS completedAt,t.attempts,t.understood ${base}
     AND c.activity_key IS NOT NULL AND t.completed_at BETWEEN ? AND ? ORDER BY t.completed_at DESC,t.rowid DESC`,
     )
-    .all(profile.id, workspaceId, now - 28 * 86400000, now);
+    .all(profile.id, workspaceId, now - evidenceWindow, now);
   const assigned = db
     .prepare(
       `SELECT DISTINCT c.activity_key AS key ${base} AND c.activity_key IS NOT NULL`,

@@ -28,6 +28,10 @@ En **Plan y avance semanal**, abre **Asignar una práctica del taller**. Elige e
 
 ## Organizar la próxima sesión
 
+En **Aula → Lectores y grupos → Ver habilidades**, el resumen indica cuántos lectores de cada etapa necesitaron apoyo, tuvieron resultados variados, respondieron dos veces al primer intento o quedan por observar. Usa las dos actividades distintas más recientes de los últimos 28 días. Abre **Elegir ejercicio**, revisa la lectura y confirma **Asignar al grupo**. Solo se añade al perfil habilitado que está en la etapa del ejercicio y todavía no lo tiene.
+
+En el mismo resumen, **Escritura, ortografía y resolución de problemas** muestra la última observación del adulto por lector y habilidad durante cuatro semanas. Desde ahí puedes revisar y asignar un taller. El estado de finalización del taller se consulta junto al título.
+
 La **Mesa docente** cuenta grupos, tareas pendientes y lectores con respuestas para conversar. Busca por alias o filtra por grupo y actividad. Abre **Ver progreso** para revisar la respuesta y la ruta individual antes de preparar refuerzo. Desde la ruta se puede revisar una actividad editorial y asignarla al lector o a su grupo. El taller de borradores permite comprobar la pregunta, la pista y la clave antes de confirmar una propuesta generada. [Ensayar una decisión de acompañamiento](https://lee-contigo-ia-tau.vercel.app/muestra/ruta)
 
 ## Si cambia la persona a cargo

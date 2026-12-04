@@ -14,6 +14,7 @@ import {
   initializeParentConsent,
 } from "./parent-consent.mjs";
 import { initializeSchoolConsent } from "./school-consent.mjs";
+import { groupPathway } from "./group-pathway.mjs";
 import {
   assignWorkshop,
   initializeWorkshopAssignments,
@@ -323,7 +324,54 @@ export function createLearning(
         if (!groups.some((g) => g.id === id)) fail(404, "not_found");
         return id;
       };
+      const groupFromInput = () => {
+        if (!school) fail(403, "forbidden");
+        const id = text(input.groupId, 64);
+        const group = groups.find((item) => item.id === id);
+        if (!group) fail(404, "not_found");
+        return group;
+      };
+      const groupReaders = (id) =>
+        profiles.filter(
+          (reader) =>
+            reader.groupId === id &&
+            !reader.archived &&
+            allowsProcessing(reader),
+        );
+      if (operation === "group-path-report") {
+        const group = groupFromInput();
+        return groupPathway(
+          db,
+          group,
+          groupReaders(group.id),
+          ws,
+          now(),
+          access.active,
+        );
+      }
+      const catalogForAssignment = (key) => {
+        const item = pathwayCatalog.find((entry) => entry.key === key);
+        if (
+          !item ||
+          db
+            .prepare(
+              "SELECT 1 FROM reading_path_withdrawals WHERE workspace_id=? AND activity_key=?",
+            )
+            .get(ws, item.key)
+        )
+          fail(404, "not_found");
+        return item;
+      };
       let catalogEntry;
+      const fromGroupPath = operation === "group-path-assign";
+      if (fromGroupPath) {
+        const group = groupFromInput();
+        if (!access.active) fail(403, "license_inactive");
+        if (input.rights !== true) fail(400, "rights_required");
+        catalogEntry = catalogForAssignment(input.activityKey);
+        input = { ...catalogEntry, groupId: group.id, rights: true };
+        operation = "assign";
+      }
       if (["path-report", "path-save", "path-assign"].includes(operation)) {
         const profile = getProfile();
         if (profile.parentConsent || profile.schoolReader)
@@ -351,18 +399,7 @@ export function createLearning(
           fail(400, "invalid_input");
         if (input.target === "group" && (!school || !profile.groupId))
           fail(403, "forbidden");
-        catalogEntry = pathwayCatalog.find(
-          (entry) => entry.key === input.activityKey,
-        );
-        if (
-          !catalogEntry ||
-          db
-            .prepare(
-              "SELECT 1 FROM reading_path_withdrawals WHERE workspace_id=? AND activity_key=?",
-            )
-            .get(ws, catalogEntry.key)
-        )
-          fail(404, "not_found");
+        catalogEntry = catalogForAssignment(input.activityKey);
         // The server owns the original passage and answer. Ignore any content from the client.
         input = {
           ...catalogEntry,
@@ -421,47 +458,62 @@ export function createLearning(
         );
         if (operation === "weekly-save") return report;
         const group = groups.find(({ id }) => id === profile.groupId);
-        const readers = group && profiles.filter((reader) =>
-          reader.groupId === group.id && !reader.archived && allowsProcessing(reader),
-        );
+        const readers = group && groupReaders(group.id);
         return {
           ...report,
           workshopAssignments: allowsProcessing(profile)
             ? workshopAssignments(db, profile.id)
             : [],
-          workshopGroup: group && readers && access.active
-            ? {
-                id: group.id,
-                name: group.name,
-                progress: workshopGroupProgress(db, readers),
-              }
-            : null,
+          workshopGroup:
+            group && readers && access.active
+              ? {
+                  id: group.id,
+                  name: group.name,
+                  progress: workshopGroupProgress(db, readers),
+                }
+              : null,
         };
       }
-      if (operation === "workshop-assign") {
-        const profile = getProfile();
-        requireProcessing(profile);
-        if (!access.active || profile.archived) fail(403, "read_only");
-        if (
-          !["primera", "nuevo"].includes(input.variant) ||
-          !["profile", "group"].includes(input.target)
-        )
+      if (
+        operation === "workshop-assign" ||
+        operation === "group-workshop-assign"
+      ) {
+        if (!access.active) fail(403, "read_only");
+        const stage = level(input.stage);
+        if (!["primera", "nuevo"].includes(input.variant))
           fail(400, "invalid_input");
-        if (profile.level !== level(input.stage))
-          fail(409, "workshop_scope_changed");
-        let targets = [profile];
-        if (input.target === "group") {
-          if (!school || !profile.groupId) fail(403, "forbidden");
-          if (profile.groupId !== input.groupId)
-            fail(409, "workshop_scope_changed");
-          ownGroup(profile.groupId);
-          targets = profiles.filter((reader) =>
-            reader.groupId === profile.groupId && !reader.archived && allowsProcessing(reader),
+        let targets;
+        if (operation === "group-workshop-assign") {
+          const group = groupFromInput();
+          if (input.rights !== true) fail(400, "rights_required");
+          targets = groupReaders(group.id).filter(
+            (reader) => reader.level === stage,
           );
+        } else {
+          const profile = getProfile();
+          requireProcessing(profile);
+          if (profile.archived) fail(403, "read_only");
+          if (!["profile", "group"].includes(input.target))
+            fail(400, "invalid_input");
+          if (profile.level !== stage) fail(409, "workshop_scope_changed");
+          targets = [profile];
+          if (input.target === "group") {
+            if (!school || !profile.groupId) fail(403, "forbidden");
+            if (profile.groupId !== input.groupId)
+              fail(409, "workshop_scope_changed");
+            ownGroup(profile.groupId);
+            targets = groupReaders(profile.groupId);
+          }
         }
+        if (!targets.length) fail(409, "empty_target");
         const at = now();
         const assigned = assignWorkshop(
-          db, targets, profile.level, input.variant, at, randomUUID,
+          db,
+          targets,
+          stage,
+          input.variant,
+          at,
+          randomUUID,
         );
         reserveAssignments(db, ws, access.kind, access, at, assigned);
         return { assigned };
@@ -760,12 +812,16 @@ export function createLearning(
       if (input.rights !== true) fail(400, "rights_required");
       const groupId = input.groupId ? ownGroup(input.groupId) : null;
       if (groupId && input.profileId) fail(400, "invalid_input");
-      const targets =
+      let targets =
         operation === "save-material"
           ? []
           : groupId
             ? profiles.filter((p) => p.groupId === groupId && !p.archived)
             : [getProfile()].filter((p) => !p.archived);
+      if (fromGroupPath)
+        targets = targets.filter((reader) =>
+          reader.level === catalogEntry.level && allowsProcessing(reader),
+        );
       if (!targets.length && operation !== "save-material")
         fail(409, "empty_target");
       for (const profile of targets) requireProcessing(profile);

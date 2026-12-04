@@ -15,6 +15,8 @@ import {
   stageSkills,
 } from "../servidor-cuentas/pathway-catalog.mjs";
 import { individualPath, type PathReport } from "../lib/reader-path.ts";
+import type { GroupReadingReport } from "../lib/group-pathway.ts";
+import { readingWeek } from "../servidor-cuentas/weekly-reading.mjs";
 
 function school(t: TestContext) {
   const db = new DatabaseSync(":memory:");
@@ -123,6 +125,7 @@ function school(t: TestContext) {
     run,
     call,
     report,
+    groupId,
     profileId,
     profile2,
     assign,
@@ -133,6 +136,61 @@ function school(t: TestContext) {
     },
   };
 }
+test("el resumen de grupo cuenta lectores por habilidad y permite asignar solo a su etapa", (t) => {
+  const { db, groupId, profileId, profile2, call, assign, token, student, advance } = school(t);
+  const report = () => call("teacher", "group-path-report", { groupId }) as unknown as GroupReadingReport;
+  const add = (alias: string, level: string) => call("teacher", "profile", {
+    groupId, alias, level, synthetic: true,
+  }).id;
+  const otherStage = add("Lino", "inicial");
+  const archived = add("Pasto", "fluidez");
+  call("teacher", "archive", { profileId: archived });
+  const hidden = call("owner", "group", { name: "Grupo fuera de alcance", course: "Lectura" }).id;
+  assert.throws(() => call("teacher", "group-path-report", { groupId: hidden }), { status: 404 });
+  assert.throws(() => call("teacher", "group-path-assign", { groupId: hidden, activityKey: "tinta-grabado", rights: true }), { status: 404 });
+  assert.throws(() => call("teacher", "group-workshop-assign", { groupId: hidden, stage: "fluidez", variant: "nuevo", rights: true }), { status: 404 });
+  const first = report().stages.find(({ stage }) => stage === "fluidez")!;
+  assert.equal(first.readers, 2);
+  assert.ok(!JSON.stringify(report()).includes("Nube"));
+  for (const key of ["tinta-grabado", "papel-con-tiza"]) {
+    assign(key);
+    const item = pathwayCatalog.find((entry) => entry.key === key)!;
+    const { id: taskId } = student(token, "student-work").activity;
+    student(token, "submit", { taskId, revision: 0, choice: (item.correct + 1) % 3 });
+    student(token, "submit", { taskId, revision: 1, choice: item.correct });
+  }
+  call("teacher", "weekly-save", {
+    profileId, weekId: readingWeek(Date.UTC(2026, 5, 10, 15)).id,
+    part: "observation", skill: "escritura", support: "juntos",
+  });
+  const fluency = () => report().stages.find(({ stage }) => stage === "fluidez")!;
+  assert.equal(fluency().skills[0].skill, "vocabulario");
+  assert.equal(fluency().skills[0].modelo, 1);
+  assert.equal(fluency().skills[0].insufficient, 1);
+  assert.equal(fluency().observations.find(({ skill }) => skill === "escritura")?.juntos, 1);
+  const assignGroup = (rights: boolean) => call("teacher", "group-path-assign", {
+    groupId, activityKey: "tinta-grabado", rights, profileId: otherStage, correct: 99,
+  });
+  assert.throws(() => assignGroup(false), /rights_required/);
+  assert.equal(assignGroup(true).assigned, 1);
+  assert.equal(assignGroup(true).assigned, 0);
+  assert.equal(fluency().skills[0].activities.find(({ key }) => key === "tinta-grabado")?.assigned, 2);
+  const tasks = db.prepare("SELECT profile_id FROM learning_tasks WHERE profile_id IN (?,?)").all(otherStage, archived);
+  assert.deepEqual(tasks, []);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM learning_tasks WHERE profile_id=?").get(profile2)?.n, 1);
+  const sendWorkshop = () => call("teacher", "group-workshop-assign", { groupId, stage: "fluidez", variant: "nuevo", rights: true });
+  db.exec("UPDATE weekly_workspace_usage SET assigned=149 WHERE workspace_id='club'");
+  assert.throws(sendWorkshop, /assignment_quota/);
+  assert.deepEqual(fluency().workshops, []);
+  db.exec("UPDATE weekly_workspace_usage SET assigned=3 WHERE workspace_id='club'");
+  assert.equal(sendWorkshop().assigned, 2);
+  assert.equal(sendWorkshop().assigned, 0);
+  assert.equal(fluency().workshops[0].assigned, 2);
+  advance(29);
+  assert.equal(fluency().skills.find(({ skill }) => skill === "vocabulario")?.insufficient, 2);
+  assert.equal(fluency().observations.find(({ skill }) => skill === "escritura")?.insufficient, 2);
+});
+
 test("el interés decide entre dos prácticas posibles y el objetivo adulto puede cambiar esa elección", (t) => {
   const { run, report } = school(t);
   for (const [interest, expected] of [

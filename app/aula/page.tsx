@@ -299,6 +299,9 @@ export default async function Classroom({
                           />
                         )}
                         <div className={styles.groupActions}>
+                          <Link href={`/aula/grupo?${groupParams}`} prefetch={false}>
+                            Ver habilidades<span className="sr-only"> de {g.name}</span>
+                          </Link>
                           {data.profiles.length > 0 && (
                             <Link
                               href={`/aula?${groupParams}#directorio-lectores`}
