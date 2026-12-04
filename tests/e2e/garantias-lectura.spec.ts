@@ -6,9 +6,8 @@ import { getStory, stories } from "../../lib/stories";
 
 const xp = (page: Page) =>
   page.evaluate(
-    () =>
-      JSON.parse(localStorage.getItem("lee-contigo-progreso") ?? '{"xp":0}')
-        .xp as number,
+    (key) => JSON.parse(localStorage.getItem(key) ?? '{"xp":0}').xp as number,
+    "lee-contigo-progreso:" + process.env.LEECONTIGO_E2E_SCOPE,
   );
 
 async function leerHastaElFinal(page: Page) {
@@ -81,7 +80,7 @@ test("G4 · el +30 solo se gana al llegar al final del cuento", async ({
   await leerHastaElFinal(page);
   await pensar.click();
   await expect(page).toHaveURL(/\/practicar\/luz-del-bosque/);
-  expect(await xp(page)).toBe(antes + 30);
+  await expect.poll(() => xp(page)).toBe(antes + 30);
 });
 
 test("G5 · letra mínima de 16 px y sin scroll horizontal a 320 px", async ({

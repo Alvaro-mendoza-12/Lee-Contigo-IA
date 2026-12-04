@@ -1,0 +1,279 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { openAccounts } from "../servidor-cuentas/store.mjs";
+
+const password = "Una contraseña de pruebas locales";
+async function fixture(t: import("node:test").TestContext) {
+  const dir = await mkdtemp(path.join(tmpdir(), "lectura-alta-")),
+    file = path.join(dir, "qa.sqlite");
+  let clock = Date.UTC(2026, 10, 1);
+  const service = openAccounts(file, () => clock, null);
+  t.after(async () => {
+    service.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const direct = (email: string, kind = "family", extra = {}) =>
+    service.execute("register", {
+      email,
+      password,
+      adult: true,
+      kind,
+      workspaceName: kind === "family" ? "Mis lecturas" : "Academia ficticia",
+      ...(kind === "school" ? { institutionType: "academy" } : {}),
+      ...extra,
+    });
+  const invited = (email: string) =>
+    service.execute("register", {
+      email,
+      password,
+      adult: true,
+      inviteCode: service.issue("invite", email),
+    });
+  const query = (sessionToken: string, operation: string, input = {}) =>
+    service.execute("workspace", { sessionToken, operation, input });
+  return {
+    file,
+    service,
+    direct,
+    invited,
+    query,
+    advance: (ms: number) => (clock += ms),
+  };
+}
+
+test("alta abierta transaccional, espacio aislado, plan inicial y verificación sin SMTP", async (t) => {
+  const { service, direct, query, advance } = await fixture(t);
+  const family = await direct("familia@example.invalid"),
+    school = await direct("academia@example.invalid", "school");
+  for (const [actor, kind] of [
+    [family, "family"],
+    [school, "school"],
+  ] as const) {
+    const { operator, workspaces } = await query(
+      actor.sessionToken,
+      "destinations",
+    );
+    assert.equal(operator, false);
+    assert.equal(workspaces.length, 1);
+    assert.equal(workspaces[0].role, "owner");
+    assert.equal(workspaces[0].kind, kind);
+    assert.equal(workspaces[0].status, "active");
+    const settings = await query(actor.sessionToken, "account-settings");
+    assert.equal(settings.mailboxVerified, 0);
+    assert.equal(
+      settings.institutionType,
+      kind === "school" ? "academy" : null,
+    );
+  }
+  await assert.rejects(direct("academia@example.invalid", "school"), {
+    status: 409,
+  });
+  await assert.rejects(
+    direct("menor@example.invalid", "family", { adult: false }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    direct("rol@example.invalid", "family", { role: "teacher" }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    direct("sin-nombre@example.invalid", "family", { workspaceName: " " }),
+    { status: 400 },
+  );
+  const id = (await query(school.sessionToken, "destinations")).workspaces[0]
+    .id;
+  await assert.rejects(
+    query(family.sessionToken, "summary", { workspaceId: id }),
+    { status: 403 },
+  );
+  const proof = service.issueMailboxProof("academia@example.invalid");
+  await assert.rejects(
+    query(family.sessionToken, "confirm-mailbox", { code: proof }),
+    { status: 400 },
+  );
+  advance(15 * 60000);
+  await assert.rejects(
+    query(school.sessionToken, "confirm-mailbox", { code: proof }),
+    { status: 400 },
+  );
+  const valid = service.issueMailboxProof("academia@example.invalid");
+  await query(school.sessionToken, "confirm-mailbox", { code: valid });
+  await assert.rejects(
+    query(school.sessionToken, "confirm-mailbox", { code: valid }),
+    { status: 400 },
+  );
+  assert.equal(
+    (await query(school.sessionToken, "account-settings")).mailboxVerified,
+    1,
+  );
+  assert.match(
+    service.issue("recover", "academia@example.invalid"),
+    /^[\w-]{43}$/,
+  );
+});
+
+test("un buzón ocupado antes del alta conserva su invitación entrante y recibe una cuenta limpia tras verificación asistida", async (t) => {
+  const { direct, invited, query, service, file } = await fixture(t);
+  const teacherEmail = "destinatario@example.invalid";
+  const admin = await invited("colegio@example.invalid");
+  const { workspaceId } = await query(admin.sessionToken, "create", {
+    name: "Colegio",
+    kind: "school",
+  });
+  service.grantPilot({
+    workspaceId,
+    days: 7,
+    seats: 25,
+    reference: "QA-ALTA",
+    operator: "QA",
+  });
+  const invitation = await query(admin.sessionToken, "invite", {
+    workspaceId,
+    role: "teacher",
+    email: teacherEmail,
+  });
+  const previous = await direct(teacherEmail);
+  const original = (await query(previous.sessionToken, "destinations"))
+    .workspaces[0];
+  await assert.rejects(
+    query(previous.sessionToken, "accept", { code: invitation.code }),
+    { status: 403 },
+  );
+  await assert.rejects(
+    query(previous.sessionToken, "confirm-mailbox", { code: invitation.code }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    service.execute("register", {
+      email: teacherEmail,
+      password,
+      adult: true,
+      inviteCode: invitation.code,
+    }),
+    { status: 400 },
+  );
+  assert.throws(() => service.issue("recover", teacherEmail), { status: 403 });
+  assert.throws(() => service.setOperator(teacherEmail, true, "QA"), {
+    status: 403,
+  });
+  const unused = service.issueMailboxProof(teacherEmail);
+  service.reclaimUnverified({ email: teacherEmail, operator: "SOPORTE-QA" });
+  await assert.rejects(query(previous.sessionToken, "account-settings"), {
+    status: 401,
+  });
+  const actual = await direct(teacherEmail),
+    again = (await query(actual.sessionToken, "destinations")).workspaces[0];
+  assert.notEqual(actual.subject, previous.subject);
+  assert.notEqual(again.id, original.id);
+  await assert.rejects(
+    query(actual.sessionToken, "confirm-mailbox", { code: unused }),
+    { status: 400 },
+  );
+  await assert.rejects(
+    query(actual.sessionToken, "summary", { workspaceId: original.id }),
+    { status: 403 },
+  );
+  const confirmed = service.issueMailboxProof(teacherEmail);
+  await query(actual.sessionToken, "confirm-mailbox", { code: confirmed });
+  await query(actual.sessionToken, "accept", { code: invitation.code });
+  assert.equal(
+    (await query(actual.sessionToken, "summary", { workspaceId })).workspace
+      .role,
+    "teacher",
+  );
+  assert.throws(
+    () =>
+      service.reclaimUnverified({
+        email: teacherEmail,
+        operator: "SOPORTE-QA",
+      }),
+    { status: 409 },
+  );
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    assert.equal(
+      db.prepare("SELECT suspended FROM workspaces WHERE id=?").get(original.id)
+        ?.suspended,
+      1,
+    );
+    assert.equal(
+      db
+        .prepare("SELECT COUNT(*) n FROM accounts WHERE id=?")
+        .get(previous.subject)?.n,
+      1,
+    );
+  } finally {
+    db.close();
+  }
+});
+
+test("el límite global de altas abiertas persiste al reiniciar sin bloquear un login legítimo", async (t) => {
+  const { service, direct, file } = await fixture(t);
+  await direct("existente@example.invalid");
+  const db = new DatabaseSync(file);
+  try {
+    db.prepare(
+      "UPDATE rate_limits SET attempts=12 WHERE bucket='open-register'",
+    ).run();
+  } finally {
+    db.close();
+  }
+  const other = openAccounts(file, () => Date.UTC(2026, 10, 1), null);
+  try {
+    await assert.rejects(
+      other.execute("register", {
+        email: "otra@example.invalid",
+        password,
+        adult: true,
+        kind: "family",
+        workspaceName: "Otra",
+      }),
+      { status: 429 },
+    );
+    assert.ok(
+      (
+        await service.execute("login", {
+          email: "existente@example.invalid",
+          password,
+        })
+      ).subject,
+    );
+  } finally {
+    other.close();
+  }
+});
+
+test("la clave privada de una cuenta pendiente permite recuperación asistida sin perder su espacio", async (t) => {
+  const { service, direct, query } = await fixture(t);
+  const email = "respaldo@example.invalid",
+    actor = await direct(email),
+    changed = "Contraseña distinta de ensayo";
+  const initial = (await query(actor.sessionToken, "destinations"))
+    .workspaces[0].id;
+  const copy1 = await query(actor.sessionToken, "issue-recovery-key"),
+    copy2 = await query(actor.sessionToken, "issue-recovery-key");
+  assert.throws(() => service.recoverWithKey({ email, key: copy1.key }), {
+    status: 400,
+  });
+  const code = service.recoverWithKey({ email, key: copy2.key });
+  assert.throws(() => service.recoverWithKey({ email, key: copy2.key }), {
+    status: 400,
+  });
+  await service.execute("recover", {
+    email,
+    password: changed,
+    recoveryCode: code,
+  });
+  await assert.rejects(query(actor.sessionToken, "account-settings"), {
+    status: 401,
+  });
+  const session = await service.execute("login", { email, password: changed });
+  assert.equal(
+    (await query(session.sessionToken, "destinations")).workspaces[0].id,
+    initial,
+  );
+});

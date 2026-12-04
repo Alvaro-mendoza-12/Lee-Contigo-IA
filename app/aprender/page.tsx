@@ -5,6 +5,7 @@ import readerStyles from "./lector.module.css";
 import { learnerRequest } from "./session";
 import { StudentForm } from "./student-form";
 import { LiveLibrary } from "./live-library";
+import { ReaderTrail } from "./trail";
 import { stages, type ChildWork } from "@/lib/learning";
 import styles from "../aula/learning.module.css";
 export const metadata = {
@@ -25,7 +26,10 @@ export default async function LearningRoom({
   const work: ChildWork | null = response.ok ? await response.json() : null;
   const current = work?.activity;
   return (
-    <div className={styles.shell}>
+    <div
+      className={styles.shell}
+      data-reading-kind={work ? "student" : undefined}
+    >
       <header className={readerStyles.hero}>
         <div>
           <h1>
@@ -53,7 +57,7 @@ export default async function LearningRoom({
                 Pide ayuda a tu acompañante. Mientras tanto, puedes elegir un
                 cuento de la biblioteca.
               </p>
-              <Link href="/">Explorar los cuentos</Link>
+              <Link href="/">Volver a LeeContigo</Link>
             </>
           ) : response.status === 404 ? (
             <>
@@ -81,67 +85,23 @@ export default async function LearningRoom({
                 Si comparten el dispositivo, entrar aquí cierra la sesión
                 adulta.
               </p>
-              <Link href="/">Leer cuentos del catálogo</Link>
+              <Link href="/">Volver a LeeContigo</Link>
             </>
           )}
         </section>
       ) : (
         <>
-          <LiveLibrary key={work.revision} revision={work.revision}>
-            <section className={styles.card}>
-              <h2>Mis actividades</h2>
-              {work.tasks.length > 0 && (
-                <>
-                  <progress
-                    aria-label="Lecturas terminadas"
-                    className={readerStyles.meter}
-                    max={work.tasks.length}
-                    value={
-                      work.tasks.filter((t) => t.completedAt !== null).length
-                    }
-                  />
-                  <p>
-                    {work.tasks.filter((t) => t.completedAt !== null).length} de{" "}
-                    {work.tasks.length}{" "}
-                    {work.tasks.length === 1
-                      ? "lectura terminada"
-                      : "lecturas terminadas"}
-                    .
-                  </p>
-                </>
-              )}
-              {work.tasks.length ? (
-                <ul className={styles.roster}>
-                  {work.tasks.map((t) => (
-                    <li key={t.id}>
-                      <Link
-                        prefetch={false}
-                        href={"/aprender?actividad=" + encodeURIComponent(t.id)}
-                        aria-current={current?.id === t.id ? "page" : undefined}
-                      >
-                        {t.title}
-                      </Link>
-                      <small>
-                        {t.completedAt
-                          ? t.understood
-                            ? t.attempts === 1
-                              ? "Resuelta al primer intento"
-                              : "Resuelta con una pista"
-                            : "Para releer juntos"
-                          : t.attempts
-                            ? "En práctica"
-                            : "Para leer"}
-                      </small>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>
-                  Tu acompañante puede prepararte una lectura. Mientras tanto,{" "}
-                  <Link href="/">explora los cuentos</Link>.
-                </p>
-              )}
-            </section>
+          <LiveLibrary
+            key={work.scope + work.revision}
+            revision={work.revision}
+          >
+            <ReaderTrail
+              alias={work.alias}
+              scope={work.scope}
+              tasks={work.tasks}
+              current={current?.id}
+              goal={work.weekGoal}
+            />
             {current && (
               <section
                 className={styles.card}

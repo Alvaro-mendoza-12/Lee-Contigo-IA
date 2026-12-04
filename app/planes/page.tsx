@@ -1,90 +1,169 @@
 import Link from "next/link";
 import offers from "@/servidor-cuentas/offers.json";
+import limits from "@/servidor-cuentas/plan-limits.json";
 import { PaymentPreview } from "@/components/payment-preview";
 import { supportEmail, supportLink } from "@/lib/support";
 import styles from "@/app/panel/panel.module.css";
 import p from "./planes.module.css";
 
-export const dynamic = "force-dynamic";
-
 export const metadata = {
   title: "Planes de lectura para familias y colegios",
   description:
-    "Compara las licencias de la beta de LeeContigo para familias y aulas en Perú.",
+    "Compara perfiles, seguimiento, materiales y límites de las modalidades de LeeContigo en Perú.",
 };
+const money = (minor: number) =>
+  new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(
+    minor / 100,
+  );
+const monthly = offers.find((o) => o.id === "family-month")!;
+const individual = offers.find((o) => o.id === "individual-month")!;
+const annual = offers.find((o) => o.id === "family-year")!;
+const school = offers.find((o) => o.id === "school-month")!;
+const familySignup = "/cuenta?accion=alta&tipo=familia";
+const schoolSignup = "/cuenta?accion=alta&tipo=institucion";
+const options = [
+  {
+    plan: limits.free,
+    price: "Sin coste",
+    period: "Para empezar con un lector",
+    benefit:
+      "Organiza su primera práctica, consulta qué terminó y acuerda una meta.",
+    href: familySignup,
+    action: "Crear cuenta familiar",
+  },
+  {
+    plan: limits.individual,
+    price: money(individual.unitPriceMinor),
+    period: "Total propuesto por mes",
+    benefit:
+      "Más práctica para un lector y más espacio para conservar materiales y preparar cuentos.",
+    href: supportLink("Consultar ampliación al plan Individual de LeeContigo"),
+    action: "Consultar plan individual",
+  },
+  {
+    plan: limits.family,
+    price: money(monthly.unitPriceMinor),
+    period:
+      "Total propuesto por mes · " + money(annual.unitPriceMinor) + " por año",
+    benefit:
+      "Cada lector tiene su nivel, sus actividades y una ruta individual. Los acompañantes autorizados revisan cada historial.",
+    href: supportLink("Consultar ampliación al plan Familia de LeeContigo"),
+    action: "Consultar plan familiar",
+  },
+  {
+    plan: limits.school,
+    price: money(school.unitPriceMinor),
+    period: "Total propuesto al mes por bloque",
+    benefit:
+      "Organiza grupos, invita a docentes, reutiliza materiales y consulta los resultados por lector.",
+    href: schoolSignup,
+    action: "Crear cuenta institucional",
+  },
+];
 export default function Plans() {
-  const school = offers.find((offer) => offer.kind === "school")!;
-  const value = (minor: number) =>
-    new Intl.NumberFormat("es-PE", {
-      style: "currency",
-      currency: school.currency,
-    }).format(minor / 100);
   return (
     <article className={styles.page}>
-      <Link className={styles.back} href="/acompanar">
-        ← Acompañar una lectura
+      <Link className={styles.back} href="/presentacion">
+        ← Lectura para familias y colegios
       </Link>
       <header className={p.intro}>
-        <p className={p.place}>Piloto gratuito en Perú</p>
+        <p className={p.place}>Familias y colegios · Perú</p>
         <h1>Planes de lectura</h1>
         <p>
-          Compara cómo acompañar en casa o coordinar a varias aulas. Los
-          importes son precios totales propuestos en soles. Las plazas del
-          piloto son gratuitas y el pago está deshabilitado.
+          Empieza con una cuenta gratuita o prueba un espacio institucional.
+          Compara cuántos lectores puedes acompañar y cuánto material puedes
+          preparar. Los precios de pago son referencias en soles; los cobros
+          están deshabilitados.
         </p>
         <div className={p.actions}>
-          <Link href="/muestra" className={styles.primary}>
-            Probar el acompañamiento sin cuenta
+          <Link className={styles.primary} href={familySignup}>
+            Comenzar en familia
           </Link>
-          <Link href="/presentacion">
-            Explorar la presentación para familias y colegios
-          </Link>
+          <Link href={schoolSignup}>Comenzar como institución</Link>
         </div>
       </header>
       <div className={p.offers}>
-        {offers.map((o) => (
-          <section key={o.id} className={p.offer}>
-            <h2>{o.label}</h2>
-            <div className={styles.price}>{value(o.unitPriceMinor)}</div>
+        {options.map(({ plan, price, period, benefit, href, action }) => (
+          <section key={plan.label} className={p.offer}>
+            <h2>{plan.label}</h2>
+            <div className={styles.price}>{price}</div>
+            <p>{period}</p>
             <p>
-              {o.period === "annual" ? "Por año" : "Por mes"} ·{" "}
-              {o.kind === "school" ? "por bloque de " : "hasta "}
-              {o.unitSeats} lectores
+              <strong>
+                {plan.seats}{" "}
+                {plan.seats === 1 ? "perfil lector" : "plazas lectoras"}
+                {plan === limits.school ? " por bloque" : ""}
+              </strong>
             </p>
-            <ul>
-              {(o.kind === "family"
-                ? [
-                    "Perfil, nivel y meta semanal por lector.",
-                    "Actividades de comprensión con materiales autorizados.",
-                    "Informe individual para elegir la próxima práctica.",
-                  ]
-                : [
-                    "Plazas que el colegio puede reasignar.",
-                    "Invitaciones para docentes por correo.",
-                    "Aulas, lecturas asignadas y seguimiento del grupo.",
-                  ]
-              ).map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-            <p className={p.when}>
-              {o.period === "annual"
-                ? "El mismo acompañamiento familiar durante doce meses."
-                : o.kind === "school"
-                  ? "Para una dirección escolar que organiza varios grupos y docentes."
-                  : "Para una familia que quiere probar la rutina mes a mes."}
-            </p>
+            <p className={p.when}>{benefit}</p>
+            {href.startsWith("mailto:") ? (
+              <a href={href}>{action}</a>
+            ) : (
+              <Link href={href}>{action}</Link>
+            )}
           </section>
         ))}
       </div>
+      <section className={p.allowances} aria-labelledby="allowances-title">
+        <h2 id="allowances-title">Qué uso incluye cada modalidad</h2>
+        <p>
+          Una asignación cuenta por cada lector que recibe una actividad nueva.
+          El cupo de materiales se ocupa mientras están guardados. Los
+          borradores de cuentos con IA se cuentan por cuenta adulta.
+        </p>
+        <div className={p.tableWrap}>
+          <table>
+            <caption>Límites de lectura y preparación</caption>
+            <thead>
+              <tr>
+                <th scope="col">Modalidad</th>
+                <th scope="col">Perfiles</th>
+                <th scope="col">Asignaciones por semana</th>
+                <th scope="col">Materiales guardados</th>
+                <th scope="col">Borradores IA por semana</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                limits.free,
+                limits.schoolTrial,
+                limits.individual,
+                limits.family,
+                limits.school,
+              ].map((plan) => (
+                <tr key={plan.label}>
+                  <th scope="row">
+                    {plan.label}
+                    {plan === limits.school ? " (1 bloque)" : ""}
+                  </th>
+                  <td>{plan.seats}</td>
+                  <td>{plan.weeklyAssignments}</td>
+                  <td>{plan.materials}</td>
+                  <td>{plan.weeklyStories}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Las cuotas semanales se restablecen el lunes a las 00:00 de Lima. En
+          colegios, plazas, asignaciones y materiales crecen por bloque. El
+          máximo de {limits.school.weeklyStories} borradores por adulto se
+          mantiene. Las actividades ya asignadas y el historial siguen
+          disponibles al alcanzar una cuota.
+        </p>
+        <Link href="/panel#uso">Ver el uso de mi cuenta y mis espacios</Link>
+      </section>
       <section className={p.capacity} aria-labelledby="school-capacity">
         <div>
           <h2 id="school-capacity">¿Cuántas plazas necesita tu colegio?</h2>
           <p>
-            Cada bloque comparte las mismas herramientas. Con 26 lectores
-            activos se necesitarían dos bloques. Un perfil archivado libera su
-            plaza.
+            La prueba institucional ofrece {limits.schoolTrial.seats} plazas
+            durante {limits.schoolTrial.days} días. Para comparar la oferta
+            escolar, cuenta los perfiles activos previstos en la institución.
+            Con 26 lectores se necesitarían dos bloques.
           </p>
+          <Link href="/colegios">Preparar una propuesta institucional</Link>
         </div>
         <table>
           <caption>Importes mensuales propuestos para un colegio</caption>
@@ -96,11 +175,11 @@ export default function Plans() {
             </tr>
           </thead>
           <tbody>
-            {[1, 2, 4].map((blocks) => (
-              <tr key={blocks}>
-                <th scope="row">{school.unitSeats * blocks}</th>
-                <td>{blocks}</td>
-                <td>{value(school.unitPriceMinor * blocks)}</td>
+            {[1, 2, 4].map((n) => (
+              <tr key={n}>
+                <th scope="row">{n * school.unitSeats}</th>
+                <td>{n}</td>
+                <td>{money(n * school.unitPriceMinor)}</td>
               </tr>
             ))}
           </tbody>
@@ -109,30 +188,28 @@ export default function Plans() {
       <div className={styles.grid}>
         <PaymentPreview />
         <section className={styles.card}>
-          <h2>Participar en el piloto</h2>
+          <h2>Gestionar mi plan</h2>
           <p>
-            El equipo invita a familias y colegios y asigna plazas gratuitas con
-            fecha de vencimiento. Usa el correo de una persona adulta al
-            solicitar acceso.
+            En tu espacio adulto puedes consultar la capacidad disponible y
+            activar la modalidad gratuita que corresponda. Si hace falta
+            ampliarla, indica al equipo el plan y el número de plazas. El equipo
+            revisa la solicitud antes de cualquier cambio.
           </p>
-          <Link href="/panel" className={styles.primary}>
-            Entrar a mi espacio
+          <Link className={styles.primary} href="/panel#uso">
+            Abrir mi espacio
           </Link>
           <p>
-            <a href={supportLink("Solicitar acceso al piloto de LeeContigo")}>
-              Solicitar acceso a {supportEmail}
+            <a
+              href={supportLink(
+                "Consultar capacidad y ampliación de LeeContigo",
+              )}
+            >
+              Consultar a {supportEmail}
             </a>
           </p>
-          <p>
-            <Link href="/cuenta?accion=alta">Ya tengo mi código de alta</Link>
-          </p>
-          <Link href="/colegios">Ver la propuesta para colegios</Link>
+          <Link href="/presentacion">Ver cómo se acompaña una lectura</Link>
         </section>
       </div>
-      <p>
-        La biblioteca de cuentos y las pistas preparadas siguen abiertas para
-        las familias. <Link href="/biblioteca">Elegir una lectura</Link>
-      </p>
     </article>
   );
 }

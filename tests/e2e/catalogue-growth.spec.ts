@@ -1,12 +1,14 @@
 import { test, expect } from "@playwright/test";
 import { getStory } from "../../lib/stories";
 import { paginateStory } from "../../lib/reading";
+import { selectCollection } from "./helpers/library";
 
 test("Aventuras desliza portadas completas en móvil y usa una grilla en tablet y escritorio", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/biblioteca");
+  await selectCollection(page, "Aventuras");
   const shelf = page.getByRole("region", { name: "Aventuras", exact: true });
   const rail = shelf.getByRole("list");
   const next = shelf.getByRole("button", {

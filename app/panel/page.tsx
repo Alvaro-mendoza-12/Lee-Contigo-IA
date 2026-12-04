@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { PaymentPreview } from "@/components/payment-preview";
-import { supportLink } from "@/lib/support";
 import { redirect } from "next/navigation";
 import { InstitutionOverview } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
@@ -34,11 +33,13 @@ type Order = {
   endsAt: number | null;
   receiptRef: string | null;
 };
+type Limit = { used: number; limit: number; resetAt?: number };
 type Summary = {
+  usage: { label: string; assignments: Limit; materials: Limit } | null;
   workspace: Workspace;
   license: {
     active: boolean;
-    source: "paid" | "pilot" | null;
+    source: "paid" | "pilot" | "starter" | null;
     suspended: boolean;
     capacity: number;
     used: number;
@@ -49,6 +50,7 @@ type Summary = {
 };
 const roles = { owner: "Titular", teacher: "Docente", guardian: "Acompañante" };
 const feedback: Record<string, string> = {
+  "activate-starter": "El espacio ya tiene acceso gratuito.",
   create: "Tu espacio está creado.",
   accept: "Ya formas parte de este espacio.",
   "remove-member": "Acceso retirado.",
@@ -63,6 +65,29 @@ const date = (value: number) =>
     dateStyle: "medium",
     timeZone: "America/Lima",
   }).format(value);
+function Allowance({ name, value }: { name: string; value: Limit }) {
+  return (
+    <div>
+      <dt>{name}</dt>
+      <dd>
+        {value.used} de {value.limit} usados
+      </dd>
+      <dd>
+        <meter
+          aria-label={name}
+          min={0}
+          max={value.limit}
+          value={Math.min(value.used, value.limit)}
+        />
+      </dd>
+      {value.used >= value.limit && <dd>Límite alcanzado</dd>}
+      {value.resetAt && (
+        <dd>Se renueva el {date(value.resetAt)} a las 00:00 (Lima).</dd>
+      )}
+    </div>
+  );
+}
+
 function WorkspaceField({ id }: { id: string }) {
   return <input type="hidden" name="workspaceId" value={id} />;
 }
@@ -197,6 +222,8 @@ export default async function Panel({
   }
   const institutional =
     data?.workspace.kind === "school" && data.workspace.role === "owner";
+  const storyReply = await workspaceRequest("story-usage");
+  const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
   const report =
     institutional && data && (data.license.active || data.license.endsAt)
       ? await adultServiceRequest("learning", {
@@ -256,24 +283,30 @@ export default async function Panel({
                 {data.workspace.kind === "family" ? "Familia" : "Colegio"}
               </span>
               <h2>{data.workspace.name}</h2>
+              {data.license.source === "starter" && (
+                <strong>
+                  {data.usage?.label ??
+                    (data.license.suspended
+                      ? "Espacio suspendido"
+                      : "Prueba institucional finalizada")}
+                </strong>
+              )}
               {data.license.source === "pilot" && (
                 <strong>Licencia de piloto gratuita</strong>
               )}
-              {!data.license.active &&
+              {!data.license.source &&
                 !data.license.suspended &&
                 data.workspace.role === "owner" && (
-                  <p>
-                    <a
-                      href={supportLink(
-                        "Solicitar plazas de piloto de LeeContigo",
-                        "Solicito acceso al piloto para el espacio " +
-                          data.workspace.id +
-                          ".",
-                      )}
-                    >
-                      Solicitar plazas gratuitas al equipo
-                    </a>
-                  </p>
+                  <PanelForm
+                    operation="activate-starter"
+                    label={
+                      institutional
+                        ? "Activar prueba institucional"
+                        : "Activar plan gratuito"
+                    }
+                  >
+                    <WorkspaceField id={data.workspace.id} />
+                  </PanelForm>
                 )}
               <p>
                 {data.license.active
@@ -324,12 +357,43 @@ export default async function Panel({
           )}
         </>
       )}
+      {(stories || data?.usage) && (
+        <section className={styles.card} id="uso">
+          <h2>Uso del plan</h2>
+          <dl className={styles.indicators}>
+            {data?.usage && (
+              <>
+                <Allowance
+                  name="Asignaciones del espacio esta semana"
+                  value={data.usage.assignments}
+                />
+                <Allowance
+                  name="Materiales propios guardados"
+                  value={data.usage.materials}
+                />
+              </>
+            )}
+            {stories && (
+              <Allowance
+                name="Borradores con IA de mi cuenta esta semana"
+                value={stories}
+              />
+            )}
+          </dl>
+          <p>
+            Las lecturas asignadas siguen disponibles cuando alcanzas una cuota.
+            Puedes reutilizar materiales propios o elegir una actividad
+            editorial desde la ruta individual.
+          </p>
+          <Link href="/planes">Comparar planes y ver ampliaciones</Link>
+        </section>
+      )}
       <section className={styles.grid}>
         <div className={styles.card}>
           <h2>Crear un espacio</h2>
           <p>
-            Elige quién acompañará al grupo. El titular puede solicitar plazas
-            gratuitas para el piloto.
+            Elige quién acompañará al grupo. El plan gratuito admite un espacio
+            familiar y una prueba institucional por cuenta.
           </p>
           <PanelForm operation="create" label="Crear espacio">
             <label>

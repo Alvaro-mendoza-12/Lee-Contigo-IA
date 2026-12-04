@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Level } from "./stories.ts";
 import { modoDemo } from "./progreso.ts";
+import { readingStorageKey } from "./reading-storage.ts";
 
 export const readingPlaceKey = "lee-contigo-reading-place-v1";
 export const readingPlaceLifetime = 7 * 24 * 60 * 60 * 1000;
@@ -28,7 +29,9 @@ export type ReadingPlace = z.infer<typeof placeSchema>;
 export type ReadingBook = Pick<ReadingPlace, "source" | "id" | "level">;
 
 function key() {
-  return modoDemo() ? `${readingPlaceKey}-demo` : readingPlaceKey;
+  return readingStorageKey(
+    modoDemo() ? `${readingPlaceKey}-demo` : readingPlaceKey,
+  );
 }
 
 function sameBook(a: ReadingBook, b: ReadingBook) {

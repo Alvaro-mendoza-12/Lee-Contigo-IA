@@ -1,5 +1,6 @@
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { createCreationLimiter } from "@/lib/creation-limits";
+import { workspaceRequest } from "@/lib/workspace-client";
 import { getAdultSession } from "@/lib/adult-session";
 import { signParagraph } from "@/lib/narration";
 import { NoObjectGeneratedError } from "ai";
@@ -120,6 +121,43 @@ export async function POST(request: Request) {
         503,
       );
 
+    const usage = await workspaceRequest("reserve-story");
+    if (!usage.ok)
+      return reply(
+        {
+          error:
+            "No pudimos consultar el uso de esta cuenta. Inténtalo de nuevo.",
+        },
+        usage.status === 401 ? 401 : 503,
+      );
+    const quota: {
+      allowed: boolean;
+      platformLimit: boolean;
+      used: number;
+      limit: number;
+      resetAt: number;
+    } = await usage.json();
+    if (quota.platformLimit)
+      return reply(
+        {
+          error:
+            "La creación con IA está temporalmente en pausa. Las lecturas y actividades siguen disponibles.",
+        },
+        503,
+      );
+    if (!quota.allowed) {
+      const date = new Intl.DateTimeFormat("es-PE", {
+        dateStyle: "medium",
+        timeZone: "America/Lima",
+      }).format(quota.resetAt);
+      return reply(
+        {
+          error: `Usaste ${quota.used} de ${quota.limit} borradores con IA. La cuota vuelve el ${date} a las 00:00 (Lima). Puedes ver las opciones de tu plan en Mi espacio.`,
+          quota,
+        },
+        429,
+      );
+    }
     const model = getTextAiModel();
     const creationDeadline = Date.now() + 50_000;
     let ideaReview: Awaited<ReturnType<typeof reviewStorySafety>>;

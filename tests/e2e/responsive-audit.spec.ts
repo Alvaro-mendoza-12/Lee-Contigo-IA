@@ -106,8 +106,7 @@ for (const width of [320, 360, 390, 430, 600, 601, 768, 1024, 1440]) {
       "/practicar/puente-de-ardillas?nivel=reto",
     ]) {
       await page.goto(route);
-      if (route === "/biblioteca")
-        await page.waitForURL((url) => url.pathname === "/");
+
       await expect(page.locator("main h1").first()).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
       await expectNoOverflow(page);

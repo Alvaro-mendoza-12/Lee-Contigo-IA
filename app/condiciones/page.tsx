@@ -9,17 +9,18 @@ export default function BetaTerms() {
       <h1>Condiciones de la beta de LeeContigo</h1>
       <p>
         Esta versión permite explorar la lectura acompañada y probar espacios
-        familiares y escolares con perfiles ficticios. La biblioteca y el
-        recorrido están abiertos. Las cuentas de acompañante se reservan a
-        personas adultas invitadas.
+        familiares y escolares con perfiles ficticios. La presentación y los
+        planes son públicos. Las lecturas y herramientas requieren una sesión.
+        Las personas adultas pueden crear una cuenta.
       </p>
-      <h2>Participación en el piloto</h2>
+      <h2>Planes, plazas y cuotas</h2>
       <p>
-        El equipo acuerda con la persona titular las plazas y la fecha de
-        cierre. El titular organiza el acceso de los adultos y retira las
-        invitaciones o membresías que ya no correspondan. El panel muestra la
-        vigencia y la capacidad concedida. Los precios son orientativos, el pago
-        está deshabilitado y las plazas de prueba son gratuitas.
+        El panel muestra las plazas, la vigencia y el uso. Las cuotas semanales
+        se renuevan el lunes a las 00:00 en Lima. Agotar una cuota limita nuevas
+        asignaciones o borradores y conserva el historial. La prueba
+        institucional termina a los 14 días. La persona titular puede invitar o
+        retirar a otros adultos. El pago de los planes publicados está
+        deshabilitado.
       </p>
       <h2>Actividades y materiales</h2>
       <p>

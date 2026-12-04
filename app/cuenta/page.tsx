@@ -6,7 +6,7 @@ import { readAdultAccess } from "@/lib/adult-session";
 import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { PanelForm } from "@/app/panel/forms";
-import { closeOtherSessions, logoutAdult } from "./actions";
+import { closeOtherSessions, confirmMailbox, logoutAdult } from "./actions";
 import { workspaceRequest } from "@/lib/workspace-client";
 import styles from "./cuenta.module.css";
 
@@ -21,21 +21,21 @@ export default async function AdultAccountPage({
 }: {
   searchParams: Promise<{
     accion?: string | string[];
+    tipo?: string | string[];
     aviso?: string | string[];
   }>;
 }) {
   const access = await readAdultAccess();
-  const { accion, aviso } = await searchParams;
+  const { accion, aviso, tipo } = await searchParams;
+  const invited = accion === "invitacion";
   const mode =
-    accion === "alta"
+    accion === "alta" || invited
       ? "register"
       : accion === "recuperar"
         ? "recover"
         : "login";
   const config =
-    mode === "register" && access.status === "signed-out"
-      ? adultAuthConfig()
-      : null;
+    invited && access.status === "signed-out" ? adultAuthConfig() : null;
   const delivery = config
     ? await callIdentity(config, "enroll", { operation: "delivery-mode" })
     : null;
@@ -50,6 +50,8 @@ export default async function AdultAccountPage({
     email: string;
     activeSessions: number;
     expiresAt: number;
+    mailboxVerified: number;
+    institutionType: "school" | "academy" | "organization" | null;
   } | null = settingsResponse?.ok ? await settingsResponse.json() : null;
   return (
     <div className={styles.accountPage}>
@@ -78,11 +80,83 @@ export default async function AdultAccountPage({
           )}
           {access.status === "active" ? (
             <>
+              {aviso === "correo-verificado" && (
+                <p role="status">Tu correo ya está verificado.</p>
+              )}
+              {aviso === "correo-error" && (
+                <p role="alert">
+                  Revisa el código de verificación de correo o solicita uno
+                  nuevo.
+                </p>
+              )}
+              {settings?.mailboxVerified === 0 && (
+                <details className={styles.verify}>
+                  <summary>
+                    Verificar mi correo para recibir o enviar invitaciones
+                  </summary>
+                  <p>
+                    Solicita a soporte un código de verificación para tu correo.
+                    Cuando lo recibas, introdúcelo aquí con esta misma cuenta.
+                  </p>
+                  <a
+                    href={supportLink(
+                      "Verificar el correo de mi cuenta de LeeContigo",
+                    )}
+                  >
+                    Solicitar verificación a soporte
+                  </a>
+                  <form action={confirmMailbox} className={styles.form}>
+                    <label>
+                      Código de verificación de correo
+                      <input
+                        type="password"
+                        name="proof"
+                        required
+                        maxLength={43}
+                        autoComplete="one-time-code"
+                      />
+                    </label>
+                    <button className="button button-outline">
+                      Confirmar mi correo
+                    </button>
+                  </form>
+                  <form method="post" action="/cuenta/clave">
+                    <p>
+                      Mientras verificas el correo, guarda una clave de respaldo
+                      en un lugar privado. Permite acreditar ante soporte que
+                      esta cuenta te pertenece. Cada descarga sustituye la clave
+                      anterior.
+                    </p>
+                    <button className="button button-outline">
+                      Descargar una clave de respaldo
+                    </button>
+                  </form>
+                </details>
+              )}
               {settings ? (
                 <dl className={styles.details}>
+                  {settings.institutionType && (
+                    <div>
+                      <dt>Tipo de institución registrada</dt>
+                      <dd>
+                        {
+                          {
+                            school: "Colegio",
+                            academy: "Academia",
+                            organization: "Organización educativa",
+                          }[settings.institutionType]
+                        }
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Correo de tu cuenta</dt>
-                    <dd>{settings.email}</dd>
+                    <dd>
+                      {settings.email}
+                      {settings.mailboxVerified === 0
+                        ? " · Pendiente de verificación"
+                        : ""}
+                    </dd>
                   </div>
                   <div>
                     <dt>Sesiones activas</dt>
@@ -149,8 +223,8 @@ export default async function AdultAccountPage({
             <>
               <h2>No pudimos comprobar tu sesión</h2>
               <p>
-                Vuelve a intentarlo en unos minutos. Puedes seguir leyendo en la
-                biblioteca.
+                Vuelve a intentarlo en unos minutos. Si el problema continúa,
+                contacta al equipo de soporte.
               </p>
               <form action={logoutAdult}>
                 <button type="submit" className="button button-outline">
@@ -162,11 +236,11 @@ export default async function AdultAccountPage({
             <>
               <h2>El acceso de adultos está en preparación</h2>
               <p>
-                Mientras se habilitan las cuentas en esta web, pueden elegir un
-                cuento en la biblioteca y practicar juntos.
+                Mientras se habilitan las cuentas en esta web, puedes consultar
+                la presentación y los planes disponibles.
               </p>
-              <Link href="/muestra" className="button">
-                Probar el acompañamiento sin cuenta
+              <Link href="/presentacion" className="button">
+                Conocer LeeContigo
               </Link>
             </>
           ) : (
@@ -180,23 +254,35 @@ export default async function AdultAccountPage({
                 <>
                   <h2>Crear mi cuenta de LeeContigo</h2>
                   <p>
-                    Escribe el correo donde recibiste la invitación y el código
-                    que la acompaña. El código sirve para una sola alta.
+                    {invited
+                      ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
+                      : "Crea tu propio espacio como persona adulta. Las familias y los equipos educativos pueden registrarse directamente."}
                   </p>
                 </>
               ) : (
                 <>
                   <h2>Recuperar el acceso</h2>
                   <p>
-                    Solicita tu código de recuperación a quien te invitó al
-                    piloto. El equipo verificará tu identidad antes de
-                    entregártelo. Al cambiar la contraseña se cerrarán tus
-                    sesiones anteriores.
+                    Contacta a soporte desde el correo de tu cuenta. El equipo
+                    comprobará tu titularidad y te ayudará a recuperar el
+                    acceso. Los códigos de recuperación vencen a los 15 minutos.
                   </p>
+                  <a
+                    href={supportLink(
+                      "Recuperar el acceso a mi cuenta de LeeContigo",
+                    )}
+                  >
+                    Solicitar ayuda para recuperar mi cuenta
+                  </a>
                 </>
               )}
-              <AccountForm mode={mode} key={mode} />
-              {mode === "register" && (
+              <AccountForm
+                mode={mode}
+                invited={invited}
+                initialKind={tipo === "institucion" ? "school" : "family"}
+                key={mode + String(invited) + String(tipo)}
+              />
+              {invited && (
                 <details>
                   <summary>Solicitar mi código de alta</summary>
                   <p>
@@ -246,7 +332,9 @@ export default async function AdultAccountPage({
             <a href={supportLink("Soporte de cuenta de LeeContigo")}>
               Soporte · {supportEmail}
             </a>
-            <Link href="/biblioteca">Ir a la biblioteca</Link>
+            {access.status === "active" && (
+              <Link href="/biblioteca">Ir a la biblioteca</Link>
+            )}
             <Link href="/privacidad">Cómo cuidamos los datos</Link>
           </div>
         </section>

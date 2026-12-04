@@ -27,7 +27,8 @@ try {
   const args = process.argv.slice(2);
   const action = args[0];
   if (!(
-    (args.length === 1 && ["invite", "recover"].includes(action)) ||
+    (args.length === 1 &&
+      ["invite", "recover", "verify-mailbox"].includes(action)) ||
     (args.length === 2 &&
       [
         "erase",
@@ -35,16 +36,24 @@ try {
         "correct-email",
         "grant-operator",
         "revoke-operator",
+        "release-unverified",
+        "recover-with-key",
       ].includes(action) &&
       args[1] === "--confirm")
   )) {
     throw new Error(
-      "Uso: node servidor-cuentas/admin.mjs invite | recover | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | revoke-restored --confirm",
+      "Uso: node servidor-cuentas/admin.mjs invite | recover | verify-mailbox | recover-with-key --confirm | release-unverified --confirm | erase --confirm | correct-email --confirm | grant-operator --confirm | revoke-operator --confirm | revoke-restored --confirm",
     );
   }
   process.umask(0o077);
   if (
-    ["correct-email", "grant-operator", "revoke-operator"].includes(action) &&
+    [
+      "correct-email",
+      "grant-operator",
+      "revoke-operator",
+      "release-unverified",
+      "recover-with-key",
+    ].includes(action) &&
     process.stdin.isTTY
   )
     throw new Error(
@@ -54,6 +63,12 @@ try {
   const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
   try {
     if (action === "revoke-restored") accounts.revokeRestoredAccess();
+    else if (action === "verify-mailbox")
+      process.stdout.write(accounts.issueMailboxProof(address) + "\n");
+    else if (action === "recover-with-key")
+      process.stdout.write(accounts.recoverWithKey(JSON.parse(address)) + "\n");
+    else if (action === "release-unverified")
+      accounts.reclaimUnverified(JSON.parse(address));
     else if (action === "erase") accounts.erase(address);
     else if (action === "grant-operator" || action === "revoke-operator") {
       const change = JSON.parse(address);

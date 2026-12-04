@@ -1,4 +1,10 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import {
+  personalUsage,
+  startPlan,
+  starterPlan,
+  workspaceUsage,
+} from "./plan-usage.mjs";
 import offers from "./offers.json" with { type: "json" };
 import { IdentityError, normalizeEmail } from "./store.mjs";
 
@@ -127,6 +133,26 @@ export function createWorkspaces(db, now, write) {
           "SELECT plan_id,ends_at,source FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? ORDER BY ends_at DESC LIMIT 1",
         )
         .get(id, t);
+    const starter =
+      !last &&
+      db
+        .prepare(
+          "SELECT kind,ends_at FROM workspace_starter_terms WHERE workspace_id=?",
+        )
+        .get(id);
+    if (starter) {
+      const active =
+        !space.suspended && (starter.ends_at === null || t < starter.ends_at);
+      return {
+        source: "starter",
+        active,
+        capacity: active ? starterPlan(starter.kind).seats : 0,
+        used: usedSeats.get(id).n,
+        planId: null,
+        endsAt: starter.ends_at,
+        suspended: Boolean(space.suspended),
+      };
+    }
     return {
       source: last?.source ?? null,
       active: Boolean(space && !space.suspended && term),
@@ -149,7 +175,8 @@ export function createWorkspaces(db, now, write) {
         "SELECT MIN(seats) AS n FROM workspace_access_terms WHERE workspace_id=? AND ends_at>?",
       )
       .get(id, now()).n;
-    if (value.used >= min) fail(409, "capacity_exceeded");
+    if (value.used >= Math.min(value.capacity, min ?? value.capacity))
+      fail(409, "capacity_exceeded");
   }
   const pilotFields = `workspace_id AS workspaceId,reference,seats,days,operator,
     starts_at AS startsAt,ends_at AS endsAt,'pilot' AS source,
@@ -326,6 +353,9 @@ export function createWorkspaces(db, now, write) {
   function execute(subject, op, input) {
     const fields = {
       list: [],
+      "activate-starter": ["workspaceId"],
+      "story-usage": [],
+      "reserve-story": [],
       create: ["name", "kind"],
       summary: ["workspaceId"],
       invite: ["workspaceId", "email", "role"],
@@ -351,6 +381,23 @@ export function createWorkspaces(db, now, write) {
           .all(subject),
       };
     return write(() => {
+      if (op === "story-usage" || op === "reserve-story")
+        return personalUsage(
+          db,
+          subject,
+          now(),
+          license,
+          op === "reserve-story",
+        );
+      if (op === "activate-starter") {
+        const space = requireMember(subject, input.workspaceId, true);
+        if (space.suspended) fail(409, "workspace_suspended");
+        const current = license(space.id);
+        if (current.source && current.source !== "starter")
+          fail(409, "existing_license");
+        startPlan(db, space, subject, now());
+        return { workspaceId: space.id };
+      }
       if (op === "create") {
         const name = label(input.name, 80),
           kind = input.kind;
@@ -406,9 +453,13 @@ export function createWorkspaces(db, now, write) {
       }
       if (op === "summary") {
         const w = requireMember(subject, input.workspaceId);
+        const entitlement = license(w.id);
         return {
+          usage: entitlement.active
+            ? workspaceUsage(db, w.id, w.kind, entitlement, now())
+            : null,
           workspace: { id: w.id, kind: w.kind, name: w.name, role: w.role },
-          license: license(w.id),
+          license: entitlement,
           orders:
             w.role === "owner"
               ? db

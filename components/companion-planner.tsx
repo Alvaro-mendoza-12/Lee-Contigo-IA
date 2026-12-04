@@ -99,11 +99,11 @@ export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
       <div className="planner-heading">
         <HeartHandshake size={29} aria-hidden="true" />
         <div>
-          <span className="small-label">UNA LECTURA EN EQUIPO</span>
+          <span className="small-label">Actividad compartida</span>
           <h2 id="plan-title">Preparen su momento juntos</h2>
           <p>
-            Elijan una historia y una pequeña misión. La guía los acompañará
-            página a página.
+            Elijan una historia y qué quieren practicar. Pueden ensayar las
+            preguntas antes de abrir el cuento juntos.
           </p>
         </div>
       </div>
@@ -129,8 +129,8 @@ export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
           <small>
-            La sugerencia usa la actividad de este navegador. Si lo comparten,
-            puede corresponder a otra persona.
+            Este marcador pertenece a las lecturas de esta cuenta en el
+            dispositivo. El seguimiento de cada perfil aparece en Mis lectores.
           </small>
         </section>
       )}
@@ -207,7 +207,7 @@ export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
           </fieldset>
         </div>
         <div className="planner-preview">
-          <span className="small-label">ASÍ PUEDEN ACOMPAÑAR</span>
+          <span className="small-label">Guía de conversación</span>
           <div
             className="planner-stages"
             role="group"

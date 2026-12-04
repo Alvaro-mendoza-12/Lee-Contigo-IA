@@ -1,0 +1,122 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { operator } from "./helpers/comercial";
+
+const password = "Contraseña local para pruebas de alta";
+async function signup(
+  page: Page,
+  kind: "familia" | "institucion",
+  email: string,
+) {
+  await page.addInitScript(() =>
+    localStorage.setItem("tutorial-visto", "true"),
+  );
+  await page.goto("/cuenta?accion=alta&tipo=" + kind);
+  if (kind === "institucion") {
+    await page.getByLabel("Tipo de institución").selectOption("academy");
+    await page
+      .getByLabel("Nombre de la institución")
+      .fill("Academia del taller");
+  } else
+    await page
+      .getByLabel(/Nombre de tu espacio familiar/)
+      .fill("Lecturas compartidas");
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Nueva contraseña").fill(password);
+  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await expect(page.getByLabel("Código de invitación")).toHaveCount(0);
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+}
+
+test("el alta académica directa crea una prueba propia; la familiar abre su aula y permite confirmar el correo", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const email = "doc-" + randomUUID() + "@example.invalid";
+  await signup(page, "institucion", email);
+  await expect(page).toHaveURL(/\/panel\?espacio=/);
+  await expect(
+    page.getByRole("heading", { name: "Academia del taller" }),
+  ).toBeVisible();
+  await page.goto("/cuenta");
+  await expect(page.getByText("Academia", { exact: true })).toBeVisible();
+  await page
+    .getByText("Verificar mi correo para recibir o enviar invitaciones", {
+      exact: true,
+    })
+    .click();
+  const copy = await page.request.post("/cuenta/clave", {
+    headers: { origin: String(baseURL) },
+    maxRedirects: 0,
+  });
+  expect(copy.status()).toBe(200);
+  expect(copy.headers()["cache-control"]).toContain("no-store");
+  expect(copy.headers()["content-disposition"]).toContain("attachment");
+  await page
+    .getByLabel("Código de verificación de correo")
+    .fill(operator("admin", "verify-mailbox", email + "\n"));
+  await page.getByRole("button", { name: "Confirmar mi correo" }).click();
+  await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
+  const family = await browser.newPage({ baseURL });
+  try {
+    await signup(
+      family,
+      "familia",
+      "hogar-" + randomUUID() + "@example.invalid",
+    );
+    await expect(family).toHaveURL(/\/aula\?espacio=/);
+    await family.goto("/biblioteca");
+    await expect(family.locator("[data-reading-workspace]")).toHaveAttribute(
+      "data-reading-workspace",
+      /^[0-9a-f]{64}$/,
+    );
+    expect((await family.request.get("/operacion/informe")).status()).toBe(403);
+  } finally {
+    await family.close();
+  }
+});
+
+test("un visitante no obtiene cuentos, actividades ni respuestas de API con HTML, Flight o una cookie inventada", async ({
+  page,
+  baseURL,
+}) => {
+  await page
+    .context()
+    .addCookies([
+      {
+        name: "leecontigo-adulto",
+        value: "a".repeat(43),
+        url: String(baseURL),
+      },
+    ]);
+  const story = "/leer/luz-del-bosque?nivel=paso";
+  for (const route of [
+    "/biblioteca",
+    story,
+    "/practicar/luz-del-bosque",
+    "/crear",
+    "/muestra",
+    "/muestra/ruta",
+  ]) {
+    await page.goto(route);
+    await expect(page).toHaveURL(/\/cuenta(?:\?|$)/);
+    await expect(
+      page.getByRole("button", { name: "Iniciar sesión", exact: true }),
+    ).toBeVisible();
+    const flight = await page.request.get(route, {
+      headers: { RSC: "1" },
+      maxRedirects: 0,
+    });
+    const payload = await flight.text();
+    expect(payload).not.toContain("Lina era una luciérnaga pequeña.");
+    expect(payload).not.toContain("¿Por qué Tomás no podía cruzar el río?");
+    expect(
+      [301, 302, 303, 307, 308].includes(flight.status()) ||
+        payload.includes("/cuenta"),
+    ).toBe(true);
+  }
+  for (const api of ["/api/tutor", "/api/lectura/ayuda"])
+    expect((await page.request.post(api, { data: {} })).status()).toBe(401);
+  expect((await page.request.get("/planes")).status()).toBe(200);
+});

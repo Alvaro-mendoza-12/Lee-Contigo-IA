@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Printer } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { escenas } from "./escenas";
 import s from "./presentacion.module.css";
 
@@ -74,17 +74,5 @@ export function Demo({ index }: { index: number }) {
         </div>
       </div>
     </div>
-  );
-}
-
-export function PrintButton() {
-  return (
-    <button
-      className={s.printButton}
-      type="button"
-      onClick={() => window.print()}
-    >
-      <Printer aria-hidden="true" size={17} /> Imprimir presentación
-    </button>
   );
 }

@@ -27,6 +27,8 @@ import { StoryShelfRow, type StoryLocks } from "./story-shelf-row";
 import { BotonTutorial } from "./tutorial";
 import { BotonSonido } from "./boton-sonido";
 import { LumaCompanion } from "./luma-companion";
+import { StoryArt } from "./art";
+import styles from "./library-gallery.module.css";
 
 const categoryIcons = {
   amigos: Users,
@@ -45,12 +47,14 @@ export function Library({
   lockedStories,
   readStories,
   catalogue: entries,
+  adult = true,
 }: {
   initialLevel?: Level;
   experienceBar?: ReactNode;
   lockedStories?: StoryLocks;
   readStories?: ReadonlySet<string>;
   catalogue: CatalogueStory[];
+  adult?: boolean;
 }) {
   const [level] = useReadingLevel(initialLevel);
   const [places, setPlaces] = useState<ReadingPlace[]>([]);
@@ -65,6 +69,7 @@ export function Library({
     };
   }, []);
   const catalogue = useRef<HTMLDivElement>(null);
+  const [collection, setCollection] = useState("amigos");
   const shelf = entries.filter(
     (story) => !story.shelf || story.shelf === level,
   );
@@ -88,9 +93,13 @@ export function Library({
             <BotonTutorial variante="texto" />
             <BotonSonido />
           </div>
-          <p>Historias para descubrir, imaginar y compartir a tu ritmo.</p>
+          <p>
+            Explora una colección o vuelve a la historia que dejaste abierta.
+          </p>
           <Link href="/aprender" className="inline-link">
-            Entrar con mi código de lectura{" "}
+            {adult
+              ? "Entrar con mi código de lectura"
+              : "Volver a mis actividades"}{" "}
             <ArrowRight size={16} aria-hidden="true" />
           </Link>
         </div>
@@ -145,28 +154,34 @@ export function Library({
           </span>
           <ArrowRight size={22} aria-hidden="true" />
         </Link>
-        <Link
-          className="home-destination"
-          href="/acompanar"
-          data-tutorial="acompanar"
-          aria-label="Acompañar"
-        >
-          <HeartHandshake
-            className="home-destination-icon"
-            size={28}
-            aria-hidden="true"
-          />
-          <span>
-            <strong>Acompañar</strong>
-            <small>Lean en compañía</small>
-          </span>
-          <ArrowRight size={22} aria-hidden="true" />
-        </Link>
-      </div>
-
-      {/* XP-IVAN: barra grande */}
-      <div className="home-experience-slot" data-slot="barra-xp">
-        {experienceBar}
+        {adult ? (
+          <Link
+            className="home-destination"
+            href="/acompanar"
+            data-tutorial="acompanar"
+            aria-label="Acompañar"
+          >
+            <HeartHandshake
+              className="home-destination-icon"
+              size={28}
+              aria-hidden="true"
+            />
+            <span>
+              <strong>Acompañar</strong>
+              <small>Lean en compañía</small>
+            </span>
+            <ArrowRight size={22} aria-hidden="true" />
+          </Link>
+        ) : (
+          <Link className="home-destination" href="/aprender">
+            <Compass aria-hidden="true" />
+            <span>
+              <strong>Mi camino</strong>
+              <small>Mis actividades y logros</small>
+            </span>
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        )}
       </div>
 
       <div
@@ -190,6 +205,40 @@ export function Library({
           </span>
         </p>
 
+        <div
+          className={styles.collections}
+          role="group"
+          aria-label="Elegir una colección"
+        >
+          {storyCategories.map((category) => {
+            const preview = entries.find(
+              (item) => item.category === category.id,
+            );
+            return (
+              <button
+                key={category.id}
+                type="button"
+                aria-pressed={collection === category.id}
+                onClick={() => setCollection(category.id)}
+              >
+                {preview && (
+                  <span className={styles.thumb} aria-hidden="true">
+                    <StoryArt variant={preview.art} />
+                  </span>
+                )}
+                <strong>{category.title}</strong>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-pressed={collection === "leidos"}
+            onClick={() => setCollection("leidos")}
+          >
+            <BookCheck aria-hidden="true" />
+            <strong>Ya los leíste</strong>
+          </button>
+        </div>
         <div className="story-shelves">
           {storyCategories.map((category, index) => {
             const Icon = categoryIcons[category.id];
@@ -197,6 +246,7 @@ export function Library({
               (story) => story.category === category.id,
             );
             // Aventuras keeps «Inventar mi cuento» even when all were read.
+            if (category.id !== collection) return null;
             return books.length || category.id === "aventuras" ? (
               <StoryShelfRow
                 key={category.id}
@@ -208,30 +258,57 @@ export function Library({
                 books={books}
                 lockedStories={lockedStories}
                 includeCreateCard={category.id === "aventuras"}
+                studentStudio={!adult}
               />
-            ) : null;
+            ) : (
+              <p key={category.id}>
+                Ya exploraste los cuentos de esta colección. Puedes abrirlos
+                otra vez en «Ya los leíste».
+              </p>
+            );
           })}
-          {read.length ? (
-            <StoryShelfRow
-              id="cuentos-leidos"
-              title="Ya los leíste"
-              icon={<BookCheck size={20} aria-hidden="true" />}
-              level={level}
-              books={read}
-              readMark
-            />
-          ) : null}
+          {collection === "leidos" &&
+            (read.length ? (
+              <StoryShelfRow
+                id="cuentos-leidos"
+                title="Ya los leíste"
+                icon={<BookCheck size={20} aria-hidden="true" />}
+                level={level}
+                books={read}
+                readMark
+              />
+            ) : (
+              <p>
+                Tus cuentos terminados aparecerán aquí. Escoge una portada de
+                otra colección para empezar.
+              </p>
+            ))}
         </div>
       </div>
-      <aside className="home-adult-entry">
-        <div>
-          <HeartHandshake size={26} aria-hidden="true" />
-          <h2>LeeContigo para familias y colegios</h2>
+      <details className={styles.trail}>
+        <summary>
+          <Compass aria-hidden="true" /> Mi recorrido de biblioteca
+        </summary>
+        <p>
+          {read.length
+            ? "Terminaste " +
+              read.length +
+              (read.length === 1 ? " cuento" : " cuentos") +
+              " de este estante."
+            : "Tu recorrido empieza cuando terminas tu primer cuento."}
+        </p>
+        {recentStory && recent && (
+          <Link
+            className="inline-link"
+            href={`/leer/${recent.id}?nivel=${recent.level}`}
+          >
+            Retomar {recentStory.title}
+          </Link>
+        )}
+        <div className="home-experience-slot" data-slot="barra-xp">
+          {experienceBar}
         </div>
-        <Link className="inline-link" href="/presentacion">
-          Explorar la presentación <ArrowRight size={18} aria-hidden="true" />
-        </Link>
-      </aside>
+      </details>
     </div>
   );
 }

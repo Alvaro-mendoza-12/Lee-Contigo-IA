@@ -39,12 +39,36 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   if (mode === "register" && data.get("adult") !== "yes")
     return "Confirma que eres mayor de edad para crear tu cuenta.";
   const code = data.get("code");
-  if (mode !== "login" && !validSessionToken(code))
+  const direct = mode === "register" && data.get("registration") === "direct";
+  const kind = data.get("kind"),
+    workspaceName = data.get("workspaceName"),
+    institutionType = data.get("institutionType");
+  if (
+    direct &&
+    (!["family", "school"].includes(String(kind)) ||
+      typeof workspaceName !== "string" ||
+      !workspaceName.trim() ||
+      workspaceName.trim().length > 80 ||
+      (kind === "school" &&
+        !["school", "academy", "organization"].includes(
+          String(institutionType),
+        )))
+  )
+    return "Revisa el tipo y el nombre de tu espacio.";
+  if (mode !== "login" && !direct && !validSessionToken(code))
     return "Copia el código completo que te entregó el equipo del piloto.";
   const credentials = { email: email.trim().toLowerCase(), password };
   const payload =
     mode === "register"
-      ? { ...credentials, inviteCode: code, adult: true }
+      ? direct
+        ? {
+            ...credentials,
+            adult: true,
+            kind,
+            workspaceName,
+            ...(kind === "school" ? { institutionType } : {}),
+          }
+        : { ...credentials, inviteCode: code, adult: true }
       : mode === "recover"
         ? { ...credentials, recoveryCode: code }
         : credentials;
@@ -52,6 +76,8 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   if (!response.ok) {
     if (response.status === 429)
       return "Hubo demasiados intentos. Espera unos minutos antes de continuar.";
+    if (direct && [400, 409].includes(response.status))
+      return "No pudimos completar el registro con estos datos. Si ya usaste el correo, inicia sesión o solicita ayuda para recuperar tu acceso.";
     if (
       response.status === 400 ||
       response.status === 409 ||
@@ -73,6 +99,20 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     return unavailable;
   await startAdultSession(config, session.sessionToken);
   redirect("/acceso");
+}
+
+export async function confirmMailbox(data: FormData) {
+  if (!(await sameWorkspaceOrigin()) || !validSessionToken(data.get("proof")))
+    redirect("/cuenta?aviso=correo-error");
+  const response = await workspaceRequest("confirm-mailbox", {
+    code: data.get("proof"),
+  });
+  if (response.status === 401) redirect("/cuenta");
+  redirect(
+    response.ok
+      ? "/cuenta?aviso=correo-verificado"
+      : "/cuenta?aviso=correo-error",
+  );
 }
 
 export async function closeOtherSessions() {

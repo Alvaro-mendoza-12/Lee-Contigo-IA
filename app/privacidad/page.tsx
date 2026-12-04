@@ -8,8 +8,8 @@ export default function Privacy() {
       <span className="small-label">UN ESPACIO PARA LEER CON TRANQUILIDAD</span>
       <h1>Privacidad y uso de IA</h1>
       <p className="legal-lead">
-        Puedes leer y practicar sin cuenta infantil. Inventa nombres y lugares
-        cuando prepares un cuento con una persona adulta.
+        Para abrir tus actividades, usa el código de tu acompañante. Inventa
+        nombres y lugares al crear una historia.
       </p>
       <section className={styles.simple} aria-labelledby="privacy-simple-title">
         <h2 id="privacy-simple-title">Lo más importante</h2>
@@ -30,20 +30,27 @@ export default function Privacy() {
         <div className={styles.detailsContent}>
           <h2>La cuenta de la persona adulta</h2>
           <p>
-            La biblioteca, las preguntas, las pistas preparadas y la guía para
-            conversar están disponibles como visitante. Para activar la creación
-            con IA, las pistas de proveedores externos o la narración de
-            ElevenLabs, una persona adulta abre su cuenta en este dispositivo.
-            Si el navegador ofrece síntesis de voz, se puede escuchar sin
-            entrar.
+            La presentación y los planes son públicos. Para acceder a la
+            biblioteca, las actividades y las pistas necesitas una sesión. Los
+            proveedores externos de creación, ilustración y voz requieren una
+            cuenta adulta. La síntesis de voz del dispositivo depende del
+            navegador.
           </p>
           <p>
             LeeContigo tiene su propio servicio de cuentas para adultos. Al
-            aceptar una invitación conserva tu correo, un identificador de
-            cuenta, la fecha en que confirmaste tu mayoría de edad y una huella
-            protegida de tu contraseña. Tu correo y contraseña no se envían a
-            los proveedores de IA. La cuenta se conserva hasta la baja. Puedes
-            solicitarla por el canal adulto que te entregó la invitación.
+            registrarte conserva tu correo, un identificador de cuenta, la fecha
+            en que confirmaste tu mayoría de edad, el espacio que creaste, el
+            tipo de institución cuando corresponda y una huella protegida de tu
+            contraseña. Tu correo y contraseña no se envían a los proveedores de
+            IA. La cuenta se conserva hasta la baja. Puedes solicitarla al
+            soporte de LeeContigo.
+          </p>
+          <p>
+            Una cuenta nueva conserva su correo pendiente de confirmar hasta que
+            acredites que controlas el buzón. Para unirte a espacios o invitar a
+            otras personas se comprueba esa confirmación. Los códigos y claves
+            de respaldo se guardan mediante huellas. Soporte nunca te pedirá tu
+            contraseña.
           </p>
           <p>
             La cookie de sesión dura hasta 30 minutos. Al cerrar sesión, se
@@ -55,10 +62,12 @@ export default function Privacy() {
             vez.
           </p>
           <p>
-            Abrir o cerrar sesión no crea un perfil del niño ni separa los
-            libros y las marcas de quienes comparten este navegador. Si otra
-            familia usará el dispositivo, cierra la sesión, borra los libros y
-            el progreso, o utiliza un perfil de navegador distinto.
+            Los libros, las marcas y las recompensas del navegador se guardan
+            por cuenta adulta o perfil lector. Las preferencias de sonido o
+            tipografía pueden compartirse en el mismo navegador. Los marcadores
+            anteriores a esta separación quedan en el navegador y no se vinculan
+            a una cuenta. En un equipo compartido, cierra la sesión antes de
+            pasar el dispositivo a otra persona.
           </p>
           <h2>Perfiles familiares y escolares</h2>
           <p>
@@ -104,6 +113,12 @@ export default function Privacy() {
             historial y los adjuntos permanecen en LeeContigo. El adulto revisa
             y confirma el contenido antes de asignarlo.
           </p>
+          <p>
+            El servicio registra la cantidad de asignaciones semanales por
+            espacio y las solicitudes de creación con IA por cuenta adulta. Los
+            contadores facilitan el acceso según el plan y se usan para aplicar
+            límites del servicio.
+          </p>
           <h2>Conservación y ejercicio de derechos</h2>
           <p>
             En Cuenta de acompañante puedes descargar tu correo, la fecha de
@@ -141,7 +156,7 @@ export default function Privacy() {
             directamente al lector. Los materiales del aula se mantienen fuera
             de los servicios de IA y del catálogo público.
           </p>
-          <h2>Qué ocurre en la biblioteca de visitante</h2>
+          <h2>Qué ocurre en la biblioteca</h2>
           <p>
             Las respuestas seleccionadas y los intentos de las preguntas se usan
             en memoria. No se guardan en una base de datos ni en el
@@ -174,8 +189,8 @@ export default function Privacy() {
             «Leer desde el inicio» quita la marca de ese libro y nivel. «Borrar
             mi progreso» elimina los puntos y las marcas; borrar un libro creado
             elimina también su marca. No hay sincronización entre dispositivos.
-            Otras personas que usen el mismo navegador pueden ver ese progreso y
-            retomar esos libros.
+            Quien vuelva con el mismo perfil y navegador puede retomar sus
+            libros.
           </p>
           <h2>Qué se envía al solicitar una pista</h2>
           <p>

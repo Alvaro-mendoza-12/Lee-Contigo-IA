@@ -23,7 +23,7 @@ export async function openAccount(page: Page, email: string) {
     localStorage.setItem("tutorial-visto", "true"),
   );
   const code = operator("admin", "invite", email + "\n");
-  await page.goto("/cuenta?accion=alta");
+  await page.goto("/cuenta?accion=invitacion");
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page.getByLabel("Código de invitación").fill(code);
   await page.getByLabel("Nueva contraseña").fill("frase de prueba solo local");

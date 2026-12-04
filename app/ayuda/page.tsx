@@ -12,7 +12,7 @@ const topics = [
   },
   {
     title: "Invitar a una persona al colegio o a la familia",
-    text: "El titular prepara la invitación con el correo de la persona adulta en su panel y comparte el código por un canal privado. La persona invitada entra con ese mismo correo y acepta el código en su panel.",
+    text: "El titular prepara la invitación con el correo de la persona adulta en su panel y comparte el código por un canal privado. La persona invitada crea o abre su cuenta con ese correo, confirma el buzón y acepta el código en su panel.",
     href: "/panel",
     link: "Abrir mi panel",
   },
@@ -30,7 +30,7 @@ const topics = [
   },
   {
     title: "Recuperar la cuenta o cerrar otras sesiones",
-    text: "Si olvidaste la contraseña, solicita el código de recuperación a quien te invitó. Si tienes la sesión abierta, en tu perfil puedes cerrar los accesos de tus otros dispositivos.",
+    text: "Si olvidaste la contraseña, abre el formulario de recuperación y sigue las indicaciones de tu cuenta. Si tienes la sesión abierta, en tu perfil puedes cerrar los accesos de tus otros dispositivos.",
     href: "/cuenta?accion=recuperar",
     link: "Abrir mi cuenta",
   },

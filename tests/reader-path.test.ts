@@ -1,3 +1,4 @@
+import { initializePlanUsage } from "../servidor-cuentas/plan-usage.mjs";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -22,6 +23,7 @@ function school(t: TestContext) {
     "PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE); CREATE TABLE rate_limits(bucket TEXT PRIMARY KEY,attempts INTEGER,until_ms INTEGER)",
   );
   initializeWorkspaces(db);
+  initializePlanUsage(db);
   initializeLearning(db);
   let stamp = Date.UTC(2026, 5, 10, 15);
   const clock = () => stamp;

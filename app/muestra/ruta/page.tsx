@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { requireReadingAccess } from "@/lib/reading-access";
 import { PathOverview } from "@/app/aula/ruta/overview";
 import { pathwayCatalog } from "@/servidor-cuentas/pathway-catalog.mjs";
 import { type Evidence, type PathReport } from "@/lib/reader-path";
 import styles from "@/app/aula/ruta/ruta.module.css";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Una ruta individual de ejemplo" };
 const labels = {
@@ -53,11 +56,12 @@ export default async function PathSample({
 }: {
   searchParams: Promise<{ caso?: string }>;
 }) {
+  const { kind } = await requireReadingAccess();
   const { caso } = await searchParams;
   const selected: Case =
     caso === "apoyo" || caso === "desafio" ? caso : "inicio";
   return (
-    <article className={styles.page}>
+    <article className={styles.page} data-reading-kind={kind}>
       <Link href="/muestra?etapa=fluidez">← Probar la lectura de Río</Link>
       <section className={styles.panel}>
         <h2>Explora una ruta ficticia</h2>
@@ -81,7 +85,11 @@ export default async function PathSample({
       <PathOverview report={example(selected)} />
       <nav className={styles.nav}>
         <Link href="/recorrido">Ver la beta para familias y colegios</Link>
-        <Link href="/cuenta">Abrir mi cuenta adulta</Link>
+        {kind === "adult" ? (
+          <Link href="/cuenta">Abrir mi cuenta adulta</Link>
+        ) : (
+          <Link href="/aprender">Volver a mis lecturas</Link>
+        )}
       </nav>
     </article>
   );

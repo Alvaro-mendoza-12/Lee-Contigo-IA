@@ -17,9 +17,11 @@ import type { CatalogueStory } from "@/lib/story-catalogue";
 export function BibliotecaXP({
   initialLevel,
   catalogue,
+  adult = true,
 }: {
   initialLevel: Level;
   catalogue: CatalogueStory[];
+  adult?: boolean;
 }) {
   const [candados, setCandados] = useState<StoryLocks>(() =>
     cuentosBloqueados(1),
@@ -39,6 +41,7 @@ export function BibliotecaXP({
   return (
     <Library
       initialLevel={initialLevel}
+      adult={adult}
       catalogue={catalogue}
       experienceBar={<BarraXP />}
       lockedStories={candados}

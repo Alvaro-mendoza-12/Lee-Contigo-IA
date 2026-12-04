@@ -31,7 +31,7 @@ test("Seguir leyendo mantiene tres destinos y permite volver al inicio", async (
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto(reader);
   await page.getByRole("button", { name: "Página siguiente" }).click();
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const destinations = page.getByRole("group", { name: "¿Qué quieres hacer?" });
   await expect(destinations.getByRole("link")).toHaveCount(3);
   await destinations
@@ -43,7 +43,7 @@ test("Seguir leyendo mantiene tres destinos y permite volver al inicio", async (
     .getByRole("button", { name: "Leer desde el inicio", exact: true })
     .click();
   await expect(page.getByText("Página 1 de 4", { exact: true })).toBeVisible();
-  await page.goto("/");
+  await page.goto("/biblioteca");
   await expect(
     destinations.getByRole("link", { name: "Cuentos", exact: true }),
   ).toBeVisible();
@@ -84,7 +84,10 @@ test("Borrar mi progreso quita también las marcas de lectura", async ({
   await page.goto(reader);
   await page.getByRole("button", { name: "Página siguiente" }).click();
   expect(
-    await page.evaluate((key) => localStorage.getItem(key), readingPlaceKey),
+    await page.evaluate(
+      (key) => localStorage.getItem(key),
+      readingPlaceKey + ":" + process.env.LEECONTIGO_E2E_SCOPE,
+    ),
   ).not.toBeNull();
   await page.getByRole("button", { name: "Ajustes", exact: true }).click();
   const settings = page.getByRole("dialog", { name: "Ajustes de lectura" });
@@ -95,7 +98,10 @@ test("Borrar mi progreso quita también las marcas de lectura", async ({
     .getByRole("button", { name: "Sí, borrar", exact: true })
     .click();
   expect(
-    await page.evaluate((key) => localStorage.getItem(key), readingPlaceKey),
+    await page.evaluate(
+      (key) => localStorage.getItem(key),
+      readingPlaceKey + ":" + process.env.LEECONTIGO_E2E_SCOPE,
+    ),
   ).toBeNull();
   await page.reload();
   await expect(page.getByText("Página 1 de 4", { exact: true })).toBeVisible();

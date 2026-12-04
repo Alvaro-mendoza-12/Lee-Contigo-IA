@@ -114,6 +114,16 @@ export async function updateLearning(
       return {
         message: "Revisa los permisos de tu cuenta y la vigencia del piloto.",
       };
+    if (result?.error === "assignment_quota")
+      return {
+        message:
+          "Se alcanzó la cuota semanal de asignaciones. Consulta el uso y el próximo reinicio en Mi espacio. Las lecturas actuales siguen disponibles.",
+      };
+    if (result?.error === "material_quota")
+      return {
+        message:
+          "El espacio alcanzó la capacidad de materiales propios. Puedes reutilizar material guardado o consultar los planes en Mi espacio.",
+      };
     if (response.status === 409)
       return {
         message:

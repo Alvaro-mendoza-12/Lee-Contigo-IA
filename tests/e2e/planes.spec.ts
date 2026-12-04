@@ -9,10 +9,10 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
     page.getByRole("heading", { name: "Planes de lectura", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Familia mensual" }),
+    page.getByRole("heading", { name: "Familia", exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Colegio por aula" }),
+    page.getByRole("heading", { name: "Colegio", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Pagar · solo demostración" }),
@@ -23,7 +23,7 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
     page.getByRole("region", { name: "Muestra de pago" }),
   ).toContainText("240");
   await expect(
-    page.getByRole("link", { name: /Solicitar acceso a administracion/ }),
+    page.getByRole("link", { name: /Consultar a administracion/ }),
   ).toHaveAttribute("href", /^mailto:administracion@novvinapp\.com/);
   expect(
     await page.evaluate(
@@ -35,6 +35,19 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();
   expect(accessibility.violations.map((v) => v.id)).toEqual([]);
-  await page.getByRole("link", { name: "Ya tengo mi código de alta" }).click();
-  await expect(page).toHaveURL(/\/cuenta\?accion=alta/);
+  await expect(
+    page.getByRole("heading", { name: "Individual", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("table", { name: "Límites de lectura y preparación" })
+      .getByRole("rowheader", { name: "Prueba institucional" }),
+  ).toBeVisible();
+  await page.getByLabel("Plan de muestra").selectOption("individual-month");
+  await expect(
+    page.getByRole("region", { name: "Muestra de pago" }),
+  ).toContainText(/12[.,]90/);
+  await expect(
+    page.getByRole("link", { name: "Crear cuenta familiar" }),
+  ).toHaveAttribute("href", "/cuenta?accion=alta&tipo=familia");
 });

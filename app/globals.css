@@ -4091,3 +4091,6 @@ svg {
 .home-adult-entry div {display:flex; align-items:center; gap:.65rem;}
 .home-adult-entry h2 {font-size:1.2rem; margin:0;}
 .home-welcome-copy > .inline-link {min-height:44px; display:inline-flex; align-items:center;}
+
+.commercial-nav a { white-space:normal; text-align:center; }
+@media(max-width:420px){.commercial-nav a {padding-inline:.5rem; min-height:44px; font-size:.76rem; line-height:1.15;}}

@@ -1,5 +1,5 @@
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
-import { getAdultSession } from "@/lib/adult-session";
+import { readingAccess } from "@/lib/reading-access";
 
 import { getGatewayFailureDetails } from "@/lib/ai-diagnostics";
 import { getTextAiModel } from "@/lib/ai-models";
@@ -25,6 +25,9 @@ function reply(body: unknown, status = 200) {
   });
 }
 export async function POST(request: Request) {
+  const actor = await readingAccess();
+  if (!actor)
+    return reply({ error: "Inicia sesión para acceder a la práctica." }, 401);
   const origin = request.headers.get("origin");
   if (origin) {
     try {
@@ -66,8 +69,8 @@ export async function POST(request: Request) {
       },
       status,
     );
-  const adult = await getAdultSession();
-  if (!adult) return prepared("guest");
+  if (actor.kind !== "adult") return prepared("student");
+  const adult = actor;
   if (!hasTextAi()) return prepared("not_configured");
   const key = [
     input.storyId,

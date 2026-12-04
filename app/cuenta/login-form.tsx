@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import type { AccountMode } from "@/lib/adult-auth";
 import { submitAdultAccount } from "./actions";
 import styles from "./cuenta.module.css";
@@ -12,12 +12,73 @@ const label = {
   recover: "Cambiar mi contraseña",
 };
 
-export function AccountForm({ mode }: { mode: AccountMode }) {
+export function AccountForm({
+  mode,
+  invited = false,
+  initialKind = "family",
+}: {
+  mode: AccountMode;
+  invited?: boolean;
+  initialKind?: "family" | "school";
+}) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
+  const [kind, setKind] = useState(initialKind);
+  const direct = mode === "register" && !invited;
   return (
     <>
       <form action={submit} className={styles.form}>
         <input type="hidden" name="mode" value={mode} />
+        {mode === "register" && (
+          <input
+            type="hidden"
+            name="registration"
+            value={direct ? "direct" : "invited"}
+          />
+        )}
+        {direct && (
+          <>
+            <label>
+              Tipo de cuenta
+              <select
+                name="kind"
+                value={kind}
+                onChange={(event) =>
+                  setKind(event.target.value === "school" ? "school" : "family")
+                }
+              >
+                <option value="family">Familia</option>
+                <option value="school">Institución educativa</option>
+              </select>
+            </label>
+            {kind === "school" && (
+              <label>
+                Tipo de institución
+                <select name="institutionType" defaultValue="school">
+                  <option value="school">Colegio</option>
+                  <option value="academy">Academia</option>
+                  <option value="organization">Organización educativa</option>
+                </select>
+              </label>
+            )}
+            <label>
+              {kind === "family"
+                ? "Nombre de tu espacio familiar"
+                : "Nombre de la institución"}
+              <input
+                name="workspaceName"
+                maxLength={80}
+                required
+                autoComplete="off"
+              />
+              {kind === "family" && (
+                <small>
+                  Elige un nombre para el espacio, por ejemplo «Lecturas en
+                  casa».
+                </small>
+              )}
+            </label>
+          </>
+        )}
         <label>
           Correo de la persona adulta
           <input
@@ -30,7 +91,7 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
             required
           />
         </label>
-        {mode !== "login" && (
+        {mode !== "login" && !direct && (
           <label>
             {mode === "register"
               ? "Código de invitación"
@@ -79,8 +140,9 @@ export function AccountForm({ mode }: { mode: AccountMode }) {
         {mode !== "login" && (
           <Link href="/cuenta">Ya tengo cuenta. Iniciar sesión</Link>
         )}
-        {mode !== "register" && (
-          <Link href="/cuenta?accion=alta">
+        {!direct && <Link href="/cuenta?accion=alta">Crear una cuenta</Link>}
+        {!invited && (
+          <Link href="/cuenta?accion=invitacion">
             Crear una cuenta con mi invitación
           </Link>
         )}

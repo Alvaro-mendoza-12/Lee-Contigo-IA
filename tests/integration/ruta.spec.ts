@@ -4,10 +4,13 @@ import { openAccount, grantPilot } from "./helpers/comercial";
 import { addReader, getEntry, answer } from "./helpers/aula";
 import { pathwayCatalog } from "../../servidor-cuentas/pathway-catalog.mjs";
 
-test("la misma ruta pública explica muestra inicial, refuerzo y desafío sin cuenta", async ({
+test("la muestra protegida explica muestra inicial, refuerzo y desafío tras identificarse", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("/muestra/ruta");
+  await expect(page).toHaveURL(/\/cuenta(?:\?|$)/);
+  await openAccount(page, "muestra-ruta-" + randomUUID() + "@example.invalid");
   await page.goto("/muestra/ruta");
   const next = page
     .locator("section")
@@ -29,7 +32,7 @@ test("la misma ruta pública explica muestra inicial, refuerzo y desafío sin cu
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);
   await page.goto("/aula/ruta?espacio=ficticio&perfil=ficticio");
-  await expect(page).toHaveURL(/\/cuenta(?:\?|$)/);
+  await expect(page.getByText(/Elige un lector a tu cargo/)).toBeVisible();
 });
 
 test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafío basado en las respuestas del estudiante", async ({

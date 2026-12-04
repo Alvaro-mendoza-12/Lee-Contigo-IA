@@ -35,8 +35,8 @@ export const escenas: Escena[] = [
     question: "Elige la entrada que quieres explicar.",
     options: ["La de Río", "La de la docente"],
     replies: [
-      "Río entra con un código de un solo uso. El código se renueva desde el espacio adulto.",
-      "La docente se autentica con su cuenta adulta y entra al espacio que la invitó.",
+      "Río entra con un código de un solo uso. El adulto lo genera desde el perfil del lector.",
+      "La docente crea o abre su cuenta adulta y acepta la invitación al espacio.",
     ],
     href: "/acceso",
     link: "Ver las opciones de acceso",
@@ -51,7 +51,7 @@ export const escenas: Escena[] = [
     options: ["Su lectura asignada", "La biblioteca abierta"],
     replies: [
       "En la sesión privada abre su actividad pendiente. El acceso pide un código emitido por el adulto.",
-      "La biblioteca se puede explorar como visitante. Un visitante puede probar el lector antes de recibir una actividad privada.",
+      "La biblioteca ilustrada se abre con una sesión adulta o con el código que entrega la persona que acompaña.",
     ],
     href: "/aprender",
     link: "Ver la entrada de estudiante",
@@ -166,7 +166,7 @@ export const escenas: Escena[] = [
     title: "Calcular el precio que se desea validar",
     actor: "Equipo comprador",
     evidence:
-      "Para Perú se propone S/ 120 mensuales por cada bloque de 25 plazas. El piloto actual concede accesos gratuitos y mantiene los cobros deshabilitados.",
+      "Para Perú se propone S/ 120 mensuales por cada bloque de 25 plazas. Una institución puede empezar con cinco plazas gratuitas durante catorce días. Los cobros de los planes están deshabilitados.",
     question: "¿Cuánto supondría el plan escolar?",
     options: ["50 plazas", "100 plazas"],
     replies: [

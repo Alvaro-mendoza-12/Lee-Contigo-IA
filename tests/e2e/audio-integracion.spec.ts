@@ -90,7 +90,7 @@ for (const enabled of [false, true]) {
     // 55 XP: «Vamos a pensar» suma 30 y sube a Lector Brote (60 XP).
     await page.evaluate(() =>
       localStorage.setItem(
-        "lee-contigo-progreso",
+        "lee-contigo-progreso:" + document.querySelector("[data-reading-workspace]")?.getAttribute("data-reading-workspace"),
         JSON.stringify({ version: 1, xp: 55, recompensas: [] }),
       ),
     );

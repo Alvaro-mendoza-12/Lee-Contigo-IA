@@ -131,6 +131,11 @@ export default async function Classroom({
                   {s.name}
                 </Link>
               ))}
+            <Link
+              href={"/panel?espacio=" + encodeURIComponent(space.id) + "#uso"}
+            >
+              Revisar uso del plan
+            </Link>
             <Link href="/aprender">Entrada de estudiantes</Link>
             <RefreshClassroom />
             <a href={"/aula/informe?espacio=" + encodeURIComponent(space.id)}>

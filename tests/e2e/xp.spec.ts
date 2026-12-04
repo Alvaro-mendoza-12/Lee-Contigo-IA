@@ -1,10 +1,11 @@
+import { readingState } from "./helpers/reading-state";
 import { expect, test, type Page } from "@playwright/test";
 import { getStory } from "../../lib/stories";
 
 // A first-time reader: no XP yet, the guide already seen.
 test.use({
   storageState: {
-    cookies: [],
+    cookies: readingState().cookies,
     origins: [
       {
         origin: new URL(process.env.TEST_BASE_URL || "http://127.0.0.1:4173")
@@ -19,7 +20,10 @@ async function guardarXP(page: Page, xp: number) {
   await page.evaluate(
     (valor) =>
       localStorage.setItem(
-        "lee-contigo-progreso",
+        "lee-contigo-progreso:" +
+          document
+            .querySelector("[data-reading-workspace]")
+            ?.getAttribute("data-reading-workspace"),
         JSON.stringify({ version: 1, xp: valor, recompensas: [] }),
       ),
     xp,
@@ -30,20 +34,34 @@ async function guardarXP(page: Page, xp: number) {
 test("el inicio muestra la barra y los candados del nivel 1", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
+  await page.getByText("Mi recorrido de biblioteca", { exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Mi experiencia de lectura" }),
   ).toContainText("Lector Semilla");
+  const collections = page.getByRole("group", { name: "Elegir una colección" });
   // barco-de-papel solo está en la estantería del reto: usamos tambor-lluvia.
+  await collections
+    .getByRole("button", { name: "Naturaleza", exact: true })
+    .click();
   const bloqueado = page.locator('[data-story-id="tambor-lluvia"]');
   await expect(bloqueado).toHaveAttribute("data-locked", "true");
   await expect(bloqueado).toContainText("Se desbloquea al ser Lector Brote");
+  await collections
+    .getByRole("button", { name: "Amigos", exact: true })
+    .click();
   await expect(
     page.locator('[data-story-id="luz-del-bosque"]'),
   ).toHaveAttribute("data-locked", "false");
 
   await guardarXP(page, 60);
+  await collections
+    .getByRole("button", { name: "Naturaleza", exact: true })
+    .click();
   await expect(bloqueado).toHaveAttribute("data-locked", "false");
+  await collections
+    .getByRole("button", { name: "Aventuras", exact: true })
+    .click();
   await expect(
     page.locator('[data-story-id="sendero-huellas"]'),
   ).toHaveAttribute("data-locked", "true");
@@ -62,7 +80,7 @@ test("un cuento bloqueado por URL muestra el candado sin el relato", async ({
   await page.goto("/practicar/barco-de-papel?nivel=paso");
   await expect(page.locator(".question-card")).toHaveCount(0);
   await page.getByRole("link", { name: "Volver a los cuentos" }).click();
-  await expect(page).toHaveURL(/\/#cuentos$/);
+  await expect(page).toHaveURL(/\/biblioteca.*#cuentos$/);
 });
 
 test("sin el reto abierto, ?nivel=reto se lee en Paso a paso con aviso", async ({
@@ -123,7 +141,15 @@ test("«Vamos a pensar» suma 30 XP y sube de nivel una sola vez", async ({
   await expect(page).toHaveURL(/\/practicar\/luz-del-bosque/);
   expect(
     await page.evaluate(
-      () => JSON.parse(localStorage.getItem("lee-contigo-progreso")!).xp,
+      () =>
+        JSON.parse(
+          localStorage.getItem(
+            "lee-contigo-progreso:" +
+              document
+                .querySelector("[data-reading-workspace]")
+                ?.getAttribute("data-reading-workspace"),
+          )!,
+        ).xp,
     ),
   ).toBe(70);
 
@@ -136,7 +162,15 @@ test("«Vamos a pensar» suma 30 XP y sube de nivel una sola vez", async ({
   await expect(page).toHaveURL(/\/practicar\/luz-del-bosque/);
   expect(
     await page.evaluate(
-      () => JSON.parse(localStorage.getItem("lee-contigo-progreso")!).xp,
+      () =>
+        JSON.parse(
+          localStorage.getItem(
+            "lee-contigo-progreso:" +
+              document
+                .querySelector("[data-reading-workspace]")
+                ?.getAttribute("data-reading-workspace"),
+          )!,
+        ).xp,
     ),
   ).toBe(70);
 });
@@ -218,8 +252,14 @@ test("acertar a la primera suma 10 XP y terminar suma 20 más", async ({
   const xp = () =>
     page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem("lee-contigo-progreso") ?? '{"xp":0}')
-          .xp,
+        JSON.parse(
+          localStorage.getItem(
+            "lee-contigo-progreso:" +
+              document
+                .querySelector("[data-reading-workspace]")
+                ?.getAttribute("data-reading-workspace"),
+          ) ?? '{"xp":0}',
+        ).xp,
     );
   for (const [i, question] of questions.entries()) {
     await page.locator(".answers label").nth(question.correct).click();
@@ -317,12 +357,19 @@ test("borrar mi progreso pide confirmación y vuelve al nivel 1", async ({
     ajustes.getByRole("radio", { name: "Un nuevo reto" }),
   ).toBeDisabled();
   expect(
-    await page.evaluate(() => localStorage.getItem("lee-contigo-progreso")),
+    await page.evaluate(() =>
+      localStorage.getItem(
+        "lee-contigo-progreso:" +
+          document
+            .querySelector("[data-reading-workspace]")
+            ?.getAttribute("data-reading-workspace"),
+      ),
+    ),
   ).toBeNull();
 });
 
 test("en modo demo todo queda abierto", async ({ page }) => {
-  await page.goto("/?demo=1");
+  await page.goto("/biblioteca?demo=1");
   await expect(page.locator('[data-locked="true"]')).toHaveCount(0);
   await page.goto("/leer/orquesta-del-bosque?nivel=reto");
   await expect(page).toHaveURL(/nivel=reto/);

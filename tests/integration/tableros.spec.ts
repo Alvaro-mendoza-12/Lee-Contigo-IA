@@ -47,7 +47,7 @@ test("la dirección consulta plazas y grupos; el aula encuentra perfiles por act
   await expect(page.getByRole("row", { name: /Bosque Lectura/ })).toContainText(
     "0 / 0",
   );
-  await expect(page.getByRole("meter")).toHaveAttribute("value", "1");
+  await expect(page.getByRole("meter",{name:"Ocupación de plazas"})).toHaveAttribute("value", "1");
   await page.getByLabel("Curso del informe").selectOption("Lectura");
   await page.getByRole("button", { name: "Filtrar informe" }).click();
   await expect(page).toHaveURL(/curso=Lectura/);
@@ -72,5 +72,5 @@ test("la dirección consulta plazas y grupos; el aula encuentra perfiles por act
   await expect(page.getByRole("main").getByRole("alert")).toContainText(
     "Ese espacio no está disponible",
   );
-  await expect(page.getByRole("meter")).toHaveCount(0);
+  await expect(page.getByRole("meter",{name:"Ocupación de plazas"})).toHaveCount(0);
 });

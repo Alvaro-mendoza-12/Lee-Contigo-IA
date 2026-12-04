@@ -159,6 +159,32 @@
   border-radius: 10px;
   padding: 8px 12px;
 }
+.form select {
+  min-height: 46px;
+  border: 1px solid #74877a;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  padding: 8px 12px;
+  font: inherit;
+}
+.verify {
+  width: 100%;
+  padding: 1rem;
+  background: #f4f8f5;
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+}
+.verify summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.verify form {
+  margin-top: 0.8rem;
+}
+.verify a {
+  text-decoration: underline;
+}
 .form input:focus-visible {
   outline: 3px solid var(--forest);
   outline-offset: 3px;

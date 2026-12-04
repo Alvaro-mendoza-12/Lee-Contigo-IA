@@ -7,26 +7,24 @@ export function initializeOperators(db) {
   ) STRICT`);
 }
 
-export function createWorkspaceAccess(db, now) {
+export function createWorkspaceAccess(db, now, commercial) {
   const isOperator = db.prepare(
     "SELECT 1 FROM platform_operators WHERE subject=?",
   );
-  const spaces = db.prepare(`SELECT w.id,w.name,w.kind,m.role,w.suspended,
-    EXISTS (SELECT 1 FROM workspace_access_terms t WHERE t.workspace_id=w.id AND t.starts_at<=? AND t.ends_at>?) AS licensed
+  const spaces = db.prepare(`SELECT w.id,w.name,w.kind,m.role,w.suspended
     FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id
     WHERE m.subject=? ORDER BY w.name COLLATE NOCASE,w.id`);
   function destinations(subject) {
-    const time = now();
     return {
       operator: Boolean(isOperator.get(subject)),
-      workspaces: spaces.all(time, time, subject).map((space) => ({
+      workspaces: spaces.all(subject).map((space) => ({
         id: space.id,
         name: space.name,
         kind: space.kind,
         role: space.role,
         status: space.suspended
           ? "suspended"
-          : space.licensed
+          : commercial.license(space.id).active
             ? "active"
             : "inactive",
       })),

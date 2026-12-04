@@ -1,3 +1,4 @@
+import { initializePlanUsage } from "../servidor-cuentas/plan-usage.mjs";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { DatabaseSync } from "node:sqlite";
@@ -19,6 +20,7 @@ function fixture(t: TestContext) {
     "PRAGMA foreign_keys=ON; CREATE TABLE accounts(id TEXT PRIMARY KEY,email TEXT UNIQUE); CREATE TABLE rate_limits(bucket TEXT PRIMARY KEY, attempts INTEGER, until_ms INTEGER)",
   );
   initializeWorkspaces(db);
+  initializePlanUsage(db);
   initializeLearning(db);
   const users = ["titular", "uno", "dos", "ajeno"];
   for (const user of users)

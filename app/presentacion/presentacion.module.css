@@ -65,7 +65,6 @@
   outline-offset: 4px;
 }
 .primary,
-.printButton,
 .flow,
 .pager a,
 .paths a {
@@ -85,14 +84,6 @@
 }
 .primary:hover {
   background: #315f4f;
-}
-.printButton {
-  border: 0;
-  background: transparent;
-  color: var(--pine);
-  padding: 0.45rem 0.1rem;
-  border-bottom: 1px solid currentColor;
-  cursor: pointer;
 }
 .book {
   min-height: 350px;
@@ -309,9 +300,6 @@
 .closing > a {
   flex-shrink: 0;
 }
-.printScenes {
-  display: none;
-}
 @media (max-width: 760px) {
   .hero,
   .paths,
@@ -354,73 +342,56 @@
     align-items: flex-start;
   }
 }
-@media print {
-  :global(body):has(.page) :global(.site-header),
-  :global(body):has(.page) :global(.site-footer),
-  :global(body):has(.page) :global(.skip-link),
-  .actions,
-  .demoLayout,
-  .closing > a,
-  .paths a {
-    display: none !important;
-  }
-  .printScenes {
-    display: block;
-    padding-left: 1.3rem;
-  }
-  .printScenes > li {
-    break-inside: avoid;
-    margin: 0.7rem 0;
-  }
-  .printScenes h3 {
-    font-size: 14pt;
-  }
-  .printScenes p,
-  .printScenes ul,
-  .printScenes strong {
-    font-size: 10pt;
-  }
-  .page {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    max-width: none;
-    color: black;
-  }
-  .hero,
-  .heading,
-  .paths {
-    display: block;
-  }
-  .heroCopy,
-  .paths section,
-  .closing {
-    padding: 0.5rem 0;
-  }
-  .page .hero,
-  .paths section,
-  .closing {
-    background: white;
-    border: 0;
-  }
-  .heroCopy h1 {
-    font-size: 32pt;
-    margin: 0.25rem 0;
-  }
-  .heroCopy > p:not(.eyebrow) {
-    max-width: none;
-  }
-  .book {
-    display: none;
-  }
-  .paths {
-    margin: 0.5rem 0;
-  }
-  .heading {
-    margin: 0.5rem 0;
-  }
-  .heading h2,
-  .closing h2 {
-    font-size: 18pt;
+
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--pine);
+  font-weight: 800;
+  text-decoration: underline;
+}
+.people {
+  margin-top: clamp(1.5rem, 4vw, 3rem);
+}
+.people > h2 {
+  font-family: Georgia, serif;
+  font-size: clamp(1.6rem, 4vw, 2.75rem);
+  font-weight: 500;
+  line-height: 1.15;
+}
+.book img {
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+.book img.current {
+  opacity: 1;
+}
+.carouselControls {
+  position: absolute;
+  bottom: 0.85rem;
+  right: 0.85rem;
+  display: flex;
+  gap: 0.25rem;
+  z-index: 1;
+}
+.carouselControls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  min-height: 44px;
+  border-radius: 0.55rem;
+  background: #fffdf6;
+  border: 1px solid #dfd9c2;
+  color: var(--pine);
+  cursor: pointer;
+}
+.book figcaption {
+  bottom: 4.3rem;
+  max-width: 75%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .book img {
+    transition: none;
   }
 }

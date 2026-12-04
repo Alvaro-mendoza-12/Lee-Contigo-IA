@@ -295,3 +295,17 @@
 .indicators dd:has(a) {
   font-size: 1rem;
 }
+
+#uso {
+  scroll-margin-top: 5rem;
+}
+.indicators dd {
+  overflow-wrap: anywhere;
+}
+.indicators dd:has(meter) {
+  line-height: 1;
+}
+.indicators dd:not(:first-of-type) {
+  font-size: 0.9rem;
+  font-weight: 700;
+}

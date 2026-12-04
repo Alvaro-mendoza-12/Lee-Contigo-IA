@@ -1,0 +1,23 @@
+# Alta adulta y acreditación del correo
+
+Una familia puede crear una cuenta con su correo, contraseña, confirmación de mayoría de edad y un nombre para su espacio. Una institución también elige si representa a un colegio, academia u organización educativa. El registro crea en una transacción una identidad adulta, un espacio propio y su plan inicial. Elegir el mismo nombre que otra institución crea un espacio distinto. Las funciones para estudiantes siguen usando códigos gestionados por adultos y los perfiles ficticios autorizados en la beta.
+
+El servidor valida la contraseña con scrypt asíncrono y limita la concurrencia. SQLite aplica hasta doce intentos de alta abierta por minuto entre todas las instancias que comparten la base, además de los límites de cuenta y de servicio. Las altas con códigos emitidos previamente siguen disponibles en `/cuenta?accion=invitacion`.
+
+## Confirmación asistida
+
+Quien se registra puede usar su propio espacio. Para enviar o aceptar invitaciones a espacios, recibir titularidad transferida o ser designado operador, un alta directa debe acreditar su correo. Desde **Perfil y sesiones** el adulto solicita la confirmación. Un operador emite un código con `node servidor-cuentas/admin.mjs verify-mailbox` y el correo exacto por entrada estándar. Tras comprobar la dirección, lo entrega al buzón por el canal verificado. La beta admite este procedimiento sin SMTP.
+
+El código dura quince minutos, está ligado al identificador de la cuenta y se consume dentro de esa misma sesión adulta. El código de membresía se introduce posteriormente en el panel. Los códigos de alta, membresía, recuperación y confirmación de correo tienen usos independientes. Los códigos e identificadores de sesión se guardan como huellas.
+
+## Recuperar una cuenta
+
+1. El adulto inicia el trámite en `/cuenta?accion=recuperar`. Soporte verifica la titularidad por su canal registrado y entrega el código de recuperación de quince minutos. Para correos verificados, se usa `admin.mjs recover` con la dirección por entrada estándar.
+2. Para una cuenta directa pendiente de verificación, **Perfil y sesiones** permite descargar una clave de respaldo desde una sesión existente. Debe guardarse de forma privada. Para recuperar esa misma cuenta, el operador verifica el buzón y recibe por el canal privado la clave guardada. Ejecuta `admin.mjs recover-with-key --confirm` con un objeto JSON por entrada estándar, con campos `email` y `key`. La clave se consume una sola vez. El operador entrega el código al buzón confirmado. No se solicitan contraseñas.
+3. Si alguien ocupó la dirección antes de verificarla, o el solicitante carece de pruebas de control de la cuenta previa, el operador verifica por separado el control del buzón y revisa el caso con el titular. Con autorización documentada, ejecuta `admin.mjs release-unverified --confirm` con campos `email` y `operator` por entrada estándar. Solo se admite para una dirección pendiente de verificación. La cuenta previa se conserva con una dirección interna aleatoria, se bloquean sus credenciales y se suspenden sus propios espacios. La dirección queda disponible para un registro limpio. Las invitaciones entrantes válidas siguen requiriendo el nuevo correo verificado y su código de membresía. La persona que recupera la dirección no hereda los datos anteriores.
+
+Los comandos se ejecutan dentro del servicio privado dedicado con su base configurada. No pegues claves, códigos o expedientes en tickets, en argumentos del proceso ni en el historial del shell. Las copias restauradas deben pasar por `revoke-restored --confirm`, que elimina también verificaciones y claves de respaldo pendientes.
+
+## Acceso al contenido privado
+
+Las páginas de biblioteca, lectura, práctica, muestra y creación consultan la sesión antes de enviar contenido en HTML o React Server Components. Las sesiones infantiles se validan contra el perfil, la caducidad y la licencia. Su editor local no invoca generación adulta. La cuenta, las clases y los informes siguen comprobándose por rol. Los controles de lectura exigen una sesión también en las API que entregan pistas o fragmentos. La portada, la presentación y los planes siguen disponibles para visitantes.

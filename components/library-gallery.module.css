@@ -1,0 +1,76 @@
+.collections {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 0.8rem 0 1.25rem;
+}
+.collections button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.43rem 0.55rem;
+  border-radius: 1rem;
+  border: 2px solid #ddd5ef;
+  background: #fff;
+  color: #302452;
+  min-height: 54px;
+  font: inherit;
+  cursor: pointer;
+}
+.collections button[aria-pressed="true"] {
+  border-color: #6b42b2;
+  background: #f0e8ff;
+  box-shadow: 0 2px 0 #6b42b2;
+}
+.collections button:last-child svg {
+  color: #675026;
+  flex: none;
+}
+.thumb {
+  display: block;
+  position: relative;
+  width: 3rem;
+  height: 2.5rem;
+  flex: none;
+  overflow: hidden;
+  border-radius: 0.6rem;
+}
+.thumb :global(.story-art) {
+  height: 100%;
+  width: 100%;
+}
+.trail {
+  padding: 0.7rem 1rem;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+.trail summary {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 850;
+  color: var(--forest-dark);
+}
+.trail summary::after {
+  content: "＋";
+  margin-left: auto;
+}
+.trail[open] summary::after {
+  content: "−";
+}
+@media (max-width: 700px) {
+  .collections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .collections button {
+    font-size: 0.92rem;
+  }
+  .thumb {
+    width: 2.3rem;
+    height: 2.1rem;
+  }
+}

@@ -1,5 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { coverLinks, selectCollection } from "./helpers/library";
 
 test.use({ hasTouch: true });
 
@@ -59,7 +60,7 @@ test("el menú móvil ocupa una fila con iconos, nombres y estado actual", async
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const nav = page.getByRole("navigation", { name: "Navegación principal" });
   await expect(nav.getByRole("link")).toHaveCount(3);
   expect(
@@ -68,7 +69,7 @@ test("el menú móvil ocupa una fila con iconos, nombres y estado actual", async
   await nav.getByRole("link", { name: "Cuentos", exact: true }).tap();
   await expect(
     nav.getByRole("link", { name: "Cuentos", exact: true }),
-  ).toHaveAttribute("href", "/");
+  ).toHaveAttribute("href", "/biblioteca");
   await expect(
     nav.getByRole("link", { name: "Cuentos", exact: true }),
   ).toHaveAttribute("aria-current", "page");
@@ -95,20 +96,21 @@ test("las tres categorías muestran cuentos y se deslizan con dedo, botones y te
   const friends = page.getByRole("region", { name: "Amigos", exact: true });
   const rail = friends.getByRole("list");
   await expect(friends.getByRole("link")).toHaveCount(5);
+  await selectCollection(page, "Naturaleza");
   await expect(
     page
       .getByRole("region", { name: "Naturaleza", exact: true })
       .getByRole("link"),
   ).toHaveCount(5);
+  await selectCollection(page, "Aventuras");
   await expect(
     page
       .getByRole("region", { name: "Aventuras", exact: true })
       .getByRole("link"),
   ).toHaveCount(9);
-  const hrefs = await page
-    .locator(".story-card-direct[href^='/leer/']")
-    .evaluateAll((elements) => elements.map((el) => el.getAttribute("href")));
+  const hrefs = await coverLinks(page);
   expect(new Set(hrefs).size).toBe(18);
+  await selectCollection(page, "Amigos");
   const previous = friends.getByRole("button", {
     name: "Ver cuentos anteriores de Amigos",
   });

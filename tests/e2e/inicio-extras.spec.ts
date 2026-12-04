@@ -1,11 +1,15 @@
 import { expect, test, type Page } from "@playwright/test";
 import { storiesForShelf } from "../../lib/stories";
+import { coverLinks, selectCollection } from "./helpers/library";
 
 async function marcarLeidos(page: Page, ids: string[]) {
   await page.evaluate(
     (lista) =>
       localStorage.setItem(
-        "lee-contigo-progreso",
+        "lee-contigo-progreso:" +
+          document
+            .querySelector("[data-reading-workspace]")
+            ?.getAttribute("data-reading-workspace"),
         JSON.stringify({
           version: 1,
           xp: 500,
@@ -20,7 +24,7 @@ async function marcarLeidos(page: Page, ids: string[]) {
 test("«Ver guía» se lee bien, mide al menos 48 px y abre la guía", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const guia = page.getByRole("button", { name: "Ver guía", exact: true });
   await expect(guia).toHaveText(/Ver guía/i);
   await expect(guia).toHaveCSS("text-transform", "uppercase");
@@ -34,7 +38,7 @@ test("«Ver guía» se lee bien, mide al menos 48 px y abre la guía", async ({
 test("el botón de sonido empieza apagado y se sincroniza con Ajustes", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const sonido = page.getByRole("switch", { name: "Sonido", exact: true });
   await expect(sonido).toHaveAttribute("aria-checked", "false");
   await sonido.click();
@@ -53,7 +57,7 @@ test("el botón de sonido empieza apagado y se sincroniza con Ajustes", async ({
   // La música se elige en Ajustes; el botón del inicio la apaga junto al resto.
   await ajustes.getByRole("switch", { name: /Música/ }).click();
 
-  await page.goto("/");
+  await page.goto("/biblioteca");
   await expect(sonido).toHaveAttribute("aria-checked", "true");
   await sonido.click();
   await expect(sonido).toHaveAttribute("aria-checked", "false");
@@ -78,7 +82,7 @@ test("en el celular el botón de sonido es redondo y solo tiene ícono", async (
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const sonido = page.getByRole("switch", { name: "Sonido", exact: true });
   const caja = (await sonido.boundingBox())!;
   expect(Math.round(caja.width)).toBe(48);
@@ -89,15 +93,16 @@ test("en el celular el botón de sonido es redondo y solo tiene ícono", async (
   await expect(sonido).toContainText("Sonido: no");
 });
 
-test("«Ya los leíste» aparece al final y no repite cuentos", async ({
+test("«Ya los leíste» conserva las lecturas sin repetirlas entre categorías", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const leidos = page.locator("#cuentos-leidos");
   await expect(page.getByRole("heading", { name: "Amigos" })).toBeVisible();
   await expect(leidos).toHaveCount(0);
 
   await marcarLeidos(page, ["luz-del-bosque", "mapa-sonidos"]);
+  await selectCollection(page, "Ya los leíste");
   await expect(
     page.getByRole("heading", { name: "Ya los leíste" }),
   ).toBeVisible();
@@ -112,20 +117,25 @@ test("«Ya los leíste» aparece al final y no repite cuentos", async ({
     "aria-labelledby",
     "cuentos-leidos-title",
   );
-  const total = await page
-    .locator(".story-card-direct[href^='/leer/']")
-    .count();
-  expect(total).toBe(storiesForShelf("paso").length);
+  const unread = await coverLinks(page);
+  expect(unread.length + 2).toBe(storiesForShelf("paso").length);
+  expect(
+    unread.some(
+      (href) =>
+        href.includes("luz-del-bosque") || href.includes("mapa-sonidos"),
+    ),
+  ).toBe(false);
 });
 
 test("«Inventar mi cuento» sigue visible con todas las Aventuras leídas", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const aventuras = storiesForShelf("paso")
     .filter((story) => story.category === "aventuras")
     .map((story) => story.id);
   await marcarLeidos(page, aventuras);
+  await selectCollection(page, "Aventuras");
   const fila = page.locator("#cuentos-descubrimientos");
   await expect(fila.locator("[data-story-id]")).toHaveCount(0);
   await expect(
@@ -133,6 +143,7 @@ test("«Inventar mi cuento» sigue visible con todas las Aventuras leídas", asy
       name: "Inventar mi cuento con inteligencia artificial",
     }),
   ).toBeVisible();
+  await selectCollection(page, "Ya los leíste");
   await expect(page.locator("#cuentos-leidos [data-story-id]")).toHaveCount(
     aventuras.length,
   );

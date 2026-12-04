@@ -2,6 +2,9 @@ import { notFound } from "next/navigation";
 import { getStory, getLevel } from "@/lib/stories";
 import { Practice } from "@/components/practice";
 import { GuardiaCuento } from "@/components/guardia-cuento";
+import { requireReadingAccess } from "@/lib/reading-access";
+import { ReadingWorkspace } from "@/components/reading-workspace";
+export const dynamic = "force-dynamic";
 export const metadata = { title: "Explora lo que leíste" };
 export default async function PracticePage({
   params,
@@ -11,15 +14,18 @@ export default async function PracticePage({
   searchParams: Promise<{ nivel?: string }>;
 }) {
   const [{ id }, { nivel }] = await Promise.all([params, searchParams]);
+  const { scope, kind } = await requireReadingAccess();
   const story = getStory(id);
   if (!story) notFound();
   return (
-    <GuardiaCuento storyId={story.id} level={getLevel(nivel)}>
-      <Practice
-        key={id + getLevel(nivel)}
-        story={story}
-        level={getLevel(nivel)}
-      />
-    </GuardiaCuento>
+    <ReadingWorkspace scope={scope} kind={kind}>
+      <GuardiaCuento storyId={story.id} level={getLevel(nivel)}>
+        <Practice
+          key={id + getLevel(nivel)}
+          story={story}
+          level={getLevel(nivel)}
+        />
+      </GuardiaCuento>
+    </ReadingWorkspace>
   );
 }

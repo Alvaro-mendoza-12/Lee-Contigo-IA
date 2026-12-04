@@ -43,6 +43,9 @@ export async function updatePath(
     operation: part === "assign" ? "path-assign" : "path-save",
     input,
   });
+  const result = await reply.json().catch(() => null);
+  if (result?.error === "assignment_quota")
+    return "Se alcanzó la cuota semanal. Consulta el uso y el reinicio en Mi espacio.";
   if (!reply.ok)
     return reply.status === 401
       ? "Vuelve a entrar con tu cuenta adulta."
@@ -57,7 +60,7 @@ export async function updatePath(
   if (part !== "assign") return "Datos de práctica actualizados.";
   revalidatePath("/aula");
   revalidatePath("/aprender");
-  const result = await reply.json();
+
   return result.assigned
     ? "Lectura asignada a " +
         result.assigned +

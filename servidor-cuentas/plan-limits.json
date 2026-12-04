@@ -1,0 +1,39 @@
+{
+  "free": {
+    "label": "Gratuito",
+    "seats": 1,
+    "weeklyAssignments": 5,
+    "materials": 3,
+    "weeklyStories": 2
+  },
+  "schoolTrial": {
+    "label": "Prueba institucional",
+    "seats": 5,
+    "weeklyAssignments": 25,
+    "materials": 15,
+    "weeklyStories": 2,
+    "days": 14
+  },
+  "individual": {
+    "label": "Individual",
+    "seats": 1,
+    "weeklyAssignments": 15,
+    "materials": 15,
+    "weeklyStories": 5,
+    "priceMinor": 1290
+  },
+  "family": {
+    "label": "Familia",
+    "seats": 3,
+    "weeklyAssignments": 35,
+    "materials": 40,
+    "weeklyStories": 10
+  },
+  "school": {
+    "label": "Colegio",
+    "seats": 25,
+    "weeklyAssignments": 150,
+    "materials": 100,
+    "weeklyStories": 15
+  }
+}

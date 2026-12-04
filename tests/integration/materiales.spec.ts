@@ -86,9 +86,13 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
     await child.goto(activityUrl);
     await expect(child.getByText(/^Al salir del huerto/)).toHaveCount(0);
     await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
+    const trail = child.getByRole("region", { name: "Mi camino de lectura" });
     await expect(
-      child.getByText(/Tu acompañante puede prepararte una lectura/),
+      trail.getByText(/Aquí aparecerá la primera actividad/),
     ).toBeVisible();
+    await expect(
+      trail.getByRole("link", { name: title, exact: true }),
+    ).toHaveCount(0);
   } finally {
     await studentContext.close();
   }

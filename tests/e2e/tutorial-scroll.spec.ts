@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
 
 async function abrirGuiaDesplazada(page: Page) {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   await page.locator("#cuentos").waitFor();
   await page.evaluate(() => window.scrollTo({ top: 600, behavior: "instant" }));
   const inicial = await scrollY(page);

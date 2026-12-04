@@ -1,13 +1,14 @@
+import { readingState } from "./helpers/reading-state";
 import { expect, test } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
 // Exercise first visits here; the other suites start with the guide already seen.
-test.use({ storageState: { cookies: [], origins: [] } });
+test.use({ storageState: readingState() });
 
 test("solo el inicio abre la guía en la primera visita y no la repite", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const guide = page.getByRole("dialog");
   await expect(guide).toBeVisible();
   await guide.getByRole("button", { name: "Saltar" }).click();

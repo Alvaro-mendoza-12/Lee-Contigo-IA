@@ -1,59 +1,78 @@
 import Link from "next/link";
-import { supportEmail } from "@/lib/support";
+import { BookOpen, ChartNoAxesColumn, UsersRound } from "lucide-react";
+import limits from "@/servidor-cuentas/plan-limits.json";
 import { SchoolProposal } from "./proposal";
 import styles from "./school.module.css";
-
 export const metadata = {
-  title: "Piloto de lectura para colegios",
+  title: "Lectura para colegios",
   description:
-    "Propuesta de cuatro semanas de lectura acompañada para un aula de primaria.",
+    "Organiza grupos, reutiliza lecturas autorizadas y compara la capacidad que necesita tu institución.",
 };
-
 export default function SchoolsPage() {
   return (
     <article className={styles.page}>
-      <Link href="/acompanar" className={styles.back}>
-        ← Volver a la guía docente
+      <Link href="/presentacion" className={styles.back}>
+        ← Lectura para familias y colegios
       </Link>
       <header className={styles.heading}>
-        <h1>Un piloto de lectura para tu aula</h1>
+        <p className={styles.kicker}>Para dirección y docentes</p>
+        <h1>Una lectura para todo el grupo. Una ruta para cada lector.</h1>
         <p>
-          Durante cuatro semanas, el docente acompaña dos lecturas por semana.
-          El grupo practica cómo encontrar una pista y explicar una idea con sus
-          propias palabras.
+          Reúne las actividades de tus aulas en un espacio institucional. Cada
+          docente acompaña a sus grupos y dirección consulta quién participa y
+          cuántas plazas están ocupadas.
         </p>
+        <div className={styles.actions}>
+          <Link className="button" href="/cuenta?accion=alta&tipo=institucion">
+            Registrar mi institución
+          </Link>
+          <Link href="/planes">Comparar planes</Link>
+        </div>
       </header>
-      <section aria-labelledby="pilot-includes">
-        <h2 id="pilot-includes">Qué recibe el colegio</h2>
-        <ul className={styles.includes}>
-          <li>
-            <strong>Una inducción docente.</strong> El equipo practica con un
-            cuento y prepara la primera conversación.
-          </li>
-          <li>
-            <strong>Ocho actividades de catálogo.</strong> Cada una tiene una
-            pregunta para conversar antes, durante y después de leer.
-          </li>
-          <li>
-            <strong>Una revisión al cierre.</strong> El colegio contrasta
-            participación, tiempo de preparación y dificultades usando totales
-            por aula.
-          </li>
-        </ul>
+      <section aria-labelledby="servicios">
+        <h2 id="servicios">Qué recibe el colegio</h2>
+        <div className={styles.features}>
+          <div>
+            <UsersRound aria-hidden="true" />
+            <h3>Un equipo con permisos</h3>
+            <p>
+              Dirección invita docentes, asigna los grupos y puede retirar o
+              transferir accesos.
+            </p>
+          </div>
+          <div>
+            <BookOpen aria-hidden="true" />
+            <h3>Material para reutilizar</h3>
+            <p>
+              Prepara un texto autorizado con su pregunta y pista. Asígnalo a un
+              lector o a su grupo.
+            </p>
+          </div>
+          <div>
+            <ChartNoAxesColumn aria-hidden="true" />
+            <h3>Seguimiento por lector</h3>
+            <p>
+              Consulta qué se terminó al primer intento, cuándo hizo falta una
+              pista y qué práctica proponer.
+            </p>
+          </div>
+        </div>
+      </section>
+      <section>
+        <h2>Empezar con un grupo pequeño</h2>
         <p>
-          La propuesta está pensada para cuarto de primaria y hasta 25 lectores
-          por aula. Los niños leen como visitantes. El equipo docente puede
-          ensayar el panel con perfiles ficticios durante esta beta.
+          La cuenta adulta se registra directamente. Activa la prueba desde el
+          espacio institucional: {limits.schoolTrial.seats} plazas por{" "}
+          {limits.schoolTrial.days} días con perfiles ficticios. Para ensayar,
+          elige un grupo y una lectura autorizada, invita a su docente y revisen
+          juntos los resultados de esa actividad.
         </p>
       </section>
-      <SchoolProposal contact={supportEmail} />
-      <div className={styles.links}>
-        <Link href="/planes">
-          Comparar licencias y abrir un espacio escolar
-        </Link>
-        <Link href="/acompanar">Probar una lectura acompañada</Link>
+      <SchoolProposal />
+      <nav className={styles.links} aria-label="Recursos del colegio">
+        <Link href="/acceso">Entrar a mi espacio</Link>
         <Link href="/privacidad">Consultar el uso de datos</Link>
-      </div>
+      </nav>
     </article>
   );
 }

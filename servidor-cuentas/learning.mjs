@@ -1,6 +1,11 @@
+import { reserveAssignments, workspaceUsage } from "./plan-usage.mjs";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError } from "./store.mjs";
-import { initializeWeeklyReading, weeklyReading } from "./weekly-reading.mjs";
+import {
+  initializeWeeklyReading,
+  readingWeek,
+  weeklyReading,
+} from "./weekly-reading.mjs";
 import { exportProfile, initializeProfilePrivacy } from "./profile-privacy.mjs";
 import { initializePathway, pathwayReport, savePathway } from "./pathway.mjs";
 import { pathwayCatalog, skillNames } from "./pathway-catalog.mjs";
@@ -476,7 +481,7 @@ export function createLearning(db, now, commercial) {
           "UPDATE learning_profiles SET entry_hash=?,entry_until=?,session_hash=NULL,session_until=NULL WHERE id=?",
         ).run(
           hash(code),
-          Math.min(now() + 15 * 60_000, access.endsAt),
+          Math.min(now() + 15 * 60_000, access.endsAt ?? Infinity),
           profile.id,
         );
         return { code };
@@ -534,14 +539,15 @@ export function createLearning(db, now, commercial) {
             )
             .get(ws, subject, fingerprint)?.id;
         if (!id) {
-          if (
-            db
-              .prepare(
-                "SELECT count(*) AS n FROM learning_materials WHERE workspace_id=? AND withdrawn_at IS NULL",
-              )
-              .get(ws).n >= 500
-          )
-            fail(409, "limit_reached");
+          const materials = workspaceUsage(
+            db,
+            ws,
+            access.kind,
+            access,
+            now(),
+          ).materials;
+          if (!catalogEntry && materials.used >= materials.limit)
+            fail(409, "material_quota");
           id = randomUUID();
           db.prepare(
             `INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at,author,fingerprint)
@@ -567,6 +573,7 @@ export function createLearning(db, now, commercial) {
       let assigned = 0;
       for (const p of targets)
         assigned += insert.run(randomUUID(), p.id, id, p.id, id).changes;
+      reserveAssignments(db, ws, access.kind, access, now(), assigned);
       return { materialId: id, assigned };
     });
   }
@@ -612,13 +619,15 @@ export function createLearning(db, now, commercial) {
       }
       const term = commercial.license(profile.workspace_id);
       if (!term.active) fail(403, "license_inactive");
+      if (operation === "student-session")
+        return { scope: hash("leecontigo/library/" + profile.id) };
       if (entering) {
         const studentToken = randomBytes(32).toString("base64url");
         db.prepare(
           "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=?,session_until=? WHERE id=?",
         ).run(
           hash(studentToken),
-          Math.min(now() + 30 * 60_000, term.endsAt),
+          Math.min(now() + 30 * 60_000, term.endsAt ?? Infinity),
           profile.id,
         );
         return { studentToken };
@@ -662,11 +671,34 @@ export function createLearning(db, now, commercial) {
       }
       const tasks = db
         .prepare(
-          `SELECT t.id,m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt
+          `SELECT t.id,m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS editorialKey
         FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
+        LEFT JOIN reading_path_materials c ON c.material_id=m.id
         WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC`,
         )
-        .all(profile.id, profile.workspace_id);
+        .all(profile.id, profile.workspace_id)
+        .map(({ editorialKey, ...task }) => {
+          const entry = pathwayCatalog.find(
+            (item) => item.key === editorialKey,
+          );
+          return entry ? { ...task, skill: skillNames[entry.skill] } : task;
+        });
+      const week = readingWeek(now());
+      const weeklyTarget = db
+        .prepare(
+          "SELECT target FROM reading_week_targets WHERE profile_id=? AND week_id=?",
+        )
+        .get(profile.id, week.id)?.target;
+      const weekGoal = weeklyTarget
+        ? {
+            target: weeklyTarget,
+            finished: db
+              .prepare(
+                "SELECT count(*) AS total FROM learning_tasks WHERE profile_id=? AND completed_at BETWEEN ? AND ?",
+              )
+              .get(profile.id, week.start, now()).total,
+          }
+        : null;
       const selected = input.taskId
         ? tasks.find((t) => t.id === input.taskId)
         : (tasks.find((t) => t.completedAt === null && t.attempts > 0) ??
@@ -685,6 +717,8 @@ export function createLearning(db, now, commercial) {
       return {
         alias: profile.alias,
         level: profile.level,
+        scope: hash("leecontigo/library/" + profile.id),
+        weekGoal,
         tasks,
         revision: hash(tasks.map((t) => t.id).join(",")),
         activity: detail

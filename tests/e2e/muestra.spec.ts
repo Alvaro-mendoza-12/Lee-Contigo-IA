@@ -1,14 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("probar tres lectores desde los planes, recibir una pista y ver la práctica que corresponde sin conexión", async ({
+test("probar tres lectores de muestra, recibir una pista y ver la práctica que corresponde sin conexión", async ({
   page,
   context,
 }) => {
-  await page.goto("/planes");
-  await page
-    .getByRole("link", { name: "Probar el acompañamiento sin cuenta" })
-    .click();
+  await page.goto("/muestra");
   await expect(
     page.getByRole("heading", { name: "Prueba el acompañamiento lector" }),
   ).toBeVisible();

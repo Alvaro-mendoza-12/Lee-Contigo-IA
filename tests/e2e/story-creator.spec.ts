@@ -129,7 +129,7 @@ test("el libro creado anima las hojas y suma XP al leer y practicar sin repetir 
     .click();
   const xp = () =>
     page.evaluate(
-      () => JSON.parse(localStorage.getItem("lee-contigo-progreso")!).xp,
+      () => JSON.parse(localStorage.getItem("lee-contigo-progreso:" + document.querySelector("[data-reading-workspace]")?.getAttribute("data-reading-workspace"))!).xp,
     );
   await expect.poll(xp).toBe(515);
   // A deliberate choice can enable page turns when the OS asks for less motion.

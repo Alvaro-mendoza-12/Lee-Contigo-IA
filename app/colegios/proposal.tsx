@@ -1,76 +1,69 @@
 "use client";
-
 import { useState } from "react";
-import styles from "./school.module.css";
+import offers from "@/servidor-cuentas/offers.json";
+import { supportLink } from "@/lib/support";
+import s from "./school.module.css";
 
-const pricePerClass = 120;
-const currency = new Intl.NumberFormat("es-PE", {
-  style: "currency",
-  currency: "PEN",
-  maximumFractionDigits: 0,
-});
-
-export function SchoolProposal({ contact }: { contact?: string }) {
-  const [count, setCount] = useState("1");
-  const classrooms = Number(count);
-  const valid =
-    Number.isSafeInteger(classrooms) && classrooms >= 1 && classrooms <= 99;
-  const estimate = valid ? currency.format(classrooms * pricePerClass) : "";
-  const mail =
-    contact && valid
-      ? `mailto:${contact}?${new URLSearchParams({
-          subject: "Consulta institucional sobre el piloto de lectura",
-          body: `Quisiera consultar plazas de piloto gratuitas para ${classrooms} aula(s) durante cuatro semanas.`,
-        })
-          .toString()
-          .replaceAll("+", "%20")}`
-      : undefined;
+const school = offers.find((item) => item.id === "school-month")!;
+const price = (blocks: number) =>
+  new Intl.NumberFormat("es-PE", {
+    style: "currency",
+    currency: school.currency,
+  }).format((blocks * school.unitPriceMinor) / 100);
+export function SchoolProposal() {
+  const [count, setCount] = useState(String(school.unitSeats));
+  const seats = Number(count);
+  const maximum = school.unitSeats * 100;
+  const valid = Number.isSafeInteger(seats) && seats > 0 && seats <= maximum;
+  const blocks = valid ? Math.ceil(seats / school.unitSeats) : 0;
   return (
-    <section className={styles.quote} aria-labelledby="estimate-title">
+    <section className={s.quote} aria-labelledby="estimate-title">
       <h2 id="estimate-title">Prepara una propuesta para dirección</h2>
       <p>
-        Referencia de una futura oferta en Perú:{" "}
-        <strong>S/ 120 por aula</strong> por cuatro semanas, antes de impuestos.
-        El piloto actual utiliza plazas gratuitas. Esta propuesta sirve para
-        conversar con dirección.
+        Cuenta los lectores que usarían el espacio entre todos tus grupos. La
+        referencia en Perú es {price(1)} finales al mes por cada bloque de{" "}
+        {school.unitSeats} plazas.
       </p>
-      <label className={styles.field}>
-        Número de aulas
+      <label className={s.field}>
+        Lectores que necesitan plaza
         <input
+          value={count}
           type="number"
           inputMode="numeric"
           min={1}
-          max={99}
+          max={maximum}
           step={1}
-          value={count}
-          onChange={(event) => setCount(event.target.value)}
+          onChange={(e) => setCount(e.target.value)}
           aria-invalid={!valid}
           aria-describedby="pilot-estimate"
         />
       </label>
-      <p id="pilot-estimate" className={styles.result} role="status">
+      <p id="pilot-estimate" className={s.result} role="status">
         {valid ? (
           <>
-            Total de referencia por cuatro semanas <strong>{estimate}</strong>
+            <span>
+              {blocks} {blocks === 1 ? "bloque" : "bloques"} ·{" "}
+              {blocks * school.unitSeats} plazas de capacidad
+            </span>
+            <strong>{price(blocks)} por mes</strong>
           </>
         ) : (
-          "Escribe un número entero de aulas entre 1 y 99."
+          `Escribe un número entero de lectores entre 1 y ${maximum}.`
         )}
       </p>
-      <div className={styles.actions}>
-        <button
-          type="button"
-          className="button"
-          onClick={() => window.print()}
-          disabled={!valid}
+      {valid && (
+        <a
+          href={supportLink(
+            "Consultar capacidad para mi institución",
+            `Quisiera información sobre ${blocks} bloque(s) para ${seats} lectores.\n`,
+          )}
         >
-          Imprimir o guardar propuesta
-        </button>
-        {mail && <a href={mail}>Consultar al equipo por correo</a>}
-      </div>
-      <p className={styles.note}>
-        Esta estimación se calcula en tu navegador. Puedes compartirla con quien
-        aprueba el presupuesto del colegio.
+          Consultar esta capacidad con el equipo
+        </a>
+      )}
+      <p className={s.note}>
+        La estimación utiliza únicamente las cantidades que indiques. El cobro
+        permanece deshabilitado.
       </p>
     </section>
   );

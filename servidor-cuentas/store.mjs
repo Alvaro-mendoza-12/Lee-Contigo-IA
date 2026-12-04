@@ -20,7 +20,14 @@ import {
 } from "./learning.mjs";
 import { accountMailer } from "./mail.mjs";
 import { initializeProfilePrivacy } from "./profile-privacy.mjs";
+import {
+  initializeSelfRegistration,
+  createRegistrationService,
+  registrationChoice,
+  reservedMailbox,
+} from "./self-registration.mjs";
 import { initializePathway } from "./pathway.mjs";
+import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
 import {
   initializeOperators,
   createWorkspaceAccess,
@@ -74,11 +81,17 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 5) return;
+    if (marker === appId && version === 6) return;
+    function upgradeRegistration() {
+      initializeSelfRegistration(db);
+      initializePlanUsage(db);
+      db.exec("PRAGMA user_version = 6");
+    }
+    if (marker === appId && version === 5) return upgradeRegistration();
     function upgradeAccess() {
       initializeOperators(db);
       initializePathway(db);
-      db.exec("PRAGMA user_version = 5");
+      upgradeRegistration();
     }
     if (marker === appId && version === 4) return upgradeAccess();
     if (marker === appId && (version === 3 || version === 2)) {
@@ -147,9 +160,12 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     throw error;
   }
   let hashing = 0;
-  const commercial = createWorkspaces(db, now, (fn) => transaction(db, fn));
+  const commercial = createWorkspaces(db, now, (fn) =>
+    db.isTransaction ? fn() : transaction(db, fn),
+  );
+  const registrations = createRegistrationService(db, now);
   const learning = createLearning(db, now, commercial);
-  const access = createWorkspaceAccess(db, now);
+  const access = createWorkspaceAccess(db, now, commercial);
   const account = db.prepare(
     "SELECT id,salt,password_hash FROM accounts WHERE email=?",
   );
@@ -169,6 +185,9 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     db.prepare("DELETE FROM sessions WHERE expires_at<=?").run(t);
     db.prepare("DELETE FROM rate_limits WHERE until_ms<=?").run(t);
     db.prepare("DELETE FROM enrollment_codes WHERE expires_at<=?").run(t);
+    db.prepare(
+      "UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL WHERE proof_until<=?",
+    ).run(t);
     db.prepare("DELETE FROM workspace_invitations WHERE expires_at<=?").run(t);
     db.prepare(
       "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL WHERE entry_until<=?",
@@ -224,10 +243,14 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     }
   }
 
-  function limit(action, email) {
+  function limit(action, email, direct = false) {
     const retry = transaction(db, () => {
       prune();
       const t = now();
+      if (direct) {
+        const signups = rate.get("open-register", t + minute);
+        if (signups.attempts > 12) return signups.until_ms - t;
+      }
       const global = rate.get("all", t + minute);
       if (global.attempts > 80) return global.until_ms - t;
       const bucket = digest(action + ":" + email).toString("hex");
@@ -238,22 +261,25 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
   }
 
-  function issue(purpose, address) {
+  function issue(purpose, address, withRecoveryKey = false) {
     if (!["invite", "recover"].includes(purpose))
       throw new IdentityError(400, "invalid_input");
     const email = normalizeEmail(address);
     const code = randomToken();
-    return transaction(db, () => {
+    const writeIssue = () => {
       prune();
       if (Boolean(account.get(email)) !== (purpose === "recover"))
         throw new IdentityError(400, "account_unavailable");
+      if (purpose === "recover" && !withRecoveryKey)
+        registrations.requireMailbox(account.get(email).id);
       const lifetime = purpose === "invite" ? 72 * 60 * minute : 15 * minute;
       db.prepare(
         `INSERT INTO codes(email,purpose,digest,expires_at) VALUES(?,?,?,?)
         ON CONFLICT(email,purpose) DO UPDATE SET digest=excluded.digest,expires_at=excluded.expires_at`,
       ).run(email, purpose, digest(code), now() + lifetime);
       return code;
-    });
+    };
+    return db.isTransaction ? writeIssue() : transaction(db, writeIssue);
   }
 
   function session(subject) {
@@ -268,6 +294,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
 
   async function authenticate(action, body) {
     const email = normalizeEmail(body.email);
+    if (email.endsWith(reservedMailbox))
+      throw new IdentityError(400, "invalid_input");
     const password = body.password;
     if (
       typeof password !== "string" ||
@@ -277,12 +305,21 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       throw new IdentityError(400, "invalid_input");
     if (action === "register" && body.adult !== true)
       throw new IdentityError(400, "invalid_input");
-    limit(action, email);
+    const direct = action === "register" && body.inviteCode === undefined;
+    const choice = direct ? registrationChoice(body) : null;
+    limit(action, email, direct);
     const login = action === "login";
     const purpose = action === "register" ? "invite" : "recover";
     const previous = account.get(email);
+    if (
+      !direct &&
+      (body.kind !== undefined ||
+        body.workspaceName !== undefined ||
+        body.institutionType !== undefined)
+    )
+      throw new IdentityError(400, "invalid_input");
     let codeHash;
-    if (!login) {
+    if (!login && !direct) {
       const code = purpose === "invite" ? body.inviteCode : body.recoveryCode;
       if (typeof code !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(code))
         throw new IdentityError(400, "invalid_code");
@@ -319,6 +356,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         return session(current.id);
       }
       const redeemed =
+        direct ||
         consume.run(email, purpose, codeHash, now()).changes ||
         (purpose === "invite" &&
           db
@@ -328,15 +366,28 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
             .run(email, codeHash, now()).changes);
       if (!redeemed) throw new IdentityError(400, "invalid_code");
       if (purpose === "invite") {
-        if (account.get(email)) throw new IdentityError(400, "invalid_code");
-        db.prepare("DELETE FROM enrollment_codes WHERE email=?").run(email);
-        db.prepare("DELETE FROM codes WHERE email=? AND purpose='invite'").run(
-          email,
-        );
+        if (account.get(email))
+          throw new IdentityError(
+            direct ? 409 : 400,
+            direct ? "account_unavailable" : "invalid_code",
+          );
+        if (!direct) {
+          db.prepare("DELETE FROM enrollment_codes WHERE email=?").run(email);
+          db.prepare(
+            "DELETE FROM codes WHERE email=? AND purpose='invite'",
+          ).run(email);
+        }
         const subject = randomUUID();
         db.prepare(
           "INSERT INTO accounts(id,email,salt,password_hash,adult_declared_at) VALUES (?,?,?,?,?)",
         ).run(subject, email, salt, hash, now());
+        if (choice) {
+          const { workspaceId } = commercial.execute(subject, "create", choice);
+          startPlan(db, { id: workspaceId, kind: choice.kind }, subject, now());
+          db.prepare(
+            "INSERT INTO adult_registrations(subject,workspace_id,institution_type) VALUES(?,?,?)",
+          ).run(subject, workspaceId, body.institutionType ?? null);
+        }
         return session(subject);
       }
       const current = account.get(email);
@@ -348,6 +399,9 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       );
       db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
       access.setOperator(current.id, false, "RECOVERY");
+      db.prepare(
+        "UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL,recovery_hash=NULL WHERE subject=?",
+      ).run(current.id);
       return null;
     });
   }
@@ -368,7 +422,13 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         await sendCodes(email, code, null);
         return { accepted: true };
       }
-      const studentOps = ["enter", "student-work", "submit", "student-logout"];
+      const studentOps = [
+        "enter",
+        "student-session",
+        "student-work",
+        "submit",
+        "student-logout",
+      ];
       const child =
         action === "learning" && studentOps.includes(body.operation);
       const authField = child ? "studentToken" : "sessionToken";
@@ -386,6 +446,18 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       });
       if (action === "learning")
         return learning.adult(subject, body.operation, body.input);
+      if (["invite", "accept"].includes(body.operation))
+        registrations.requireMailbox(subject);
+      if (body.operation === "confirm-mailbox") {
+        if (!body.input || Object.keys(body.input).length !== 1)
+          throw new IdentityError(400, "invalid_input");
+        return registrations.confirm(subject, body.input.code);
+      }
+      if (body.operation === "issue-recovery-key") {
+        if (body.input && Object.keys(body.input).length)
+          throw new IdentityError(400, "invalid_input");
+        return registrations.issueRecoveryKey(subject);
+      }
       if (
         [
           "destinations",
@@ -416,6 +488,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         return db
           .prepare(
             `SELECT a.email,s.expires_at AS expiresAt,
+          NOT EXISTS(SELECT 1 FROM adult_registrations r WHERE r.subject=a.id AND r.verified_at IS NULL) AS mailboxVerified,
+          (SELECT r.institution_type FROM adult_registrations r WHERE r.subject=a.id) AS institutionType,
           (SELECT COUNT(*) FROM sessions other WHERE other.subject=a.id AND other.expires_at>?) AS activeSessions
           FROM accounts a JOIN sessions s ON s.subject=a.id WHERE a.id=? AND s.digest=?`,
           )
@@ -453,7 +527,15 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       return { expiresAt: invite.expiresAt, delivery: "email" };
     }
     const fields = {
-      register: ["email", "password", "inviteCode", "adult"],
+      register: [
+        "email",
+        "password",
+        "inviteCode",
+        "adult",
+        "kind",
+        "workspaceName",
+        "institutionType",
+      ],
       login: ["email", "password"],
       recover: ["email", "password", "recoveryCode"],
       session: ["sessionToken"],
@@ -520,11 +602,15 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       );
       db.prepare("DELETE FROM sessions WHERE subject=?").run(current.id);
       access.setOperator(current.id, false, "EMAIL_CHANGE");
+      db.prepare(
+        "UPDATE adult_registrations SET verified_at=NULL,proof_hash=NULL,proof_until=NULL,recovery_hash=NULL WHERE subject=?",
+      ).run(current.id);
     });
   }
   function revokeRestoredAccess() {
     return transaction(db, () => {
-      db.exec(`DELETE FROM platform_operators; DELETE FROM sessions; DELETE FROM codes;
+      db.exec(`UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL,recovery_hash=NULL;
+        DELETE FROM platform_operators; DELETE FROM sessions; DELETE FROM codes;
         DELETE FROM enrollment_codes; DELETE FROM workspace_invitations;
         UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=NULL,session_until=NULL
         WHERE entry_hash IS NOT NULL OR entry_until IS NOT NULL OR session_hash IS NOT NULL OR session_until IS NOT NULL;`);
@@ -595,22 +681,35 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
   }
   return {
     execute,
-    issue,
+    issue: (purpose, address) => issue(purpose, address),
     erase,
     correctEmail,
     setOperator(address, enable, operator) {
-      return transaction(db, () =>
-        access.setOperator(
-          account.get(normalizeEmail(address))?.id,
-          enable,
-          operator,
-        ),
-      );
+      return transaction(db, () => {
+        const subject = account.get(normalizeEmail(address))?.id;
+        if (enable && subject) registrations.requireMailbox(subject);
+        access.setOperator(subject, enable, operator);
+      });
     },
+    issueMailboxProof: registrations.issueProof,
+    recoverWithKey(input) {
+      return transaction(db, () => {
+        registrations.consumeRecoveryKey(input.email, input.key);
+        return issue("recover", input.email, true);
+      });
+    },
+    reclaimUnverified: (input) =>
+      transaction(db, () => registrations.reclaim(input)),
     revokeRestoredAccess,
     prune,
     setSuspension: commercial.setSuspension,
-    transferOwner: commercial.transferOwner,
+    transferOwner(id, email, operator) {
+      return transaction(db, () => {
+        const subject = account.get(normalizeEmail(email))?.id;
+        if (subject) registrations.requireMailbox(subject);
+        return commercial.transferOwner(id, email, operator);
+      });
+    },
     pendingOrders,
     grantPilot: commercial.grantPilot,
     revokePilot: commercial.revokePilot,

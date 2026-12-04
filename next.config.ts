@@ -2,7 +2,11 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
-    "/cierre": ["./docs/cierre-beta-1.0.md", "./docs/evolucion-plataforma.md"],
+    "/cierre": [
+      "./docs/cierre-beta-1.0.md",
+      "./docs/evolucion-plataforma.md",
+      "./docs/portada-y-planes.md",
+    ],
   },
   async headers() {
     return [

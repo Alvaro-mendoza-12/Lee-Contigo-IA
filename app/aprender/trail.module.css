@@ -1,0 +1,162 @@
+.camp {
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border: 1px solid #bad7c4;
+  border-radius: 1.5rem;
+  background: #f6fbf6;
+  color: #243f31;
+  margin: 1rem 0;
+}
+.intro,
+.next,
+.tabs,
+.pager,
+.choose div,
+.explore {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+.camp h2,
+.camp h3,
+.camp p {
+  margin: 0.2rem 0 0.5rem;
+}
+.avatar,
+.stop {
+  display: grid;
+  place-items: center;
+  background: #d4ebd7;
+  color: #285a38;
+  border: 2px solid #78a986;
+  border-radius: 38% 55% 42% 45%;
+}
+.avatar {
+  width: 3.6rem;
+  height: 3.6rem;
+}
+.avatar svg {
+  width: 2rem;
+  height: 2rem;
+}
+.choose summary {
+  width: fit-content;
+  cursor: pointer;
+  padding: 0.55rem 0;
+  min-height: 44px;
+  font-weight: 750;
+}
+.choose button,
+.tabs button,
+.pager button {
+  background: #fff;
+  border: 1px solid #9ab4a4;
+  border-radius: 0.8rem;
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.choose button[aria-pressed="true"],
+.tabs button[aria-pressed="true"] {
+  background: #28593c;
+  color: #fff;
+}
+.pager button:disabled {
+  opacity: 0.48;
+}
+.choose svg,
+.stop svg,
+.next svg,
+.explore svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.progress {
+  margin: 0.6rem 0;
+}
+.progress progress {
+  width: min(100%, 19rem);
+  height: 0.65rem;
+  accent-color: #36794b;
+}
+.next {
+  padding: 0.8rem 1rem;
+  border: 1px solid #e3c786;
+  border-radius: 1rem;
+  background: #fff2d8;
+  color: #4c3923;
+  margin: 0.8rem 0;
+}
+.next div {
+  display: grid;
+  flex: 1;
+}
+.next a,
+.explore {
+  color: #254d34;
+  font-weight: 800;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.trail {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 1rem;
+}
+.trail li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  border-bottom: 1px dashed #a5bea4;
+  padding: 0.35rem 0;
+}
+.stop {
+  flex: none;
+  width: 2.45rem;
+  height: 2.45rem;
+  background: #fff;
+}
+.stop[data-done="true"] {
+  background: #d9f0b1;
+}
+.trail a {
+  color: #2c4735;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.trail small {
+  display: block;
+}
+.pager {
+  justify-content: center;
+}
+.explore {
+  margin-top: 0.5rem;
+}
+@media (max-width: 580px) {
+  .trail {
+    grid-template-columns: 1fr;
+  }
+  .tabs,
+  .choose div {
+    gap: 0.35rem;
+  }
+  .tabs button {
+    padding: 0.3rem 0.55rem;
+  }
+}

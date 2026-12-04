@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { getAdultSession } from "@/lib/adult-session";
+import { readingAccess } from "@/lib/reading-access";
 import { OpenRouterError } from "@/lib/openrouter";
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { signHelpNarration } from "@/lib/narration";
@@ -27,6 +27,9 @@ function reply(body: unknown, status = 200) {
   });
 }
 export async function POST(request: Request) {
+  const actor = await readingAccess();
+  if (!actor)
+    return reply({ error: "Inicia sesión para acceder a esta lectura." }, 401);
   try {
     const origin = request.headers.get("origin");
     if (
@@ -64,7 +67,7 @@ export async function POST(request: Request) {
       400,
     );
   const quote = context.selected.slice(0, 180);
-  const adult = await getAdultSession();
+  const adult = actor.kind === "adult" ? actor : null;
   function withAudio(output: ReturnType<typeof preparedReadingHelp>) {
     const secret = process.env.ELEVENLABS_API_KEY;
     return {
@@ -87,7 +90,7 @@ export async function POST(request: Request) {
       reason,
       stage: input.stage,
     });
-  if (!adult) return fallback("guest");
+  if (!adult) return fallback("student");
   if (!hasTextAi()) return fallback("not_configured");
   const now = Date.now();
   for (const [id, item] of cache) if (item.until < now) cache.delete(id);

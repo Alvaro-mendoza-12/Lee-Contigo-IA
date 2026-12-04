@@ -8,7 +8,7 @@ import styles from "./recorrido.module.css";
 export const metadata: Metadata = {
   title: "Cómo funciona LeeContigo",
   description:
-    "Sigue un ejemplo de lectura y descubre cómo acompañan las familias y cómo organizan el piloto los colegios.",
+    "Sigue un ejemplo de lectura y descubre cómo acompañan las familias y cómo organizan el aula los colegios.",
 };
 
 export default function Tour() {
@@ -106,20 +106,18 @@ export default function Tour() {
       </div>
       <section className={styles.access} aria-labelledby="acceso">
         <div>
-          <h2 id="acceso">Participar en la beta</h2>
+          <h2 id="acceso">Empezar con una cuenta adulta</h2>
           <p>
-            El equipo gestiona las invitaciones de las personas adultas y
-            concede plazas gratuitas de piloto. Con una cuenta adulta y un
-            espacio habilitado puedes asignar actividades a perfiles ficticios y
-            consultar su progreso. El piloto todavía no admite expedientes de
-            menores reales.
+            Crea tu espacio familiar gratuito o elige la prueba institucional de
+            14 días. Después puedes asignar actividades y consultar sus
+            resultados con perfiles ficticios.
           </p>
           <p>
             Los planes muestran precios de ejemplo. El pago está deshabilitado.
           </p>
         </div>
         <Link className={styles.link} href="/planes">
-          Ver planes y solicitar acceso
+          Consultar planes
         </Link>
       </section>
       <p>

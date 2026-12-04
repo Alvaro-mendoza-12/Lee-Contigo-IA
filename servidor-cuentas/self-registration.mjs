@@ -1,0 +1,130 @@
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { IdentityError, normalizeEmail } from "./store.mjs";
+
+export const reservedMailbox = "@retiradas.leecontigo.invalid";
+const digest = (value) => createHash("sha256").update(value).digest();
+
+export function initializeSelfRegistration(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS adult_registrations (
+    subject TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    workspace_id TEXT NOT NULL REFERENCES workspaces(id),
+    institution_type TEXT CHECK(institution_type IN ('school','academy','organization')),
+    verified_at INTEGER, proof_hash BLOB, proof_until INTEGER, recovery_hash BLOB, retired_at INTEGER
+  ) STRICT;`);
+}
+
+export function registrationChoice(input) {
+  if (
+    !["family", "school"].includes(input.kind) ||
+    typeof input.workspaceName !== "string" ||
+    !input.workspaceName.trim() ||
+    input.workspaceName.trim().length > 80 ||
+    /[\u0000-\u001f\u007f]/u.test(input.workspaceName) ||
+    (input.kind === "school"
+      ? !["school", "academy", "organization"].includes(input.institutionType)
+      : input.institutionType !== undefined)
+  )
+    throw new IdentityError(400, "invalid_input");
+  return { kind: input.kind, name: input.workspaceName.trim() };
+}
+
+export function createRegistrationService(db, now) {
+  const address = db.prepare(
+    "SELECT a.id,r.verified_at,r.subject,r.retired_at FROM accounts a LEFT JOIN adult_registrations r ON a.id=r.subject WHERE a.email=?",
+  );
+  const pending = db.prepare(
+    "SELECT 1 FROM adult_registrations WHERE subject=? AND verified_at IS NULL",
+  );
+  function requireMailbox(subject) {
+    if (pending.get(subject))
+      throw new IdentityError(403, "mailbox_unverified");
+  }
+  function issueProof(input) {
+    const row = address.get(normalizeEmail(input));
+    if (!row?.subject || row.verified_at !== null || row.retired_at !== null)
+      throw new IdentityError(400, "invalid_input");
+    const code = randomBytes(32).toString("base64url");
+    db.prepare(
+      "UPDATE adult_registrations SET proof_hash=?,proof_until=? WHERE subject=?",
+    ).run(digest(code), now() + 15 * 60_000, row.id);
+    return code;
+  }
+  function confirm(subject, code) {
+    if (
+      typeof code !== "string" ||
+      !/^[\w-]{43}$/.test(code) ||
+      !db
+        .prepare(
+          "UPDATE adult_registrations SET verified_at=?,proof_hash=NULL,proof_until=NULL,recovery_hash=NULL WHERE subject=? AND retired_at IS NULL AND verified_at IS NULL AND proof_hash=? AND proof_until>?",
+        )
+        .run(now(), subject, digest(code), now()).changes
+    )
+      throw new IdentityError(400, "invalid_code");
+    return { ok: true };
+  }
+  function issueRecoveryKey(subject) {
+    const key = randomBytes(32).toString("base64url");
+    if (
+      !db
+        .prepare(
+          "UPDATE adult_registrations SET recovery_hash=? WHERE subject=? AND verified_at IS NULL AND retired_at IS NULL",
+        )
+        .run(digest(key), subject).changes
+    )
+      throw new IdentityError(409, "account_unavailable");
+    return { key };
+  }
+  function consumeRecoveryKey(email, key) {
+    if (
+      typeof key !== "string" ||
+      !/^[\w-]{43}$/.test(key) ||
+      !db
+        .prepare(
+          "UPDATE adult_registrations SET recovery_hash=NULL WHERE subject=(SELECT id FROM accounts WHERE email=?) AND verified_at IS NULL AND retired_at IS NULL AND recovery_hash=?",
+        )
+        .run(normalizeEmail(email), digest(key)).changes
+    )
+      throw new IdentityError(400, "invalid_code");
+  }
+  function reclaim(input) {
+    const email = normalizeEmail(input.email);
+    const row = address.get(email);
+    if (
+      !row?.subject ||
+      row.verified_at !== null ||
+      row.retired_at !== null ||
+      typeof input.operator !== "string" ||
+      !/^[A-Z0-9][A-Z0-9.-]{0,47}$/.test(input.operator)
+    )
+      throw new IdentityError(409, "account_unavailable");
+    // Preserve the existing private workspace and its data. The verified claimant starts a separate account.
+    db.prepare(
+      "UPDATE accounts SET email=?,salt=?,password_hash=? WHERE id=?",
+    ).run(
+      randomUUID() + reservedMailbox,
+      randomBytes(16),
+      randomBytes(32),
+      row.subject,
+    );
+    db.prepare(
+      "UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL,recovery_hash=NULL,retired_at=? WHERE subject=?",
+    ).run(now(), row.subject);
+    db.prepare(
+      "UPDATE workspaces SET suspended=1 WHERE id IN (SELECT workspace_id FROM workspace_members WHERE subject=? AND role='owner')",
+    ).run(row.subject);
+    db.prepare("DELETE FROM sessions WHERE subject=?").run(row.subject);
+    db.prepare("DELETE FROM enrollment_codes WHERE email=?").run(email);
+    db.prepare("DELETE FROM codes WHERE email=?").run(email);
+    db.prepare(
+      "INSERT INTO workspace_events(workspace_id,created_at,action,actor,target) VALUES(NULL,?,'unverified_mailbox_released',?,?)",
+    ).run(now(), input.operator, row.subject);
+  }
+  return {
+    requireMailbox,
+    issueProof,
+    confirm,
+    reclaim,
+    issueRecoveryKey,
+    consumeRecoveryKey,
+  };
+}

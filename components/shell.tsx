@@ -32,8 +32,8 @@ export function Footer() {
       <div className="container footer-inner">
         <Logo />
         <div>
-          <Link href="/acompanar">Acompañar</Link>
-          <Link href="/cuenta">Cuenta de adulto</Link>
+          <Link href="/planes">Planes</Link>
+          <Link href="/acceso">Mi espacio</Link>
           <Link href="/presentacion">Presentación</Link>
           <Link href="/ayuda">Ayuda</Link>
           <Link href="/privacidad">Privacidad</Link>

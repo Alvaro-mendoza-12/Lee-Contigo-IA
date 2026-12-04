@@ -1,24 +1,22 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { storiesForShelf } from "../../lib/stories";
+import { coverLinks } from "./helpers/library";
 
 test("los tres destinos del inicio funcionan y Cuentos enfoca la biblioteca", async ({
   page,
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/biblioteca");
   const destinations = page.getByRole("group", { name: "¿Qué quieres hacer?" });
   await expect(destinations.getByRole("link")).toHaveCount(3);
   await expect(page.getByRole("radio")).toHaveCount(0);
+  await page.getByText("Mi recorrido de biblioteca", { exact: true }).click();
   await expect(page.locator("[data-slot='barra-xp']")).toContainText("Nivel 5");
-  const books = page.locator(".story-card-direct[href^='/leer/']");
-  await expect(books).toHaveCount(storiesForShelf("paso").length);
-  expect(
-    await books.evaluateAll((links) =>
-      links.every((link) => link.getAttribute("href")?.endsWith("?nivel=paso")),
-    ),
-  ).toBe(true);
+  const books = await coverLinks(page);
+  expect(books.length).toBe(storiesForShelf("paso").length);
+  expect(books.every((href) => href.endsWith("?nivel=paso"))).toBe(true);
   await destinations
     .getByRole("link", { name: "Cuentos", exact: true })
     .click();
@@ -33,8 +31,8 @@ test("los tres destinos del inicio funcionan y Cuentos enfoca la biblioteca", as
   await expect(page).toHaveURL(/\/acompanar$/);
   await expect(page).toHaveTitle(/^Acompañar · LeeContigo IA$/);
   await expect(
-    page.getByRole("contentinfo").getByRole("link", { name: "Acompañar" }),
-  ).toHaveAttribute("href", "/acompanar");
+    page.getByRole("contentinfo").getByRole("link", { name: "Planes" }),
+  ).toHaveAttribute("href", "/planes");
   expect(errors).toEqual([]);
 });
 
@@ -43,7 +41,7 @@ test("el menú resalta solo la sección actual, también al volver y dentro del 
 }) => {
   const nav = page.getByRole("navigation", { name: "Navegación principal" });
   for (const [route, label] of [
-    ["/", "Cuentos"],
+    ["/biblioteca", "Cuentos"],
     ["/crear", "Crear"],
     ["/acompanar", "Acompañar"],
     ["/leer/luz-del-bosque?nivel=paso", "Cuentos"],
@@ -83,7 +81,7 @@ for (const [width, height] of [
   }, testInfo) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/biblioteca");
     const destinations = page.getByRole("group", {
       name: "¿Qué quieres hacer?",
     });

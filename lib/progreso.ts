@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readingStorageKey } from "./reading-storage.ts";
 import type { Level, StoryId } from "./stories.ts";
 
 // Reparto de cuentos por nivel de lector. El equipo puede editarlo aquí.
@@ -81,15 +82,16 @@ export function modoDemo() {
       parametro = new URLSearchParams(window.location.search).get("demo");
   } catch {}
   try {
-    if (parametro === "1") sessionStorage.setItem(MARCA_DEMO, "1");
-    else if (parametro === "0") sessionStorage.removeItem(MARCA_DEMO);
-    else return sessionStorage.getItem(MARCA_DEMO) === "1";
+    const demoKey = readingStorageKey(MARCA_DEMO);
+    if (parametro === "1") sessionStorage.setItem(demoKey, "1");
+    else if (parametro === "0") sessionStorage.removeItem(demoKey);
+    else return sessionStorage.getItem(demoKey) === "1";
   } catch {}
   return parametro === "1";
 }
 
 function claveActiva() {
-  return modoDemo() ? CLAVE_DEMO : CLAVE;
+  return readingStorageKey(modoDemo() ? CLAVE_DEMO : CLAVE);
 }
 
 function leer(clave: string): Progreso {

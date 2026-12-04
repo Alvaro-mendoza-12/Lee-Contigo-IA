@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("la demo pública permite tomar decisiones en doce momentos y consultar el guion impreso", async ({
+test("la demo pública permite tomar decisiones en doce momentos", async ({
   page,
 }) => {
   await page.goto("/presentacion");
@@ -54,8 +54,9 @@ test("la demo pública permite tomar decisiones en doce momentos y consultar el 
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();
   expect(violations.violations.map((v) => v.id)).toEqual([]);
-  await page.emulateMedia({ media: "print" });
-  await expect(page.locator("#demostracion h3:visible")).toHaveCount(12);
+  await expect(
+    page.getByRole("button", { name: "Imprimir presentación" }),
+  ).toHaveCount(0);
 });
 
 test("el recorrido enlaza a la presentación y la oferta escolar muestra el precio total por capacidad", async ({
@@ -67,7 +68,10 @@ test("el recorrido enlaza a la presentación y la oferta escolar muestra el prec
       name: "Explorar la presentación interactiva en doce momentos",
     })
     .click();
-  await page.getByRole("link", { name: "Consultar planes y acceso" }).click();
+  await page
+    .getByRole("link", { name: "Consultar planes", exact: true })
+    .last()
+    .click();
   const table = page.getByRole("table", {
     name: "Importes mensuales propuestos para un colegio",
   });
@@ -77,14 +81,12 @@ test("el recorrido enlaza a la presentación y la oferta escolar muestra el prec
     [100, 480],
   ]) {
     await expect(
-      table
-        .getByRole("row")
-        .filter({
-          has: page.getByRole("rowheader", {
-            name: String(seats),
-            exact: true,
-          }),
+      table.getByRole("row").filter({
+        has: page.getByRole("rowheader", {
+          name: String(seats),
+          exact: true,
         }),
+      }),
     ).toContainText(String(price));
   }
   await expect(

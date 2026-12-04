@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { storiesForShelf } from "../../lib/stories";
 import { fontPreferenceKey } from "../../lib/reading";
 import { expectBookMotion, observeBookMotion } from "./helpers/book-motion";
 test("recorrido completo, reintento y pista de respaldo", async ({ page }) => {
@@ -8,7 +9,7 @@ test("recorrido completo, reintento y pista de respaldo", async ({ page }) => {
   );
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/biblioteca");
   await page.getByRole("link", { name: "Leer Una luz en el bosque" }).click();
   await page.getByRole("button", { name: "Aumentar tamaño de letra" }).click();
   await expect(page.getByText("Grande", { exact: true })).toBeVisible();
@@ -53,7 +54,11 @@ test("recorrido completo, reintento y pista de respaldo", async ({ page }) => {
       session: Object.keys(sessionStorage),
     })),
   ).toEqual({
-    local: [fontPreferenceKey, "lee-contigo-progreso", "tutorial-visto"].sort(),
+    local: [
+      fontPreferenceKey,
+      "lee-contigo-progreso:" + process.env.LEECONTIGO_E2E_SCOPE,
+      "tutorial-visto",
+    ].sort(),
     session: [],
   });
   expect(errors).toEqual([]);
@@ -63,16 +68,21 @@ test("nuevo reto y otra historia preservan el nivel en las rutas", async ({
 }) => {
   await page.goto("/biblioteca?nivel=reto");
   await expect(page.getByRole("radio")).toHaveCount(0);
-  await expect(page.locator(".story-level-ribbon")).toHaveCount(19);
+  await expect(page.locator(".story-level-ribbon")).toHaveCount(
+    storiesForShelf("reto").filter((book) => book.category === "amigos").length,
+  );
   for (const href of await page
     .locator(".story-card-direct[href^='/leer/']")
     .evaluateAll((links) => links.map((link) => link.getAttribute("href"))))
     expect(href).toContain("nivel=reto");
   await page.reload();
-  await expect(page.locator(".story-level-ribbon")).toHaveCount(19);
+  await expect(page.locator(".story-level-ribbon")).toHaveCount(
+    storiesForShelf("reto").filter((book) => book.category === "amigos").length,
+  );
   await page.goto("/biblioteca");
   await expect(page.locator(".story-level-ribbon")).toHaveCount(0);
   await page.goto("/biblioteca?nivel=reto");
+  await page.getByRole("button", { name: "Naturaleza", exact: true }).click();
   await page
     .getByRole("link", { name: "Leer La semilla viajera", exact: true })
     .click();
@@ -185,10 +195,7 @@ test("accesibilidad automática y ausencia de desbordamiento", async ({
     "/privacidad",
   ]) {
     await page.goto(route);
-    // /biblioteca uses a streamed Next.js redirect to the home library.
-    // Wait for that navigation before axe injects/evaluates its scripts.
-    if (route === "/biblioteca")
-      await page.waitForURL((url) => url.pathname === "/");
+
     await page.waitForLoadState("load");
     await expect(page.locator("main h1").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

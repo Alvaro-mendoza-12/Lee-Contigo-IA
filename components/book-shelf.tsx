@@ -79,7 +79,7 @@ export function BookShelf({
           <h2 id="saved-books-title" ref={heading} tabIndex={-1}>
             Mis libros
           </h2>
-          <p>7 días · En este dispositivo</p>
+          <p>7 días · En esta cuenta y dispositivo</p>
         </div>
         {books.length ? (
           <button

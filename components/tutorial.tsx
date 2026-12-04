@@ -118,7 +118,7 @@ export function Tutorial({
     // The layout persists between routes. A first visit to the reader or
     // creator must not interrupt the child with an automatic introduction.
     setPasosActivos(null);
-    if (!automatico || pathname !== "/" || !debeMostrarse()) return;
+    if (!automatico || pathname !== "/biblioteca" || !debeMostrarse()) return;
     const espera = window.setTimeout(abrir, 400);
     return () => window.clearTimeout(espera);
   }, [abrir, automatico, pathname]);

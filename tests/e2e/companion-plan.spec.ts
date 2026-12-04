@@ -55,7 +55,12 @@ test("la primera visita ofrece cuentos accesibles aunque haya marcas inválidas 
   await page.goto("/acompanar");
   await page.evaluate(
     ({ xpKey, placeKey }) => {
-      localStorage.removeItem(xpKey);
+      const scope = document.querySelector<HTMLElement>(
+        "[data-reading-workspace]",
+      )?.dataset.readingWorkspace;
+      if (!scope)
+        throw new Error("El planificador de prueba necesita una sesión.");
+      localStorage.removeItem(xpKey + ":" + scope);
       const base = {
         level: "paso",
         paragraph: 2,
@@ -63,7 +68,7 @@ test("la primera visita ofrece cuentos accesibles aunque haya marcas inválidas 
         updatedAt: Date.now(),
       };
       localStorage.setItem(
-        placeKey,
+        placeKey + ":" + scope,
         JSON.stringify({
           version: 1,
           places: [

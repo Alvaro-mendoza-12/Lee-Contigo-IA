@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { paginateStory } from "../../lib/reading";
 import { getStory } from "../../lib/stories";
+import { coverLinks, selectCollection } from "./helpers/library";
 
 function sampleAudio() {
   const data = Buffer.alloc(44 + 16000 * 5);
@@ -23,13 +24,11 @@ function sampleAudio() {
 test("la portada infantil organiza sus destinos y no desborda a 320 px", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/biblioteca");
   await expect(
     page.getByRole("heading", { name: /¿Qué cuento leemos hoy\?/ }),
   ).toBeVisible();
-  await expect(page.locator(".story-card-direct[href^='/leer/']")).toHaveCount(
-    18,
-  );
+  expect((await coverLinks(page)).length).toBe(18);
   await expect(
     page.getByRole("link", { name: /Inventar mi cuento/ }),
   ).toHaveAttribute("href", "/crear");
@@ -56,18 +55,14 @@ test("catálogo por categorías, cuentos completos y navegación visible en móv
   page,
 }) => {
   test.setTimeout(90_000);
-  await page.goto("/");
+  await page.goto("/biblioteca");
   await page.getByRole("link", { name: "Leer Una luz en el bosque" }).click();
   await expect(page).toHaveURL(/\/leer\/luz-del-bosque/);
   await page
     .getByRole("navigation")
     .getByRole("link", { name: "Cuentos", exact: true })
     .click();
-  const books = page.locator(".story-card-direct[href^='/leer/']");
-  await expect(books).toHaveCount(18);
-  const hrefs = await books.evaluateAll((links) =>
-    links.map((link) => link.getAttribute("href")),
-  );
+  const hrefs = await coverLinks(page);
   expect(new Set(hrefs).size).toBe(18);
   for (const href of hrefs) {
     await page.goto(href!);
@@ -80,6 +75,12 @@ test("catálogo por categorías, cuentos completos y navegación visible en móv
     ).toBeTruthy();
   }
   await page.goto("/biblioteca?nivel=reto");
+  await selectCollection(
+    page,
+    { amigos: "Amigos", naturaleza: "Naturaleza", aventuras: "Aventuras" }[
+      getStory("pan-abuela")!.category
+    ],
+  );
   await page
     .getByRole("link", { name: "Leer El pan de la abuela", exact: true })
     .click();

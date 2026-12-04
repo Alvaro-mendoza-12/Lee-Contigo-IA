@@ -27,6 +27,8 @@ import {
 import { fontSteps, paginateStory } from "@/lib/reading";
 import { levels, type Level, type StoryArtVariant } from "@/lib/story-metadata";
 import { StoryArt } from "./art";
+import { StoryWorkbench } from "./story-workbench";
+import { readingStorageScope } from "@/lib/reading-storage";
 import { LumaCompanion } from "./luma-companion";
 import { BotonTutorial } from "./tutorial";
 import { BookSpread } from "./book-spread";
@@ -137,6 +139,11 @@ export function StoryCreator() {
   const [coverFromCollection, setCoverFromCollection] = useState(false);
   const [error, setError] = useState("");
   const [gatewayUnavailable, setGatewayUnavailable] = useState(false);
+  const [quota, setQuota] = useState<{
+    used: number;
+    limit: number;
+    resetAt: number;
+  } | null>(null);
   const [creating, setCreating] = useState(false);
   const [fontSize, setFontSize] = useReadingFont();
   const [position, setPosition] = useState({ paragraph: 0, word: 0 });
@@ -274,11 +281,12 @@ export function StoryCreator() {
   function persistBook(book: SavedBook) {
     setSaveState("saving");
     // Serialize the text and illustration writes so a slower initial save cannot erase the cover.
+    const scope = readingStorageScope();
     storageQueue.current = storageQueue.current
       .catch(() => undefined)
       .then(async () => {
         try {
-          const saved = await saveBook(book);
+          const saved = await saveBook(book, scope);
           setBooks(saved);
           if (currentBook.current?.id === book.id) setSaveState("saved");
         } catch {
@@ -448,6 +456,7 @@ export function StoryCreator() {
     }
     setError("");
     setGatewayUnavailable(false);
+    setQuota(null);
     setCreating(true);
     creationAbort.current?.abort();
     const controller = new AbortController();
@@ -472,9 +481,18 @@ export function StoryCreator() {
         code?: string;
         audioTokens?: string[];
         illustrationPolicy?: IllustrationPolicy;
+        quota?: { used: number; limit: number; resetAt: number };
       };
       if (controller.signal.aborted) return;
       if (!response.ok || !data.story) {
+        if (
+          response.status === 429 &&
+          data.quota &&
+          Number.isFinite(data.quota.resetAt) &&
+          Number.isFinite(data.quota.used) &&
+          Number.isFinite(data.quota.limit)
+        )
+          setQuota(data.quota);
         setGatewayUnavailable(data.code === "AI_SERVICE_ACCESS_UNAVAILABLE");
         throw new Error(data.error ?? "No pudimos crear el cuento.");
       }
@@ -677,6 +695,15 @@ export function StoryCreator() {
             />
           ) : (
             <form className="creator-form" onSubmit={submitIdea}>
+              <StoryWorkbench
+                disabled={!ready || creating}
+                onUse={(text) => {
+                  setIdea(text);
+                  setAdultReviewed(false);
+                  setError("");
+                  ideaField.current?.focus();
+                }}
+              />
               <label className="creator-label" htmlFor="story-idea">
                 Mi idea
               </label>
@@ -692,6 +719,7 @@ export function StoryCreator() {
                 value={idea}
                 onChange={(event) => {
                   setIdea(event.target.value.slice(0, 220));
+                  setAdultReviewed(false);
                   if (error) setError("");
                 }}
                 maxLength={220}
@@ -732,6 +760,7 @@ export function StoryCreator() {
                       aria-describedby={`idea-starter-${index}-description`}
                       onClick={() => {
                         setIdea(starter.idea);
+                        setAdultReviewed(false);
                         ideaField.current?.focus();
                       }}
                     >
@@ -777,7 +806,10 @@ export function StoryCreator() {
                         name="create-level"
                         value={id}
                         checked={level === id}
-                        onChange={() => setLevel(id)}
+                        onChange={() => {
+                          setLevel(id);
+                          setAdultReviewed(false);
+                        }}
                       />
                       <span className="creator-level-icon">
                         {id === "paso" ? (
@@ -808,14 +840,6 @@ export function StoryCreator() {
                 </div>
               </aside>
 
-              <p className="creator-account-note">
-                Para crear con IA, una persona adulta necesita iniciar sesión.{" "}
-                <a href="/cuenta" target="_blank" rel="noopener noreferrer">
-                  Abrir la cuenta de adulto en otra pestaña
-                </a>
-                . Tu idea te espera aquí.
-              </p>
-
               <label className="creator-adult-check">
                 <input
                   type="checkbox"
@@ -832,6 +856,21 @@ export function StoryCreator() {
                   <p className="creator-error" role="alert">
                     {error}
                   </p>
+                  {quota && (
+                    <p>
+                      Se han usado {quota.used} de {quota.limit} creaciones. El
+                      cupo se renueva el{" "}
+                      {new Intl.DateTimeFormat("es-PE", {
+                        day: "numeric",
+                        month: "long",
+                        timeZone: "America/Lima",
+                      }).format(quota.resetAt)}
+                      .{" "}
+                      <Link href="/panel">
+                        Gestionar uso con la cuenta adulta
+                      </Link>
+                    </p>
+                  )}
                   {gatewayUnavailable ? (
                     <Link className="creator-error-link" href="/biblioteca">
                       Leer un cuento de la biblioteca <ArrowRight size={16} />

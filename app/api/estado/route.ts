@@ -1,7 +1,15 @@
 import { getOpenRouterKeys } from "@/lib/openrouter";
 import { hasCloudflareText } from "@/lib/cloudflare-text";
+import { workspaceRequest } from "@/lib/workspace-client";
+import { releaseInfo } from "@/lib/release";
 
-export function GET() {
+export const dynamic = "force-dynamic";
+export async function GET() {
+  const base = { status: "ok", version: releaseInfo().version };
+  const headers = { "Cache-Control": "private, no-store", Vary: "Cookie" };
+  const access = await workspaceRequest("destinations");
+  if (!access.ok || (await access.json().catch(() => null))?.operator !== true)
+    return Response.json(base, { headers });
   const openRouterKeys = getOpenRouterKeys();
   const authMode = process.env.AI_GATEWAY_API_KEY
     ? "gateway_key"
@@ -13,8 +21,7 @@ export function GET() {
 
   return Response.json(
     {
-      status: "ok",
-      version: "0.1.0",
+      ...base,
       tutorAuth: authMode,
       tutorAvailability: "not_checked",
       storage: "local_books_7_days",
@@ -29,6 +36,6 @@ export function GET() {
         cloudflareConfigured: hasCloudflareText(),
       },
     },
-    { headers: { "Cache-Control": "no-store" } },
+    { headers },
   );
 }

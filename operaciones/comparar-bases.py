@@ -24,10 +24,14 @@ def compare(previous, current, migration):
             raise ValueError("tablas_incompatibles")
         old_version = db.execute("PRAGMA main.user_version").fetchone()[0]
         new_version = db.execute("PRAGMA candidate.user_version").fetchone()[0]
-        to_v4 = migration and old_version in (2, 3) and new_version in (4, 5)
-        if migration and old_version < 5 and new_version == 5:
+        to_v4 = migration and old_version in (2, 3) and new_version in (4, 5, 6)
+        if migration and old_version < 5 and new_version in (5, 6):
             if db.execute("SELECT 1 FROM candidate.platform_operators LIMIT 1").fetchone():
                 raise ValueError("designacion_inesperada")
+        if migration and old_version < 6 and new_version == 6:
+            for table in ("adult_registrations", "workspace_starter_terms", "weekly_workspace_usage", "weekly_account_usage"):
+                if db.execute("SELECT 1 FROM candidate." + table + " LIMIT 1").fetchone():
+                    raise ValueError("altas_o_cuotas_inesperadas")
         if new_version < old_version or (not migration and old_version != new_version):
             raise ValueError("version_incompatible")
         for table in before:

@@ -14,6 +14,7 @@ import {
 import type { Level } from "@/lib/stories";
 import type { CatalogueStory } from "@/lib/story-catalogue";
 import { StoryArt } from "./art";
+import { levels, storyCategories } from "@/lib/story-metadata";
 
 // Iván supplies the lock message per story after connecting progression.
 // Missing entries stay available; this component does not calculate XP.
@@ -27,6 +28,7 @@ export function StoryShelfRow({
   level,
   priority = false,
   includeCreateCard = false,
+  studentStudio = false,
   lockedStories,
   readMark = false,
 }: {
@@ -37,6 +39,7 @@ export function StoryShelfRow({
   level: Level;
   priority?: boolean;
   includeCreateCard?: boolean;
+  studentStudio?: boolean;
   lockedStories?: StoryLocks;
   readMark?: boolean;
 }) {
@@ -168,6 +171,12 @@ export function StoryShelfRow({
               <div className="story-card-body">
                 <h3>{story.title}</h3>
                 <span className="story-card-time">
+                  {levels[level].label} · Cuento de{" "}
+                  {storyCategories
+                    .find((category) => category.id === story.category)
+                    ?.title.toLowerCase()}
+                </span>
+                <span className="story-card-time">
                   <Clock3 size={14} aria-hidden="true" /> {story.minutes} min
                 </span>
                 {lockMessage ? (
@@ -210,7 +219,11 @@ export function StoryShelfRow({
             <Link
               className="story-card story-card-direct story-create-card"
               href="/crear"
-              aria-label="Inventar mi cuento con inteligencia artificial"
+              aria-label={
+                studentStudio
+                  ? "Inventar mi cuento con tres escenas"
+                  : "Inventar mi cuento con inteligencia artificial"
+              }
             >
               <span className="story-create-art" aria-hidden="true">
                 <Sparkles className="story-create-sparkle" size={24} />

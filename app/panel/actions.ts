@@ -7,7 +7,13 @@ import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 
 export type PanelFeedback = { message?: string; email?: string; code?: string };
 const errors: Record<string, string> = {
+  mailbox_unverified:
+    "Primero verifica tu correo desde Perfil y sesiones. Después vuelve a esta invitación.",
   invalid_input: "Revisa los campos y vuelve a intentarlo.",
+  starter_already_used:
+    "Tu cuenta ya activó la modalidad gratuita de este tipo. Abre ese espacio desde Mi espacio.",
+  existing_license:
+    "Este espacio ya tiene una licencia registrada. Consulta los planes para gestionar su continuidad.",
   already_member: "Esta persona ya pertenece al espacio.",
   workspace_suspended:
     "El espacio está suspendido. Contacta con el equipo del piloto.",
@@ -24,6 +30,7 @@ const errors: Record<string, string> = {
 
 const operations = {
   create: ["name", "kind"],
+  "activate-starter": ["workspaceId"],
   accept: ["code"],
   invite: ["workspaceId", "email", "role"],
   "remove-member": ["workspaceId", "subject"],
@@ -60,7 +67,8 @@ export async function panelAction(
     return { message: "Invitación enviada al correo de la persona adulta." };
   }
   const workspaceId = result.workspaceId ?? input.workspaceId;
-  if (operation === "accept") redirect("/acceso?espacio=" + encodeURIComponent(workspaceId));
+  if (operation === "accept")
+    redirect("/acceso?espacio=" + encodeURIComponent(workspaceId));
   redirect(
     "/panel?espacio=" + encodeURIComponent(workspaceId) + "&hecho=" + operation,
   );
