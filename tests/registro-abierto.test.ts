@@ -6,6 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { accountMailer } from "../servidor-cuentas/mail.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
+import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 
 const password = "Una contraseña de pruebas locales";
 async function fixture(
@@ -25,6 +26,7 @@ async function fixture(
       email,
       password,
       adult: true,
+      ...registrationPolicies,
       kind,
       workspaceName: kind === "family" ? "Mis lecturas" : "Academia ficticia",
       ...(kind === "school" ? { institutionType: "academy" } : {}),
@@ -35,6 +37,7 @@ async function fixture(
       email,
       password,
       adult: true,
+      ...registrationPolicies,
       inviteCode: service.issue("invite", email),
     });
   const query = (sessionToken: string, operation: string, input = {}) =>
@@ -301,6 +304,7 @@ test("un buzón ocupado antes del alta conserva su invitación entrante y recibe
       email: teacherEmail,
       password,
       adult: true,
+      ...registrationPolicies,
       inviteCode: invitation.code,
     }),
     { status: 400 },
@@ -378,6 +382,7 @@ test("el límite global de altas abiertas persiste al reiniciar sin bloquear un 
         email: "otra@example.invalid",
         password,
         adult: true,
+        ...registrationPolicies,
         kind: "family",
         workspaceName: "Otra",
       }),
@@ -432,7 +437,7 @@ test("Personal crea un espacio propio, una plaza gratuita y mantiene la contrase
   const email = "lectora@example.invalid";
   const short = "lectora";
   const minimum = "lectora🌙"; // Ocho puntos de código.
-  const signup = { email, password: minimum, kind: "personal", adult: true };
+  const signup = { email, password: minimum, kind: "personal", adult: true, ...registrationPolicies };
   for (const invalid of [
     { password: short },
     { password: "🌙".repeat(129) },

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BookOpen, Eye, EyeOff, School, UsersRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { AccountMode } from "@/lib/adult-auth";
+import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
 import { submitAdultAccount } from "./actions";
 import styles from "./cuenta.module.css";
 
@@ -201,14 +202,45 @@ export function AccountForm({
           )}
         </div>
         {mode === "register" && (
-          <label className={styles.check}>
-            <input type="checkbox" name="adult" value="yes" required />
-            <span>
-              {direct && kind === "personal"
-                ? "Soy mayor de edad y me haré cargo de este espacio de lectura."
-                : "Soy mayor de edad y voy a acompañar la lectura en familia o en el aula."}
-            </span>
-          </label>
+          <div className={styles.registrationChecks}>
+            <label className={styles.check}>
+              <input type="checkbox" name="adult" value="yes" required />
+              <span>
+                {direct && kind === "personal"
+                  ? "Soy mayor de edad y me haré cargo de este espacio de lectura."
+                  : "Soy mayor de edad y voy a acompañar la lectura en familia o en el aula."}
+              </span>
+            </label>
+            <p className={styles.legalNote}>
+              Consulta el{" "}
+              <Link href="/privacidad" target="_blank" rel="noreferrer">
+                aviso de privacidad
+              </Link>{" "}
+              y las{" "}
+              <Link href="/condiciones" target="_blank" rel="noreferrer">
+                condiciones de la beta
+              </Link>{" "}
+              en otra pestaña.
+            </p>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                name="privacyVersion"
+                value={registrationPolicies.privacyVersion}
+                required
+              />
+              <span>He leído el aviso de privacidad.</span>
+            </label>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                name="termsVersion"
+                value={registrationPolicies.termsVersion}
+                required
+              />
+              <span>Acepto las condiciones de la beta.</span>
+            </label>
+          </div>
         )}
         <p role="alert" className={styles.error}>
           {error}

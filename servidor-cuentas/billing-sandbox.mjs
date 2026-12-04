@@ -5,6 +5,7 @@ const day = 86_400_000;
 const fields = {
   quote: ["client", "plan", "quantity", "previous"],
   cancel: [],
+  decline: ["ref", "amountMinor", "currency"],
   confirm: ["ref", "amountMinor", "currency"],
   receipt: ["ref"],
   refund: ["ref", "amountMinor", "currency"],
@@ -39,6 +40,21 @@ function orderStatus(order, now) {
     return now >= order.quoteUntil ? "expired" : "pending";
   if (order.refundedMinor === order.amountMinor) return "refunded";
   return order.refundedMinor ? "partially_refunded" : "confirmed";
+}
+
+function subscriptionStatus(order, status, now) {
+  if (status === "cancelled" || status === "expired" || status === "refunded")
+    return status;
+  if (order.confirmedAt === null) return "awaiting_payment";
+  if (now < order.startsAt) return "scheduled";
+  return now < order.endsAt ? "active" : "expired";
+}
+
+function paymentStatus(order, status) {
+  if (order.confirmedAt !== null)
+    return status === "confirmed" ? "paid" : status;
+  if (order.paymentFailures > 0) return "declined";
+  return status === "pending" ? "pending" : "unpaid";
 }
 
 // A transcript is the complete replayable input. It cannot address any external account, database or provider.
@@ -148,6 +164,7 @@ export function simulateBilling(steps) {
           endsAt: null,
           anchor: null,
           confirmation: null,
+          paymentFailures: 0,
           receipt: null,
           refunds: [],
           refundedMinor: 0,
@@ -175,13 +192,17 @@ export function simulateBilling(steps) {
         );
         continue;
       }
-      if (step.op === "confirm") {
+      if (step.op === "confirm" || step.op === "decline") {
         requireValue(status === "pending", "solo_presupuesto_pendiente");
         requireValue(
           step.amountMinor === order.amountMinor &&
             step.currency === order.currency,
           "importe_o_moneda_distintos",
         );
+      }
+      if (step.op === "decline") {
+        order.paymentFailures++;
+      } else if (step.op === "confirm") {
         const previous = order.previous && orders.get(order.previous);
         requireValue(
           !previous || orderStatus(previous, now) !== "refunded",
@@ -228,17 +249,17 @@ export function simulateBilling(steps) {
     fiscal: false,
     registersSales: false,
     asOf: new Date(now).toISOString(),
-    orders: [...orders.values()].map((order) => ({
-      ...order,
-      status: orderStatus(order, now),
-      activeSeats:
-        order.confirmedAt !== null &&
-        order.startsAt <= now &&
-        now < order.endsAt &&
-        order.refundedMinor < order.amountMinor
-          ? order.seats
-          : 0,
-    })),
+    orders: [...orders.values()].map((order) => {
+      const status = orderStatus(order, now);
+      const subscription = subscriptionStatus(order, status, now);
+      return {
+        ...order,
+        status,
+        paymentStatus: paymentStatus(order, status),
+        subscriptionStatus: subscription,
+        activeSeats: subscription === "active" ? order.seats : 0,
+      };
+    }),
   };
 }
 

@@ -12,10 +12,11 @@ if (!process.env.TEST_BASE_URL && !process.env.LEECONTIGO_E2E_ADULT) {
   mkdirSync(resolve("output/playwright/identity"), { recursive: true });
   const fixture = `
     import {openAccounts} from "./servidor-cuentas/store.mjs";
+    import {registrationPolicies} from "./servidor-cuentas/registration-policies.mjs";
     const db=openAccounts(process.argv[1]);
     const email="navegador@example.invalid";
     try{
-      const account=await db.execute("register",{email,password:"Frase exclusiva para esta ejecución",adult:true,inviteCode:db.issue("invite",email)});
+      const account=await db.execute("register",{email,password:"Frase exclusiva para esta ejecución",adult:true,...registrationPolicies,inviteCode:db.issue("invite",email)});
       console.log(JSON.stringify(account));
     }finally{db.close();}
   `;

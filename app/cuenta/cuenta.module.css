@@ -164,7 +164,12 @@
 .card p {
   line-height: 1.6;
 }
+.registrationChecks {
+  display: grid;
+  gap: 10px;
+}
 .card .legalNote {
+  margin: 0;
   color: #435c52;
   font-size: 0.9rem;
   line-height: 1.45;

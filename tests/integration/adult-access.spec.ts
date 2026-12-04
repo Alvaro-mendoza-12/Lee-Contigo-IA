@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { confirmAdultRegistration } from "./helpers/comercial";
 
 const email = "acompanante@example.test";
 const password = "una frase privada de prueba";
@@ -55,7 +56,7 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page.getByLabel("Código de invitación").fill(operatorCode("invite"));
   await page.getByLabel("Nueva contraseña").fill(password);
-  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await confirmAdultRegistration(page);
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(page).toHaveURL(/\/panel$/);
   await page.goto("/cuenta");

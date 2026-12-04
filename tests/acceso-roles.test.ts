@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
+import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 import { roleDestinations } from "../lib/role-access.ts";
 
 test("solo la CLI designa operadores; reautenticación, revocación y datos agregados", async (t) => {
@@ -21,6 +22,7 @@ test("solo la CLI designa operadores; reautenticación, revocación y datos agre
     email,
     password,
     adult: true,
+    ...registrationPolicies,
     inviteCode: service.issue("invite", email),
   });
   const login = () => service.execute("login", { email, password });
@@ -116,6 +118,7 @@ test("la recuperación y el cambio de dirección exigen que se designe de nuevo 
     email,
     password,
     adult: true,
+    ...registrationPolicies,
     inviteCode: service.issue("invite", email),
   });
   service.setOperator(email, true, "QA");

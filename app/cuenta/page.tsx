@@ -74,6 +74,7 @@ export default async function AdultAccountPage({
   return (
     <div
       className={`${styles.accountPage}${showReaderEntry ? "" : " " + styles.accountPageSingle}`}
+      data-adult-account={access.status === "active" ? "" : undefined}
     >
       <div className={styles.accountLayout}>
         <section className={styles.card}>
@@ -269,20 +270,11 @@ export default async function AdultAccountPage({
                     : "Entra a tu espacio de lectura."}
                 </p>
               ) : mode === "register" ? (
-                <>
-                  <p>
-                    {invited
-                      ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
-                      : "Selecciona el espacio que quieres preparar."}
-                  </p>
-                  {!invited && (
-                    <p className={styles.legalNote}>
-                      Consulta el{" "}
-                      <Link href="/privacidad">aviso de privacidad</Link> y las{" "}
-                      <Link href="/condiciones">condiciones de la beta</Link>.
-                    </p>
-                  )}
-                </>
+                <p>
+                  {invited
+                    ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
+                    : "Selecciona el espacio que quieres preparar."}
+                </p>
               ) : (
                 <>
                   <p>

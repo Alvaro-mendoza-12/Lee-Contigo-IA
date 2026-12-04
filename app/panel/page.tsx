@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { InstitutionOverview, InstitutionSetup } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
+import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { supportLink } from "@/lib/support";
 import { PanelForm } from "./forms";
 import styles from "./panel.module.css";
@@ -97,9 +98,11 @@ function WorkspaceField({ id }: { id: string }) {
 function Membership({
   data,
   mailboxPending,
+  sendsInvitations,
 }: {
   data: Summary;
   mailboxPending: boolean;
+  sendsInvitations: boolean;
 }) {
   const { workspace, members } = data;
   const school = workspace.kind === "school";
@@ -117,7 +120,14 @@ function Membership({
         </p>
       )}
       {data.license.active && !mailboxPending && (
-        <PanelForm operation="invite" label="Preparar invitación">
+        <PanelForm
+          operation="invite"
+          label={
+            sendsInvitations
+              ? "Enviar invitación por correo"
+              : "Preparar invitación"
+          }
+        >
           <WorkspaceField id={workspace.id} />
           <input
             type="hidden"
@@ -240,7 +250,11 @@ export default async function Panel({
     data && !data.license.active && !data.license.suspended
       ? data.license.endsAt
       : null;
-  const [storyReply, report, account] = await Promise.all([
+  const deliveryConfig =
+    data?.workspace.role === "owner" && data.license.active
+      ? adultAuthConfig()
+      : null;
+  const [storyReply, report, account, delivery] = await Promise.all([
     workspaceRequest("story-usage"),
     institutional && data && (data.license.active || data.license.endsAt)
       ? adultServiceRequest("learning", {
@@ -251,12 +265,18 @@ export default async function Panel({
     institutional && data?.license.active
       ? workspaceRequest("account-settings")
       : null,
+    deliveryConfig
+      ? callIdentity(deliveryConfig, "enroll", { operation: "delivery-mode" })
+      : null,
   ]);
   const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
   const dashboard: Dashboard | null = report?.ok ? await report.json() : null;
   const mailboxPending =
     account?.ok === true &&
     (await account.json().catch(() => null))?.mailboxVerified === 0;
+  const sendsInvitations =
+    delivery?.ok === true &&
+    (await delivery.json().catch(() => null))?.automatic === true;
   return (
     <article className={styles.page}>
       <Link className={styles.back} href="/cuenta">
@@ -401,6 +421,7 @@ export default async function Panel({
                 key={"miembros-" + data.workspace.id}
                 data={data}
                 mailboxPending={mailboxPending}
+                sendsInvitations={sendsInvitations}
               />
               <div>
                 <PaymentPreview

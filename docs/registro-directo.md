@@ -4,6 +4,14 @@ Una familia puede crear una cuenta con su correo, contraseña, confirmación de 
 
 El servidor valida la contraseña con scrypt asíncrono y limita la concurrencia. SQLite aplica hasta doce intentos de alta abierta por minuto entre todas las instancias que comparten la base, además de los límites de cuenta y de servicio. Las altas con códigos emitidos previamente siguen disponibles en `/cuenta?accion=invitacion`.
 
+## Aviso de privacidad y condiciones
+
+El alta directa y el alta por invitación requieren confirmar por separado la lectura del aviso de privacidad y la aceptación de las condiciones de la beta. La declaración de mayoría de edad sigue siendo una confirmación independiente. El servicio guarda las versiones vigentes y la fecha junto con la nueva cuenta en una transacción. La descarga de datos del adulto muestra la confirmación, y al dar de baja la cuenta se elimina su registro de aceptación de la base activa.
+
+La migración v7 a v8 agrega una tabla vacía para las nuevas aceptaciones. Las cuentas y sesiones previas siguen funcionando con su historial. El comparador de migraciones comprueba que la tabla nueva esté vacía y que el contenido anterior se conserve.
+
+Prepara la web de la revisión nueva antes de promoverla. Actualiza primero el servicio de cuentas, comprueba la migración y promueve enseguida la misma revisión de la web. Entre ambos pasos, el formulario antiguo de alta recibe `428` y los accesos existentes siguen funcionando. El backend anterior rechaza el formulario nuevo y no arranca sobre la base v8. Conserva el respaldo v7 previo al cambio para el procedimiento de reversión y revisa las altas posteriores antes de decidir una restauración.
+
 ## Cuenta Personal
 
 El alta **Personal** crea «Mi espacio personal» para una persona adulta. No requiere nombrar una familia ni una institución. Comienza con el plan Gratuito y una plaza disponible para un lector. El plan Individual aparece como opción comercial en la página de planes. Registrarse no genera un pedido ni un cargo. Las contraseñas de alta, acceso y recuperación admiten entre 8 y 128 caracteres Unicode.

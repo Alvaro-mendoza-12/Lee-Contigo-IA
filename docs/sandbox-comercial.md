@@ -22,6 +22,7 @@ Para ensayar otro caso, copiar el JSON y modificar las fechas, los códigos y la
 | --------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `quote`   | `client`, `plan`, `quantity` y opcionalmente `previous` | Fija moneda, precio, plazas y plan desde el catálogo. Admite un plan por familia o hasta 100 bloques de 25 plazas escolares. La cotización vence en 72 horas. |
 | `confirm` | `ref`, `amountMinor`, `currency`                        | Exige coincidencia íntegra con la cotización vigente. Abre el período simulado por aniversario UTC. Importes en céntimos enteros.                             |
+| `decline` | `ref`, `amountMinor`, `currency`                        | Registra un rechazo sintético para la cotización vigente. Permite un intento posterior y mantiene las plazas cerradas.                                     |
 | `cancel`  | Ninguno                                                 | Cancela la cotización vigente, incluida una renovación pendiente. Las ya vencidas carecen de efecto.                                                          |
 | `receipt` | `ref`                                                   | Vincula una única constancia interna a la confirmación. Tiene valor de prueba y se consulta localmente.                                                       |
 | `refund`  | `ref`, `amountMinor`, `currency`                        | Acepta devoluciones parciales hasta completar el importe de esa orden. El reembolso íntegro corta sus plazas. Cada período tiene su propia conciliación.      |
@@ -30,6 +31,17 @@ Para ensayar otro caso, copiar el JSON y modificar las fechas, los códigos y la
 **Renovar.** Cotizar un identificador nuevo con el mismo `client` y la orden anterior en `previous`. Confirmar cada período por separado. Un período activo acepta una sola renovación anticipada. Si la confirmación llega tras una interrupción entre períodos, el nuevo derecho empieza en ese instante. Un aniversario el día 31 utiliza el último día disponible para febrero y recupera el 31 cuando el mes lo admite. El operador puede cancelar la renovación mientras siga pendiente.
 
 **Reintentos.** Repetir la misma orden o referencia con sus importes y moneda originales conserva el movimiento. Reutilizar una referencia con otro pedido, operación o importe devuelve un conflicto. La salida del laboratorio debe permanecer separada del registro de entrevistados, compradores y gastos observados. [Registro de validación](validacion-comercial.md)
+
+## Estados para una integración futura
+
+| Campo | Qué representa |
+| --- | --- |
+| `status` | Estado de la orden, incluida la cotización pendiente, cancelación, vencimiento, confirmación y devolución. |
+| `paymentStatus` | Estado del cobro simulado. Puede quedar pendiente, rechazado, impagado, pagado o devuelto total o parcialmente. |
+| `subscriptionStatus` | Estado del derecho de uso. Puede esperar el pago, estar programado, activo, vencido, cancelado o reembolsado. |
+| `activeSeats` | Plazas que habilita el período activo. Un rechazo no habilita plazas y una renovación programada comienza en la fecha pactada. |
+
+Cuando se apruebe una pasarela, el servidor creará el pedido desde este catálogo y verificará las notificaciones firmadas del proveedor. Hay que guardar de forma duradera la referencia externa única, el pedido, el importe y la moneda, y actualizar el estado y los beneficios en la misma operación. Una devolución parcial conserva las plazas. Una devolución total revoca su período. La UI de muestra queda con el botón deshabilitado y el laboratorio sigue ensayando sus propios estados con datos ficticios.
 
 ## Estado de entrega comercial
 

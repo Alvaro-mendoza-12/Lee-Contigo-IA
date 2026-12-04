@@ -1,0 +1,46 @@
+.profile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 0.875rem;
+  border: 1px solid var(--forest);
+  border-radius: 999px;
+  background: var(--white);
+  color: var(--forest-dark);
+  font-weight: 850;
+  white-space: nowrap;
+}
+
+.profile:hover,
+.profile[aria-current="page"] {
+  background: var(--sage);
+}
+
+:global(.header-inner):has(> .profile) > nav {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 760px) {
+  .profile {
+    padding-inline: 0;
+  }
+
+  .profile span {
+    display: none;
+  }
+}
+
+@media (max-width: 440px) {
+  :global(.site-header) :global(.header-inner):has(> .profile) {
+    gap: 6px;
+  }
+
+  :global(.header-inner):has(> .profile) > :global(.commercial-nav) a {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+}

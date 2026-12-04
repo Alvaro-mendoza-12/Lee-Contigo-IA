@@ -15,26 +15,34 @@ if (
 
 const rejectedVerificationRecipients = new Set();
 
+async function record(to, notice) {
+  const address = /^([a-z0-9-]+)@example\.invalid$/.exec(to);
+  if (!address)
+    throw new Error("El buzón de pruebas solo acepta direcciones ficticias.");
+  await appendFile(
+    database + ".mail-" + address[1],
+    JSON.stringify({ to, ...notice }) + "\n",
+    { mode: 0o600 },
+  );
+}
+
 const deliver = Object.assign(
-  async () => {
-    throw new Error("Este buzón de pruebas solo acepta avisos de cuenta.");
+  async (to, registrationCode, spaceCode) => {
+    await record(to, {
+      purpose: "invite",
+      registrationCode,
+      spaceCode,
+      delivered: true,
+    });
   },
   {
     async accountNotice(to, purpose, code) {
-      if (!to.endsWith("@example.invalid"))
-        throw new Error(
-          "El buzón de pruebas solo acepta direcciones ficticias.",
-        );
       const rejected =
         purpose === "verify" &&
         to.startsWith("fallo-verificacion-") &&
         !rejectedVerificationRecipients.has(to);
       if (rejected) rejectedVerificationRecipients.add(to);
-      await appendFile(
-        database + ".mail",
-        JSON.stringify({ to, purpose, code, delivered: !rejected }) + "\n",
-        { mode: 0o600 },
-      );
+      await record(to, { purpose, code, delivered: !rejected });
       if (rejected) throw new Error("Fallo de entrega simulado.");
     },
   },

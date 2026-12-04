@@ -28,6 +28,7 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
 }) => {
   const seed = `
     import { openAccounts } from "./servidor-cuentas/store.mjs";
+    import { registrationPolicies } from "./servidor-cuentas/registration-policies.mjs";
     import { randomUUID } from "node:crypto";
     const db=openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
     const [suffix,password]=process.argv.slice(1);
@@ -35,7 +36,7 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
     const email=r=>r+"-"+suffix;
     const rpc=(r,op,input={},action="workspace")=>db.execute(action,{sessionToken:accounts[r].sessionToken,operation:op,input});
     try {
-      for (const r of ["centro","familiar","docente","tutor","operador"]) accounts[r]=await db.execute("register",{email:email(r),password,inviteCode:db.issue("invite",email(r)),adult:true});
+      for (const r of ["centro","familiar","docente","tutor","operador"]) accounts[r]=await db.execute("register",{email:email(r),password,inviteCode:db.issue("invite",email(r)),adult:true,...registrationPolicies});
       const school=(await rpc("centro","create",{name:"Colegio del ensayo",kind:"school"})).workspaceId;
       const family=(await rpc("familiar","create",{name:"Familia del ensayo",kind:"family"})).workspaceId;
       for (const workspaceId of [school,family]) db.grantPilot({workspaceId,seats:3,days:10,reference:randomUUID(),operator:"QA"});

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supportEmail, supportLink } from "@/lib/support";
+import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
 import styles from "./privacy.module.css";
 export const metadata = { title: "Privacidad y uso de IA" };
 export default function Privacy() {
@@ -32,6 +33,9 @@ export default function Privacy() {
       <details className={styles.details}>
         <summary>Para familias y docentes</summary>
         <div className={styles.detailsContent}>
+          <p>
+            Versión del aviso de privacidad {registrationPolicies.privacyVersion}.
+          </p>
           {controllerName && controllerAddress && (
             <>
               <h2>Responsable del tratamiento</h2>
@@ -58,9 +62,11 @@ export default function Privacy() {
             registrarte conserva tu correo, un identificador de cuenta, la fecha
             en que confirmaste tu mayoría de edad, el espacio que creaste, el
             tipo de institución cuando corresponda y una huella protegida de tu
-            contraseña. Tu correo y contraseña no se envían a los proveedores de
-            IA. La cuenta se conserva hasta la baja. Puedes solicitarla al
-            soporte de LeeContigo.
+            contraseña. Las nuevas cuentas también registran cuándo confirmaste
+            la lectura de este aviso y la aceptación de las condiciones, con la
+            versión de cada documento. Tu correo y contraseña no se envían a
+            los proveedores de IA. La cuenta se conserva hasta la baja. Puedes
+            solicitarla al soporte de LeeContigo.
           </p>
           <p>
             Una cuenta nueva conserva su correo pendiente de confirmar hasta que

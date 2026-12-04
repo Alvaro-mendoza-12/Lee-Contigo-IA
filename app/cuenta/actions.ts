@@ -11,9 +11,12 @@ import {
 } from "@/lib/adult-auth";
 import { endAdultSession, startAdultSession } from "@/lib/adult-session";
 import { workspaceRequest, sameWorkspaceOrigin } from "@/lib/workspace-client";
+import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
 
 const unavailable =
   "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
+const policiesUpdated =
+  "Los documentos del registro se actualizaron. Recarga la página y confirma las dos casillas.";
 
 export async function requestAccountNotice(
   purpose: "verify" | "recover",
@@ -70,6 +73,19 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     return "Usa una contraseña de al menos 8 caracteres.";
   if (mode === "register" && data.get("adult") !== "yes")
     return "Confirma que eres mayor de edad para crear tu cuenta.";
+  const [privacyVersion, ...extraPrivacy] = data.getAll("privacyVersion");
+  const [termsVersion, ...extraTerms] = data.getAll("termsVersion");
+  if (mode === "register") {
+    if (privacyVersion === undefined || termsVersion === undefined)
+      return "Confirma que leíste el aviso de privacidad y que aceptas las condiciones de la beta.";
+    if (
+      extraPrivacy.length ||
+      extraTerms.length ||
+      privacyVersion !== registrationPolicies.privacyVersion ||
+      termsVersion !== registrationPolicies.termsVersion
+    )
+      return policiesUpdated;
+  }
   const code = data.get("code");
   const direct = mode === "register" && data.get("registration") === "direct";
   const kind = data.get("kind"),
@@ -94,22 +110,23 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
       ? "Copia el código completo de recuperación que recibiste."
       : "Copia el código completo que te entregó el equipo del piloto.";
   const credentials = { email: email.trim().toLowerCase(), password };
+  const registration = { ...credentials, adult: true, privacyVersion, termsVersion };
   const payload =
     mode === "register"
       ? direct
         ? {
-            ...credentials,
-            adult: true,
+            ...registration,
             kind,
             ...(kind === "personal" ? {} : { workspaceName }),
             ...(kind === "school" ? { institutionType } : {}),
           }
-        : { ...credentials, inviteCode: code, adult: true }
+        : { ...registration, inviteCode: code }
       : mode === "recover"
         ? { ...credentials, recoveryCode: code }
         : credentials;
   const response = await callIdentity(config, mode, payload);
   if (!response.ok) {
+    if (mode === "register" && response.status === 428) return policiesUpdated;
     if (response.status === 429)
       return "Hubo demasiados intentos. Espera unos minutos antes de continuar.";
     if (direct && [400, 409].includes(response.status))

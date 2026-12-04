@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
+import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 import limits from "../servidor-cuentas/plan-limits.json" with { type: "json" };
 
 async function setup(t: TestContext) {
@@ -19,6 +20,7 @@ async function setup(t: TestContext) {
     email,
     password: "Contraseña solo de prueba",
     adult: true,
+    ...registrationPolicies,
     inviteCode: db.issue("invite", email),
   });
   const rpc = (

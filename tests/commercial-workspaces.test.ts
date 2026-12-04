@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { spawnSync } from "node:child_process";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
+import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 
 type Data = Record<string, unknown>;
 const password = "Una clave suficientemente larga.";
@@ -31,6 +32,7 @@ function fixture(
       inviteCode: code,
       password,
       adult: true,
+      ...registrationPolicies,
     })) as { subject: string; sessionToken: string };
   }
   async function request(token: string, operation: string, input: Data = {}) {
@@ -187,7 +189,7 @@ test("solo la CLI revoca: conserva el historial, no reactiva al reintentar, mant
   const db = new DatabaseSync(f.path, { readOnly: true });
   try {
     assert.equal(db.prepare("SELECT count(*) n FROM workspace_events WHERE action='pilot_revoked'").get()?.n, 1);
-    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 7);
+    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 8);
   } finally { db.close(); }
 });
 
@@ -201,6 +203,7 @@ test("v3 actualiza la concesión sin cambiar fechas e invalida las invitaciones 
   // Rebuild the v3 read model of a grant and its old mailbox-only invitation.
   const db = new DatabaseSync(f.path);
   db.exec(`DROP VIEW workspace_access_terms; DROP TABLE workspace_pilot_revocations;
+    DROP TABLE account_policy_acceptances;
     CREATE VIEW workspace_access_terms AS SELECT workspace_id,plan_id,seats,starts_at,ends_at,'paid' AS source FROM workspace_cycles
       UNION ALL SELECT workspace_id,NULL,seats,starts_at,ends_at,'pilot' FROM workspace_pilots;
     PRAGMA user_version=3;`);
@@ -235,6 +238,7 @@ test("la migración v2 conserva la licencia y el pago históricos e impide solap
     email,
     password,
     adult: true,
+    ...registrationPolicies,
     inviteCode: base.issue("invite", email),
   });
   const rpc = {
@@ -247,7 +251,7 @@ test("la migración v2 conserva la licencia y el pago históricos e impide solap
   const raw = new DatabaseSync(path);
   try {
     raw.exec(
-      "DROP VIEW workspace_access_terms; DROP TABLE workspace_pilots; PRAGMA user_version=2;",
+      "DROP VIEW workspace_access_terms; DROP TABLE workspace_pilots; DROP TABLE account_policy_acceptances; PRAGMA user_version=2;",
     );
     raw
       .prepare(
@@ -450,6 +454,7 @@ test("la migración v1 conserva cuentas y sesiones y agrega los espacios sin inv
     email,
     password,
     adult: true,
+    ...registrationPolicies,
     inviteCode: old.issue("invite", email),
   });
   old.close();

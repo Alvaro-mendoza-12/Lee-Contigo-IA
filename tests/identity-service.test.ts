@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { identityServer } from "../servidor-cuentas/server.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
+import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 
 const email = "adulto@example.test";
 const password = "Una clave ficticia para el test";
@@ -67,6 +68,7 @@ async function fixture(t: TestContext) {
       password,
       inviteCode,
       adult: true,
+      ...registrationPolicies,
     });
     assert.equal(result.status, 200);
     return result.json() as Promise<{
@@ -110,6 +112,10 @@ test("la persona adulta exporta su cuenta y la rectificación conserva sus espac
     "adultDeclaredAt",
     "email",
   ]);
+  assert.deepEqual(own.policyAcceptance, {
+    ...registrationPolicies,
+    acceptedAt: own.account.adultDeclaredAt,
+  });
   assert.deepEqual(own.memberships, [
     { name: "Familia ficticia", kind: "family", role: "owner" },
   ]);
@@ -137,12 +143,131 @@ test("la persona adulta exporta su cuenta y la rectificación conserva sus espac
     await request(session.sessionToken, "export-account")
   ).json();
   assert.deepEqual(updated.memberships, own.memberships);
+  assert.deepEqual(updated.policyAcceptance, own.policyAcceptance);
   assert.equal(updated.account.email, next);
   f.store.erase(next);
   assert.equal(
     (await request(session.sessionToken, "export-account")).status,
     401,
   );
+});
+
+test("cada alta exige las dos versiones exactas y conserva una sola aceptación hasta la baja", async (t) => {
+  const f = await fixture(t);
+  const direct = { email, password, kind: "personal", adult: true };
+  const invitedEmail = "invitada@example.test";
+  const invited = {
+    email: invitedEmail,
+    password,
+    adult: true,
+    inviteCode: f.store.issue("invite", invitedEmail),
+  };
+  const read = (sql: string) => {
+    const db = new DatabaseSync(f.path, { readOnly: true });
+    try {
+      return db.prepare(sql).all();
+    } finally {
+      db.close();
+    }
+  };
+  const count = (table: "accounts" | "account_policy_acceptances") =>
+    read(`SELECT COUNT(*) AS count FROM ${table}`)[0]?.count;
+
+  for (const [registration, wrong] of [
+    [direct, {}],
+    [direct, { privacyVersion: registrationPolicies.privacyVersion }],
+    [invited, { termsVersion: registrationPolicies.termsVersion }],
+    [invited, { ...registrationPolicies, termsVersion: "condiciones-obsoletas" }],
+    [direct, { privacyVersion: registrationPolicies.termsVersion, termsVersion: registrationPolicies.privacyVersion }],
+  ] as const) {
+    const rejected = await f.post("register", { ...registration, ...wrong });
+    assert.equal(rejected.status, 428);
+    assert.deepEqual(await rejected.json(), { error: "policy_acceptance_required" });
+  }
+  assert.equal(count("accounts"), 0);
+  assert.equal(count("account_policy_acceptances"), 0);
+
+  const fault = new DatabaseSync(f.path);
+  try {
+    fault.exec(`CREATE TRIGGER test_policy_failure BEFORE INSERT ON account_policy_acceptances
+      BEGIN SELECT RAISE(ABORT, 'fallo_de_aceptacion_simulado'); END;`);
+    await assert.rejects(
+      f.store.execute("register", { ...invited, ...registrationPolicies }),
+      /fallo_de_aceptacion_simulado/,
+    );
+    assert.equal(count("accounts"), 0);
+    assert.equal(count("account_policy_acceptances"), 0);
+  } finally {
+    fault.exec("DROP TRIGGER IF EXISTS test_policy_failure");
+    fault.close();
+  }
+
+  const first = await f.post("register", { ...direct, ...registrationPolicies });
+  const second = await f.post("register", { ...invited, ...registrationPolicies });
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  const accepted = read(`SELECT a.adult_declared_at AS declaredAt,
+    p.privacy_version AS privacyVersion, p.terms_version AS termsVersion, p.accepted_at AS acceptedAt
+    FROM account_policy_acceptances p JOIN accounts a ON a.id=p.subject ORDER BY a.email`);
+  assert.equal(accepted.length, 2);
+  for (const { privacyVersion, termsVersion, acceptedAt, declaredAt } of accepted) {
+    assert.deepEqual({ privacyVersion, termsVersion }, registrationPolicies);
+    assert.equal(acceptedAt, declaredAt);
+    assert.ok(typeof acceptedAt === "number" && acceptedAt > 0);
+  }
+  f.advance(1000);
+  assert.equal((await f.post("register", { ...direct, ...registrationPolicies })).status, 409);
+  assert.equal((await f.post("register", { ...invited, ...registrationPolicies })).status, 400);
+  assert.deepEqual(
+    read("SELECT accepted_at FROM account_policy_acceptances ORDER BY accepted_at").map((row) => row.accepted_at),
+    accepted.map((row) => row.acceptedAt).sort(),
+  );
+  f.store.erase(email);
+  assert.equal(count("accounts"), 1);
+  assert.equal(count("account_policy_acceptances"), 1);
+  assert.deepEqual(
+    read("SELECT subject FROM account_policy_acceptances")[0]?.subject,
+    (await second.json()).subject,
+  );
+});
+
+test("v8 conserva las cuentas y sesiones anteriores sin asignarles una aceptación", async (t) => {
+  const file = location(t);
+  const clock = Date.UTC(2026, 11, 3);
+  const previous = openAccounts(file.path, () => clock, null);
+  const original = await previous.execute("register", {
+    email,
+    password,
+    adult: true,
+    ...registrationPolicies,
+    inviteCode: previous.issue("invite", email),
+  });
+  previous.close();
+  const raw = new DatabaseSync(file.path);
+  raw.exec("DROP TABLE account_policy_acceptances; PRAGMA user_version=7");
+  raw.close();
+
+  const migrated = openAccounts(file.path, () => clock, null);
+  file.onClose(() => migrated.close());
+  assert.deepEqual(
+    await migrated.execute("session", { sessionToken: original.sessionToken }),
+    { subject: original.subject },
+  );
+  const login = await migrated.execute("login", { email, password });
+  assert.equal(login.subject, original.subject);
+  const data = await migrated.execute("workspace", {
+    sessionToken: login.sessionToken,
+    operation: "export-account",
+  });
+  assert.equal(data.account.email, email);
+  assert.equal(Object.hasOwn(data, "policyAcceptance"), false);
+  const check = new DatabaseSync(file.path, { readOnly: true });
+  try {
+    assert.equal(check.prepare("PRAGMA user_version").get()?.user_version, 8);
+    assert.equal(check.prepare("SELECT COUNT(*) AS count FROM account_policy_acceptances").get()?.count, 0);
+  } finally {
+    check.close();
+  }
 });
 
 test("la API privada exige su propio bearer, JSON acotado y campos conocidos", async (t) => {
@@ -175,7 +300,7 @@ test("el alta vincula y consume una única invitación incluso con reintentos co
   const f = await fixture(t);
   const old = f.store.issue("invite", email);
   const inviteCode = f.store.issue("invite", email.toUpperCase());
-  const data = { email, password, inviteCode, adult: true };
+  const data = { email, password, inviteCode, adult: true, ...registrationPolicies };
   assert.equal(
     (await f.post("register", { ...data, inviteCode: old })).status,
     400,
@@ -271,7 +396,7 @@ test("caducan invitaciones, recuperaciones y sesiones y la baja elimina sus regi
   const inviteCode = f.store.issue("invite", email);
   f.advance(72 * 3600_000);
   assert.equal(
-    (await f.post("register", { email, password, inviteCode, adult: true }))
+    (await f.post("register", { email, password, inviteCode, adult: true, ...registrationPolicies }))
       .status,
     400,
   );
@@ -322,6 +447,7 @@ test("se conserva el límite de intentos por operación y correo tras reabrir la
     password,
     inviteCode: randomBytes(32).toString("base64url"),
     adult: true,
+    ...registrationPolicies,
   };
   for (let i = 0; i < 8; i++)
     await assert.rejects(store.execute("register", body), { status: 400 });
@@ -382,6 +508,7 @@ test("la CLI recibe el correo por stdin y exige confirmación para cancelar la i
         password,
         inviteCode: invitation.stdout.trim(),
         adult: true,
+        ...registrationPolicies,
       })
     ).status,
     400,

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
-import { BookOpen, HeartHandshake, Sparkles } from "lucide-react";
+import { Suspense, useSyncExternalStore } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { BookOpen, HeartHandshake, Sparkles, UserRound } from "lucide-react";
+import styles from "./primary-navigation.module.css";
 
 function subscribe(callback: () => void) {
   const main = document.getElementById("contenido");
@@ -12,62 +13,107 @@ function subscribe(callback: () => void) {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["data-reading-kind"],
+    attributeFilter: ["data-reading-kind", "data-adult-account"],
   });
   return () => observer.disconnect();
 }
 
-const studentReading = () =>
-  Boolean(document.querySelector('[data-reading-kind="student"]'));
+function accountContext() {
+  if (document.querySelector('[data-reading-kind="student"]')) return "student";
+  return document.querySelector("[data-adult-account]") ? "adult" : null;
+}
+
+function ProfileLink({
+  current,
+  workspace,
+}: {
+  current: boolean;
+  workspace: boolean;
+}) {
+  const params = useSearchParams();
+  const space = workspace ? params.get("espacio") : null;
+  return (
+    <Link
+      className={styles.profile}
+      href={space ? "/perfil?espacio=" + encodeURIComponent(space) : "/perfil"}
+      aria-current={current ? "page" : undefined}
+      aria-label="Mi perfil"
+      prefetch={false}
+    >
+      <UserRound size={20} aria-hidden="true" />
+      <span>Mi perfil</span>
+    </Link>
+  );
+}
 
 export function PrimaryNavigation() {
   const path = usePathname();
   const within = (route: string) =>
     path === route || path.startsWith(route + "/");
   const stories = ["/biblioteca", "/leer", "/practicar"].some(within);
-  const student = useSyncExternalStore(subscribe, studentReading, () => false);
+  const account = useSyncExternalStore(subscribe, accountContext, () => null);
+  const student = account === "student";
+  const inPanel = ["/aula", "/panel"].some(within);
+  const inProfile = within("/perfil");
   const workspace =
     stories ||
     student ||
-    ["/crear", "/acompanar", "/aula", "/panel", "/operacion", "/muestra"].some(
-      within,
-    );
+    inPanel ||
+    inProfile ||
+    ["/crear", "/acompanar", "/operacion", "/muestra"].some(within);
+  const profile = (workspace || account === "adult" || within("/acceso")) && (
+    <Suspense>
+      <ProfileLink current={inProfile} workspace={inPanel || inProfile} />
+    </Suspense>
+  );
   if (!workspace)
     return (
-      <nav aria-label="Navegación principal" className="kid-nav commercial-nav">
-        <Link
-          href="/planes"
-          aria-current={within("/planes") ? "page" : undefined}
+      <>
+        <nav
+          aria-label="Navegación principal"
+          className="kid-nav commercial-nav"
         >
-          Planes
-        </Link>
-        <Link href="/acceso">Mi espacio</Link>
-        <Link href="/aprender">Código de estudiante</Link>
-      </nav>
+          <Link
+            href="/planes"
+            aria-current={within("/planes") ? "page" : undefined}
+          >
+            Planes
+          </Link>
+          <Link href="/acceso">Mi espacio</Link>
+          <Link href="/aprender">Código de estudiante</Link>
+        </nav>
+        {profile}
+      </>
     );
   return (
-    <nav aria-label="Navegación principal" className="kid-nav">
-      <Link href="/biblioteca" aria-current={stories ? "page" : undefined}>
-        <BookOpen size={18} aria-hidden="true" /> Cuentos
-      </Link>
-      <Link href="/crear" aria-current={within("/crear") ? "page" : undefined}>
-        <Sparkles size={18} aria-hidden="true" /> Crear
-      </Link>
-      {student ? (
-        <Link
-          href="/aprender"
-          aria-current={within("/aprender") ? "page" : undefined}
-        >
-          <HeartHandshake size={18} aria-hidden="true" /> Mis lecturas
+    <>
+      <nav aria-label="Navegación principal" className="kid-nav">
+        <Link href="/biblioteca" aria-current={stories ? "page" : undefined}>
+          <BookOpen size={18} aria-hidden="true" /> Cuentos
         </Link>
-      ) : (
         <Link
-          href="/acompanar"
-          aria-current={within("/acompanar") ? "page" : undefined}
+          href="/crear"
+          aria-current={within("/crear") ? "page" : undefined}
         >
-          <HeartHandshake size={18} aria-hidden="true" /> Acompañar
+          <Sparkles size={18} aria-hidden="true" /> Crear
         </Link>
-      )}
-    </nav>
+        {student ? (
+          <Link
+            href="/aprender"
+            aria-current={within("/aprender") ? "page" : undefined}
+          >
+            <HeartHandshake size={18} aria-hidden="true" /> Mis lecturas
+          </Link>
+        ) : (
+          <Link
+            href="/acompanar"
+            aria-current={within("/acompanar") ? "page" : undefined}
+          >
+            <HeartHandshake size={18} aria-hidden="true" /> Acompañar
+          </Link>
+        )}
+      </nav>
+      {profile}
+    </>
   );
 }

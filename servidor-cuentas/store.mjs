@@ -29,6 +29,7 @@ import {
 } from "./self-registration.mjs";
 import { initializePathway } from "./pathway.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
+import { registrationPolicies } from "./registration-policies.mjs";
 import {
   initializeOperators,
   createWorkspaceAccess,
@@ -82,10 +83,21 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 7) return;
+    if (marker === appId && version === 8) return;
+    function upgradePolicyAcceptance() {
+      db.exec(`
+        CREATE TABLE account_policy_acceptances (
+          subject TEXT PRIMARY KEY NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+          privacy_version TEXT NOT NULL, terms_version TEXT NOT NULL,
+          accepted_at INTEGER NOT NULL
+        ) STRICT;
+        PRAGMA user_version = 8;
+      `);
+    }
+    if (marker === appId && version === 7) return upgradePolicyAcceptance();
     function upgradePersonal() {
       initializePersonalWorkspaces(db);
-      db.exec("PRAGMA user_version = 7");
+      upgradePolicyAcceptance();
     }
     if (marker === appId && version === 6) return upgradePersonal();
     function upgradeRegistration() {
@@ -390,6 +402,12 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       throw new IdentityError(400, "invalid_input");
     if (action === "register" && body.adult !== true)
       throw new IdentityError(400, "invalid_input");
+    if (
+      action === "register" &&
+      (body.privacyVersion !== registrationPolicies.privacyVersion ||
+        body.termsVersion !== registrationPolicies.termsVersion)
+    )
+      throw new IdentityError(428, "policy_acceptance_required");
     const direct = action === "register" && body.inviteCode === undefined;
     const choice = direct ? registrationChoice(body) : null;
     limit(action, email, direct);
@@ -463,9 +481,13 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
           ).run(email);
         }
         const subject = randomUUID();
+        const acceptedAt = now();
         db.prepare(
           "INSERT INTO accounts(id,email,salt,password_hash,adult_declared_at) VALUES (?,?,?,?,?)",
-        ).run(subject, email, salt, hash, now());
+        ).run(subject, email, salt, hash, acceptedAt);
+        db.prepare(
+          "INSERT INTO account_policy_acceptances(subject,privacy_version,terms_version,accepted_at) VALUES (?,?,?,?)",
+        ).run(subject, body.privacyVersion, body.termsVersion, acceptedAt);
         if (choice) {
           const { workspaceId } = commercial.execute(subject, "create", choice);
           if (body.kind === "personal")
@@ -591,23 +613,32 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         return { ...settings, accountNotices: Boolean(deliver?.accountNotice) };
       }
       if (body.operation === "export-account") {
-        return transaction(db, () => ({
-          version: 1,
-          account: db
+        return transaction(db, () => {
+          const policyAcceptance = db
             .prepare(
-              "SELECT email,adult_declared_at AS adultDeclaredAt FROM accounts WHERE id=?",
+              `SELECT privacy_version AS privacyVersion, terms_version AS termsVersion,
+              accepted_at AS acceptedAt FROM account_policy_acceptances WHERE subject=?`,
             )
-            .get(subject),
-          memberships: db
-            .prepare(
-              `SELECT w.name,w.kind,m.role,w.personal FROM workspace_members m
-            JOIN workspaces w ON w.id=m.workspace_id WHERE m.subject=? ORDER BY w.name,w.id`,
-            )
-            .all(subject)
-            .map(({ personal, ...membership }) =>
-              personal ? { ...membership, personal: true } : membership,
-            ),
-        }));
+            .get(subject);
+          return {
+            version: 1,
+            account: db
+              .prepare(
+                "SELECT email,adult_declared_at AS adultDeclaredAt FROM accounts WHERE id=?",
+              )
+              .get(subject),
+            ...(policyAcceptance ? { policyAcceptance } : {}),
+            memberships: db
+              .prepare(
+                `SELECT w.name,w.kind,m.role,w.personal FROM workspace_members m
+              JOIN workspaces w ON w.id=m.workspace_id WHERE m.subject=? ORDER BY w.name,w.id`,
+              )
+              .all(subject)
+              .map(({ personal, ...membership }) =>
+                personal ? { ...membership, personal: true } : membership,
+              ),
+          };
+        });
       }
       if (body.operation !== "invite")
         return commercial.execute(subject, body.operation, body.input);
@@ -630,6 +661,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         "password",
         "inviteCode",
         "adult",
+        "privacyVersion",
+        "termsVersion",
         "kind",
         "workspaceName",
         "institutionType",

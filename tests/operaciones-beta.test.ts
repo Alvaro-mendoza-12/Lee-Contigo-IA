@@ -29,6 +29,7 @@ import {
 import { mountIdentity } from "../operaciones/custodia.mjs";
 import { inspectBeta } from "../operaciones/salud.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
+import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 import { identityServer } from "../servidor-cuentas/server.mjs";
 
 test("el comparador exige la revocación exacta de las credenciales estudiantiles de v3", async (t) => {
@@ -55,6 +56,7 @@ test("el comparador exige la revocación exacta de las credenciales estudiantile
       ALTER TABLE learning_profiles DROP COLUMN synthetic_declared_by;
       ALTER TABLE learning_profiles DROP COLUMN synthetic_declared_at;
       ALTER TABLE workspaces DROP COLUMN personal;
+      DROP TABLE account_policy_acceptances;
       INSERT INTO workspaces VALUES('familia','Ficticia','family',0,1);
       INSERT INTO learning_profiles(id,workspace_id,alias,level,entry_hash,entry_until,session_hash,session_until) VALUES
       ('entrada','familia','Entrada','lectura','huella-entrada',88,NULL,77),
@@ -119,6 +121,7 @@ test("48 peticiones HTTP simultáneas conservan las sesiones y una sola creació
       email,
       password: "Ensayo de clase ficticia.",
       adult: true,
+      ...registrationPolicies,
       inviteCode: store.issue("invite", email),
     });
     const durations: number[] = [];
@@ -246,6 +249,7 @@ test("snapshot WAL cifrado, custodia verificada y restauración aislada", async 
     email,
     password: "Credencial ficticia de prueba",
     adult: true,
+    ...registrationPolicies,
     inviteCode: owner.issue("invite", email),
   });
   const archive = await createBackup(source, copies, cert, openssl);
@@ -420,6 +424,7 @@ test("seis escritores independientes conceden el mismo piloto una sola vez en tr
       email,
       password: "Clave sintética de concurrencia",
       adult: true,
+      ...registrationPolicies,
       inviteCode: db.issue("invite", email),
     });
     ({ workspaceId } = await db.execute("workspace", {

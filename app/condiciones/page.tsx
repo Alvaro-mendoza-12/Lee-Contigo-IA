@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { supportEmail, supportLink } from "@/lib/support";
+import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
 
 export const metadata = { title: "Condiciones de la beta de LeeContigo" };
 
@@ -7,6 +8,7 @@ export default function BetaTerms() {
   return (
     <article className="container legal-page">
       <h1>Condiciones de la beta de LeeContigo</h1>
+      <p>Versión {registrationPolicies.termsVersion}.</p>
       <p>
         Esta versión permite explorar la lectura acompañada y probar espacios
         familiares y escolares con perfiles ficticios. La presentación y los

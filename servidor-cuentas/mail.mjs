@@ -187,7 +187,7 @@ export function accountMailer(env = process.env) {
         : []),
       ...(memberCode
         ? [
-            "Una vez dentro de tu cuenta, abre el panel de espacios y acepta la invitación con este código (válido durante 72 horas):",
+            "Una vez dentro de tu cuenta, abre el panel de espacios y acepta la invitación con este código (válido hasta 72 horas y sujeto a la vigencia del espacio):",
             memberCode,
           ]
         : []),

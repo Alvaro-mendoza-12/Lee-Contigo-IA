@@ -4,42 +4,76 @@ import { expect, test, type Page } from "@playwright/test";
 
 type Notice = {
   to: string;
-  purpose: "verify" | "recover";
-  code: string;
   delivered: boolean;
-};
+} & (
+  | { purpose: "verify" | "recover"; code: string }
+  | {
+      purpose: "invite";
+      registrationCode: string | null;
+      spaceCode: string | null;
+    }
+);
 
-function fakeOutbox() {
+function fakeOutbox(email: string) {
   const database = process.env.LEECONTIGO_E2E_MAIL_DB;
   if (!database) throw new Error("Este caso requiere el buzón ficticio.");
-  return database + ".mail";
+  const address = /^([a-z0-9-]+)@example\.invalid$/.exec(email);
+  if (!address) throw new Error("Este caso requiere un correo ficticio.");
+  return database + ".mail-" + address[1];
 }
 
-async function notices(outbox: string, email: string): Promise<Notice[]> {
+async function deliveries(outbox: string): Promise<Notice[]> {
   try {
     const content = await readFile(outbox, "utf8");
     return content
       .trim()
       .split("\n")
       .filter(Boolean)
-      .map((line): Notice => JSON.parse(line))
-      .filter((notice) => notice.to === email);
+      .map((line): Notice => JSON.parse(line));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
 }
 
-async function registerAdult(page: Page, email: string, password: string) {
-  await page.addInitScript(() =>
-    localStorage.setItem("tutorial-visto", "true"),
+async function notices(outbox: string) {
+  return (await deliveries(outbox)).filter(
+    (notice) => notice.purpose !== "invite",
   );
-  await page.goto("/cuenta?accion=alta&tipo=personal");
+}
+
+async function submitRegistration(page: Page, email: string, password: string) {
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page.getByLabel("Nueva contraseña").fill(password);
   await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await page
+    .getByRole("checkbox", { name: /He leído el aviso de privacidad/ })
+    .check();
+  await page
+    .getByRole("checkbox", { name: /Acepto las condiciones de la beta/ })
+    .check();
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
-  await expect(page).toHaveURL(/\/aula\?espacio=/);
+}
+
+async function registerAdult(
+  page: Page,
+  email: string,
+  password: string,
+  school?: string,
+) {
+  await page.addInitScript(() =>
+    localStorage.setItem("tutorial-visto", "true"),
+  );
+  await page.goto(
+    school
+      ? "/cuenta?accion=alta&tipo=institucion"
+      : "/cuenta?accion=alta&tipo=personal",
+  );
+  if (school) await page.getByLabel("Nombre de la institución").fill(school);
+  await submitRegistration(page, email, password);
+  await expect(page).toHaveURL(
+    school ? /\/panel\?espacio=/ : /\/aula\?espacio=/,
+  );
 }
 
 async function openMailboxVerification(page: Page) {
@@ -57,8 +91,8 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
   browser,
   baseURL,
 }) => {
-  const outbox = fakeOutbox();
   const email = "registro-" + randomUUID() + "@example.invalid";
+  const outbox = fakeOutbox(email);
   const password = "Ensayo ficticio de cuenta";
   const newPassword = "Nueva clave del ensayo";
   const recovery = await browser.newPage({ baseURL });
@@ -75,14 +109,18 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       page.getByText(/Revisa tu correo\. Si ya tienes un código vigente/),
     ).toBeVisible();
     await expect
-      .poll(() => notices(outbox, email))
+      .poll(() => notices(outbox))
       .toEqual([
-        expect.objectContaining({ purpose: "verify", delivered: true }),
+        expect.objectContaining({
+          to: email,
+          purpose: "verify",
+          delivered: true,
+        }),
       ]);
 
     await sendVerification.click();
     await expect(sendVerification).toBeEnabled();
-    const verification = await notices(outbox, email);
+    const verification = await notices(outbox);
     expect(verification).toHaveLength(1);
     await page
       .getByLabel("Código de verificación de correo")
@@ -103,12 +141,16 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       recovery.getByText(/Si ese correo está verificado en una cuenta/),
     ).toBeVisible();
     await expect
-      .poll(() => notices(outbox, email))
+      .poll(() => notices(outbox))
       .toEqual([
         expect.objectContaining({ purpose: "verify", delivered: true }),
-        expect.objectContaining({ purpose: "recover", delivered: true }),
+        expect.objectContaining({
+          to: email,
+          purpose: "recover",
+          delivered: true,
+        }),
       ]);
-    const [, reset] = await notices(outbox, email);
+    const [, reset] = await notices(outbox);
     const resetPassword = recovery.getByRole("button", {
       name: "Cambiar mi contraseña",
     });
@@ -155,8 +197,8 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
 test("la verificación ofrece ayuda al fallar el envío y permite reintentar con otro código", async ({
   page,
 }) => {
-  const outbox = fakeOutbox();
   const email = "fallo-verificacion-" + randomUUID() + "@example.invalid";
+  const outbox = fakeOutbox(email);
 
   try {
     await registerAdult(page, email, "Ensayo de una entrega fallida");
@@ -173,7 +215,7 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
     await expect(support).toBeVisible();
     await expect(support).toHaveAttribute("href", /^mailto:/);
     await expect
-      .poll(() => notices(outbox, email))
+      .poll(() => notices(outbox))
       .toEqual([
         expect.objectContaining({ purpose: "verify", delivered: false }),
       ]);
@@ -183,12 +225,12 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
       page.getByText(/Revisa tu correo\. Si ya tienes un código vigente/),
     ).toBeVisible();
     await expect
-      .poll(() => notices(outbox, email))
+      .poll(() => notices(outbox))
       .toEqual([
         expect.objectContaining({ purpose: "verify", delivered: false }),
         expect.objectContaining({ purpose: "verify", delivered: true }),
       ]);
-    const [failed, delivered] = await notices(outbox, email);
+    const [failed, delivered] = await notices(outbox);
     expect(delivered.code).not.toBe(failed.code);
 
     const code = page.getByLabel("Código de verificación de correo");
@@ -204,5 +246,147 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
     await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
   } finally {
     await rm(outbox, { force: true });
+  }
+});
+
+test("la invitación enviada por un colegio da acceso docente solo al correo invitado", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const ownerEmail = "direccion-" + randomUUID() + "@example.invalid";
+  const teacherEmail = "docente-" + randomUUID() + "@example.invalid";
+  const ownerOutbox = fakeOutbox(ownerEmail);
+  const teacherOutbox = fakeOutbox(teacherEmail);
+  const school = "Colegio Luciérnaga";
+  const teacher = await browser.newPage({ baseURL });
+
+  try {
+    await registerAdult(
+      page,
+      ownerEmail,
+      "Ensayo ficticio de dirección",
+      school,
+    );
+    const panel = page.url();
+    const team = page.locator("#equipo");
+    const invite = team.getByRole("button", {
+      name: "Enviar invitación por correo",
+    });
+    await expect(invite).toHaveCount(0);
+    await team.getByRole("link", { name: "Verificar mi correo" }).click();
+    await expect(page).toHaveURL(/\/cuenta$/);
+    await openMailboxVerification(page);
+    await page
+      .getByRole("button", { name: "Enviar código de verificación" })
+      .click();
+    await expect
+      .poll(() => notices(ownerOutbox))
+      .toEqual([
+        expect.objectContaining({
+          to: ownerEmail,
+          purpose: "verify",
+          delivered: true,
+        }),
+      ]);
+    const [verification] = await notices(ownerOutbox);
+    await page
+      .getByLabel("Código de verificación de correo")
+      .fill(verification.code);
+    await page.getByRole("button", { name: "Confirmar mi correo" }).click();
+    await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
+    await page.getByRole("link", { name: "Mi espacio lector" }).click();
+    await expect(page).toHaveURL(panel);
+
+    await team.getByLabel("Correo de la persona adulta").fill(teacherEmail);
+    await invite.click();
+    await expect(team.getByRole("status")).toHaveText(
+      "Invitación enviada al correo de la persona adulta.",
+    );
+    await expect(
+      team.getByRole("link", { name: "Abrir borrador de correo" }),
+    ).toHaveCount(0);
+    await expect
+      .poll(() => deliveries(teacherOutbox))
+      .toEqual([
+        {
+          to: teacherEmail,
+          purpose: "invite",
+          delivered: true,
+          registrationCode: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+          spaceCode: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+        },
+      ]);
+    const [mail] = await deliveries(teacherOutbox);
+    if (mail.purpose !== "invite" || !mail.registrationCode || !mail.spaceCode)
+      throw new Error(
+        "La invitación debe incluir los códigos de alta y espacio.",
+      );
+
+    await page.getByLabel("Código de espacio").fill(mail.spaceCode);
+    await page.getByRole("button", { name: "Aceptar invitación" }).click();
+    await expect(
+      page.getByText(
+        "Revisa el código y entra con el correo que recibió la invitación.",
+      ),
+    ).toBeVisible();
+
+    await teacher.addInitScript(() =>
+      localStorage.setItem("tutorial-visto", "true"),
+    );
+    await teacher.goto("/cuenta");
+    await teacher.getByText("Tengo una invitación", { exact: true }).click();
+    await teacher
+      .getByRole("link", { name: "Crear una cuenta con mi invitación" })
+      .click();
+    await teacher
+      .getByLabel("Código de invitación")
+      .fill(mail.registrationCode);
+    await submitRegistration(
+      teacher,
+      teacherEmail,
+      "Ensayo ficticio de docente",
+    );
+    await expect(teacher).toHaveURL(/\/panel$/);
+    await teacher.getByLabel("Código de espacio").fill(mail.spaceCode);
+    await teacher.getByRole("button", { name: "Aceptar invitación" }).click();
+    const classroom = new URL(panel);
+    classroom.pathname = "/aula";
+    await expect(teacher).toHaveURL(classroom.href);
+    await expect(
+      teacher.getByRole("heading", { name: "Aula de lectura" }),
+    ).toBeVisible();
+    await expect(
+      teacher.getByText("Crear grupo o curso", { exact: true }),
+    ).toBeVisible();
+
+    await teacher.getByRole("link", { name: "Mi panel", exact: true }).click();
+    await expect(teacher).toHaveURL(panel);
+    await expect(
+      teacher.getByText("Docente · Institución educativa"),
+    ).toBeVisible();
+    await expect(
+      teacher.getByRole("heading", { name: "Equipo docente" }),
+    ).toHaveCount(0);
+    await expect(
+      teacher.getByRole("region", { name: "Muestra de pago" }),
+    ).toHaveCount(0);
+    await teacher.getByLabel("Código de espacio").fill(mail.spaceCode);
+    await teacher.getByRole("button", { name: "Aceptar invitación" }).click();
+    await expect(
+      teacher.getByText(
+        "Revisa el código y entra con el correo que recibió la invitación.",
+      ),
+    ).toBeVisible();
+
+    await page.reload();
+    await expect(
+      team.getByRole("listitem").filter({ hasText: teacherEmail }),
+    ).toContainText("Docente");
+  } finally {
+    await teacher.close();
+    await Promise.all(
+      [ownerOutbox, teacherOutbox].map((outbox) => rm(outbox, { force: true })),
+    );
   }
 });

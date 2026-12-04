@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { operator } from "./helpers/comercial";
+import { confirmAdultRegistration, operator } from "./helpers/comercial";
 
 test("la dirección avanza de su primer grupo a una lectura y verifica el correo antes de invitar", async ({
   page,
@@ -14,7 +14,7 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   await page.getByLabel("Nombre de la institución").fill("Colegio Nube");
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page.getByLabel("Nueva contraseña").fill("Una clave de ensayo local");
-  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await confirmAdultRegistration(page);
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(page).toHaveURL(/\/panel\?espacio=/);
   await expect(

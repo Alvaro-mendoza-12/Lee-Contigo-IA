@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { operator } from "./helpers/comercial";
+import { registrationPolicies } from "../../servidor-cuentas/registration-policies.mjs";
+import { confirmAdultRegistration, operator } from "./helpers/comercial";
 
 const password = "Contraseña local para pruebas de alta";
 async function signup(
@@ -29,7 +30,7 @@ async function signup(
       .fill("Lecturas compartidas");
   await page.getByLabel("Correo de la persona adulta").fill(email);
   await page.getByLabel("Nueva contraseña").fill(password);
-  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await confirmAdultRegistration(page);
   await expect(page.getByLabel("Código de invitación")).toHaveCount(0);
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
 }
@@ -156,13 +157,22 @@ test("una persona adulta se registra sin nombrar un hogar y vuelve a entrar con 
   await page.getByLabel("Correo de la persona adulta").fill(email);
   const secret = page.getByLabel("Nueva contraseña");
   await secret.fill(password.slice(0, 7));
-  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  const privacy = page.getByRole("checkbox", { name: /He leído el aviso de privacidad/ });
+  const terms = page.getByRole("checkbox", { name: /Acepto las condiciones de la beta/ });
+  await expect(privacy).not.toBeChecked();
+  await expect(terms).not.toBeChecked();
+  await confirmAdultRegistration(page);
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(secret).toBeFocused();
   expect(
     await secret.evaluate((input: HTMLInputElement) => input.validity.tooShort),
   ).toBe(true);
   await secret.fill(password);
+  await terms.uncheck();
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(terms).toBeFocused();
+  await expect(page).toHaveURL(/\/cuenta\?accion=alta&tipo=personal$/);
+  await terms.check();
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(page).toHaveURL(/\/aula\?espacio=/);
   await expect(
@@ -170,7 +180,9 @@ test("una persona adulta se registra sin nombrar un hogar y vuelve a entrar con 
   ).toBeVisible();
   const response = await page.request.get("/cuenta/datos");
   expect(response.status()).toBe(200);
-  expect((await response.json()).memberships).toEqual([
+  const exported = await response.json();
+  expect(exported.policyAcceptance).toEqual({ ...registrationPolicies, acceptedAt: expect.any(Number) });
+  expect(exported.memberships).toEqual([
     {
       name: "Mi espacio personal",
       kind: "family",

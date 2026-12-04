@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { confirmAdultRegistration } from "./helpers/comercial";
 
 test("mi aula personal guía la creación de un perfil y conserva la ruta al volver", async ({
   page,
@@ -10,7 +11,7 @@ test("mi aula personal guía la creación de un perfil y conserva la ruta al vol
     .getByLabel("Correo de la persona adulta")
     .fill("perfil-" + randomUUID() + "@example.invalid");
   await page.getByLabel("Nueva contraseña").fill("frase personal de ejemplo");
-  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await confirmAdultRegistration(page);
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
   await expect(
     page.getByRole("heading", { name: "Mi lectura", exact: true }),

@@ -38,6 +38,7 @@ export function verifyDatabase(file) {
     if (version >= 3) required.push("workspace_pilots");
     if (version >= 5) required.push("platform_operators");
     if (version >= 6) required.push("adult_registrations","workspace_starter_terms","weekly_workspace_usage","weekly_account_usage");
+    if (version >= 8) required.push("account_policy_acceptances");
     if (
       db.prepare("PRAGMA application_id").get().application_id !==
         applicationId ||

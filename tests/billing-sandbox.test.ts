@@ -32,6 +32,24 @@ const refund = {
   amountMinor: 500,
 };
 
+test("un rechazo de pago es idempotente y mantiene los beneficios cerrados hasta una confirmación", () => {
+  const rejected = { ...confirm, op: "decline", ref: "TEST-RECHAZO-1" };
+  const pending = simulateBilling([quote, rejected, rejected]).orders[0];
+  assert.equal(pending.status, "pending");
+  assert.equal(pending.paymentFailures, 1);
+  assert.equal(pending.paymentStatus, "declined");
+  assert.equal(pending.subscriptionStatus, "awaiting_payment");
+  assert.equal(pending.activeSeats, 0);
+  assert.throws(
+    () => simulateBilling([quote, rejected, { ...confirm, ref: rejected.ref }]),
+    /referencia_conflictiva/,
+  );
+  const paid = simulateBilling([quote, rejected, confirm, rejected]).orders[0];
+  assert.equal(paid.paymentStatus, "paid");
+  assert.equal(paid.subscriptionStatus, "active");
+  assert.equal(paid.activeSeats, 3);
+});
+
 test("el laboratorio cotiza según catálogo, concilia exactamente una vez y emite una constancia no fiscal", () => {
   const r = simulateBilling([quote, quote, confirm, receipt, confirm, receipt]);
   assert.equal(r.mode, "sandbox");
@@ -155,6 +173,8 @@ test("cancelar un pedido y dejarlo expirar impiden confirmación; el vencimiento
   ]);
   assert.equal(atEnd.orders[0].activeSeats, 0);
   assert.equal(atEnd.orders[0].status, "confirmed");
+  assert.equal(atEnd.orders[0].paymentStatus, "paid");
+  assert.equal(atEnd.orders[0].subscriptionStatus, "expired");
 });
 
 test("la renovación explícita conserva el día de aniversario y respeta clientes, periodos y tipo de plan", () => {
@@ -167,6 +187,7 @@ test("la renovación explícita conserva el día de aniversario y respeta client
     "2028-03-31T12:00:00.000Z",
   );
   assert.equal(joined.orders[1].activeSeats, 0);
+  assert.equal(joined.orders[1].subscriptionStatus, "scheduled");
   assert.throws(
     () => simulateBilling([quote, confirm, { ...next, previous: undefined }]),
     /renovacion_invalida/,
