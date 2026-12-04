@@ -15,6 +15,37 @@ import { workspaceRequest, sameWorkspaceOrigin } from "@/lib/workspace-client";
 const unavailable =
   "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
 
+export async function requestAccountNotice(
+  purpose: "verify" | "recover",
+  _previous: string,
+  data: FormData,
+) {
+  const config = adultAuthConfig();
+  if (!config || (await headers()).get("origin") !== config.appOrigin)
+    return unavailable;
+  if (purpose === "verify") {
+    const response = await workspaceRequest("send-mailbox-proof");
+    return response.ok
+      ? "Revisa tu correo. Si ya tienes un código vigente, úsalo en este perfil."
+      : "No pudimos enviar el código. Vuelve a intentarlo más tarde o contacta con soporte.";
+  }
+  if (purpose !== "recover") return unavailable;
+  const email = data.get("email");
+  if (
+    typeof email !== "string" ||
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  )
+    return "Escribe un correo válido.";
+  const response = await callIdentity(config, "enroll", {
+    operation: "request-recovery",
+    email: email.trim(),
+  });
+  return response.ok
+    ? "Si ese correo está verificado en una cuenta, recibirás un código. Revisa también la carpeta de correo no deseado."
+    : "El envío automático no está disponible en este momento. Puedes pedir ayuda a soporte.";
+}
+
 export async function submitAdultAccount(_previous: string, data: FormData) {
   const config = adultAuthConfig();
   if (!config || (await headers()).get("origin") !== config.appOrigin)
@@ -59,7 +90,9 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return "Revisa el tipo y el nombre de tu espacio.";
   if (mode !== "login" && !direct && !validSessionToken(code))
-    return "Copia el código completo que te entregó el equipo del piloto.";
+    return mode === "recover"
+      ? "Copia el código completo de recuperación que recibiste."
+      : "Copia el código completo que te entregó el equipo del piloto.";
   const credentials = { email: email.trim().toLowerCase(), password };
   const payload =
     mode === "register"
@@ -88,7 +121,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     ) {
       return mode === "login"
         ? "Revisa tu correo y tu contraseña e inténtalo otra vez."
-        : "No pudimos completar la solicitud. Revisa el correo y el código, o pide uno nuevo al equipo del piloto.";
+        : "No pudimos completar la solicitud. Revisa el correo y el código, o solicita uno nuevo.";
     }
     return unavailable;
   }

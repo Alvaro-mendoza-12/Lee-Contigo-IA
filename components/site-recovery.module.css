@@ -1,0 +1,56 @@
+.card {
+  box-sizing: border-box;
+  width: min(36rem, calc(100% - 2rem));
+  margin: clamp(2rem, 10vh, 7rem) auto;
+  padding: clamp(1rem, 5vw, 2.6rem);
+  border: 1px solid #cfdbca;
+  border-radius: 1.4rem;
+  background: #f6f8ed;
+  color: #183b31;
+  font-family: system-ui, sans-serif;
+}
+
+.card h1 {
+  margin: 0;
+  font: 500 clamp(1.9rem, 6vw, 3.2rem) / 1.12 Georgia, serif;
+}
+
+.card p {
+  margin: 0.8rem 0 1.25rem;
+  line-height: 1.5;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1rem;
+}
+
+.actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+}
+
+.actions a {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.actions button {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #183b31;
+  border-radius: 0.8rem;
+  background: #183b31;
+  color: white;
+  cursor: pointer;
+}
+
+.actions :is(a, button):focus-visible {
+  outline: 2px solid #305e49;
+  outline-offset: 3px;
+}

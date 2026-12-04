@@ -1,16 +1,33 @@
 import { randomBytes } from "node:crypto";
 import { readdir, stat, statfs } from "node:fs/promises";
 import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { archivePattern } from "./respaldo.mjs";
 
 const web = "http://localhost:4239";
 const publico = "https://lee-contigo-ia-tau.vercel.app";
 const timeout = 10000;
+const isCommit = (value) =>
+  typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
 
+/**
+ * @param {string} backupDir
+ * @param {{request?: typeof fetch, includePublic?: boolean, expectedCommit?: string, now?: () => number}} [options]
+ */
 export async function inspectBeta(
   backupDir,
-  { request = fetch, includePublic = false, now = Date.now } = {},
+  {
+    request = fetch,
+    includePublic = false,
+    expectedCommit = undefined,
+    now = Date.now,
+  } = {},
 ) {
+  if (
+    expectedCommit !== undefined &&
+    (!includePublic || !isCommit(expectedCommit))
+  )
+    throw new TypeError("La verificación de Vercel exige un SHA completo.");
   /** @type {Record<string, {ok:boolean,ms:number}>} */
   const checks = {};
   const check = async (name, run) => {
@@ -85,6 +102,19 @@ export async function inspectBeta(
     ...(includePublic
       ? [check("sesionVercel", () => login(publico, true))]
       : []),
+    ...(expectedCommit
+      ? [
+          check("commitVercel", async () => {
+            const res = await get(publico + "/api/version");
+            if (!res.ok) return false;
+            const release = await res.json();
+            return (
+              release.product === "LeeContigo" &&
+              release.commit === expectedCommit
+            );
+          }),
+        ]
+      : []),
   ]);
   return {
     at: new Date(now()).toISOString(),
@@ -94,13 +124,32 @@ export async function inspectBeta(
 }
 
 if (import.meta.main) {
-  const [folder, option, ...extra] = process.argv.slice(2);
-  if (!folder || extra.length || (option && option !== "--publico")) {
-    console.error("Uso: node salud.mjs DIRECTORIO_COPIAS [--publico]");
+  let args;
+  try {
+    args = parseArgs({
+      allowPositionals: true,
+      options: { publico: { type: "boolean" }, commit: { type: "string" } },
+    });
+  } catch {
+    // Present the same usage for invalid or incomplete flags.
+  }
+  const [folder, ...extra] = args?.positionals ?? [];
+  const includePublic = args?.values.publico === true;
+  const expectedCommit = args?.values.commit;
+  if (
+    !folder ||
+    extra.length ||
+    (expectedCommit !== undefined &&
+      (!includePublic || !isCommit(expectedCommit)))
+  ) {
+    console.error(
+      "Uso: node salud.mjs DIRECTORIO_COPIAS [--publico [--commit SHA]]",
+    );
     process.exitCode = 2;
   } else {
     const result = await inspectBeta(folder, {
-      includePublic: option === "--publico",
+      includePublic,
+      expectedCommit,
     });
     console.log(JSON.stringify(result));
     if (!result.ok) process.exitCode = 1;

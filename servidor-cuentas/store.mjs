@@ -155,6 +155,7 @@ function initialize(db) {
   db.exec("PRAGMA journal_mode=WAL; PRAGMA secure_delete=ON");
 }
 
+/** @param {import("./mail.mjs").AccountMailDelivery | null} [deliver] */
 export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
   if (!path || !isAbsolute(path))
     throw new Error("Se requiere una ruta absoluta para la base propia.");
@@ -166,6 +167,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     throw error;
   }
   let hashing = 0;
+  let closed = false;
   const commercial = createWorkspaces(db, now, (fn) =>
     db.isTransaction ? fn() : transaction(db, fn),
   );
@@ -286,6 +288,80 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       return code;
     };
     return db.isTransaction ? writeIssue() : transaction(db, writeIssue);
+  }
+
+  async function sendRecovery(email) {
+    if (closed) return;
+    let code;
+    try {
+      // Preserve an unexpired code instead of replacing a code from support
+      // or one already delivered by an earlier request.
+      code = transaction(db, () => {
+        const user = account.get(email);
+        if (!user || !registrations.hasVerifiedMailbox(user.id)) return null;
+        const existing = db
+          .prepare(
+            "SELECT 1 FROM codes WHERE email=? AND purpose='recover' AND expires_at>?",
+          )
+          .get(email, now());
+        return existing ? null : issue("recover", email);
+      });
+      if (code) await deliver.accountNotice(email, "recover", code);
+    } catch {
+      if (code && !closed)
+        db.prepare(
+          "DELETE FROM codes WHERE email=? AND purpose='recover' AND digest=?",
+        ).run(email, digest(code));
+    }
+  }
+
+  function requestRecovery(body) {
+    if (Object.keys(body).length !== 2 || !Object.hasOwn(body, "email"))
+      throw new IdentityError(400, "invalid_input");
+    if (!deliver?.accountNotice)
+      throw new IdentityError(503, "delivery_unavailable");
+    const email = normalizeEmail(body.email);
+    if (email.endsWith(reservedMailbox)) return { accepted: true };
+    try {
+      reserveMail(email, "recover");
+    } catch (error) {
+      if (error instanceof IdentityError && error.status === 429)
+        return { accepted: true };
+      throw error;
+    }
+    // Return the same result before checking the account or contacting mail.
+    setImmediate(() => {
+      void sendRecovery(email).catch(() => {
+        console.error("No se pudo completar la cola local de recuperación.");
+      });
+    });
+    return { accepted: true };
+  }
+
+  async function sendMailboxProof(subject, input) {
+    if (
+      input !== undefined &&
+      (!input ||
+        typeof input !== "object" ||
+        Array.isArray(input) ||
+        Object.keys(input).length)
+    )
+      throw new IdentityError(400, "invalid_input");
+    if (!deliver?.accountNotice)
+      throw new IdentityError(503, "delivery_unavailable");
+    const { email } = db
+      .prepare("SELECT email FROM accounts WHERE id=?")
+      .get(subject);
+    reserveMail(email, subject);
+    const code = transaction(db, () => registrations.issueProof(email, true));
+    if (!code) return { accepted: true };
+    try {
+      await deliver.accountNotice(email, "verify", code);
+    } catch {
+      registrations.revokeProof(subject, code);
+      throw new IdentityError(503, "delivery_unavailable");
+    }
+    return { accepted: true };
   }
 
   function session(subject) {
@@ -421,10 +497,13 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       if (!body || typeof body !== "object" || Array.isArray(body))
         throw new IdentityError(400, "invalid_input");
       if (action === "enroll") {
+        if (body.operation === "request-recovery") return requestRecovery(body);
         if (Object.keys(body).length !== 1)
           throw new IdentityError(400, "invalid_input");
         if (body.operation === "delivery-mode")
           return { automatic: Boolean(deliver) };
+        if (body.operation === "account-notice-mode")
+          return { automatic: Boolean(deliver?.accountNotice) };
         if (!deliver) throw new IdentityError(503, "delivery_unavailable");
         const email = normalizeEmail(body.email);
         reserveMail(email, "enroll");
@@ -458,6 +537,8 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         return learning.adult(subject, body.operation, body.input);
       if (["invite", "accept"].includes(body.operation))
         registrations.requireMailbox(subject);
+      if (body.operation === "send-mailbox-proof")
+        return sendMailboxProof(subject, body.input);
       if (body.operation === "confirm-mailbox") {
         if (!body.input || Object.keys(body.input).length !== 1)
           throw new IdentityError(400, "invalid_input");
@@ -495,7 +576,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
           );
           return { ok: true };
         }
-        return db
+        const settings = db
           .prepare(
             `SELECT a.email,s.expires_at AS expiresAt,
           NOT EXISTS(SELECT 1 FROM adult_registrations r WHERE r.subject=a.id AND r.verified_at IS NULL) AS mailboxVerified,
@@ -504,6 +585,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
           FROM accounts a JOIN sessions s ON s.subject=a.id WHERE a.id=? AND s.digest=?`,
           )
           .get(now(), subject, activeSession);
+        return { ...settings, accountNotices: Boolean(deliver?.accountNotice) };
       }
       if (body.operation === "export-account") {
         return transaction(db, () => ({
@@ -729,6 +811,9 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     pilots: commercial.pilots,
     ledger,
     overview,
-    close: () => db.close(),
+    close: () => {
+      closed = true;
+      db.close();
+    },
   };
 }

@@ -15,7 +15,24 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - run: npm run build
+      - name: Compilar con las exclusiones de Vercel
+        shell: bash
+        run: |
+          excluded="$(mktemp -d)"
+          saved=()
+          restore_sources() {
+            for path in "${saved[@]}"; do
+              mv -- "$excluded/sources/$path" "$path"
+            done
+          }
+          trap restore_sources EXIT
+          git ls-files --cached --ignored --exclude-from=.vercelignore -z > "$excluded/index"
+          while IFS= read -r -d '' path; do
+            mkdir -p -- "$(dirname "$excluded/sources/$path")"
+            mv -- "$path" "$excluded/sources/$path"
+            saved+=("$path")
+          done < "$excluded/index"
+          npm run build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
       - run: npm run test:cuenta

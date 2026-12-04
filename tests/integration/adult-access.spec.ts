@@ -96,6 +96,14 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
     await expect(
       recovery.getByRole("heading", { name: "Recuperar el acceso" }),
     ).toBeVisible();
+    await expect(
+      recovery.getByRole("link", {
+        name: "Solicitar ayuda para recuperar mi cuenta",
+      }),
+    ).toBeVisible();
+    await expect(
+      recovery.getByRole("button", { name: "Enviar código de recuperación" }),
+    ).toHaveCount(0);
     await recovery.getByLabel("Correo de la persona adulta").fill(email);
     await recovery
       .getByLabel("Código de recuperación")

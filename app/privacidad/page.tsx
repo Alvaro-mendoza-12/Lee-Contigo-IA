@@ -3,6 +3,10 @@ import { supportEmail, supportLink } from "@/lib/support";
 import styles from "./privacy.module.css";
 export const metadata = { title: "Privacidad y uso de IA" };
 export default function Privacy() {
+  const controllerName = process.env.LEECONTIGO_PRIVACY_CONTROLLER_NAME?.trim();
+  const controllerAddress =
+    process.env.LEECONTIGO_PRIVACY_CONTROLLER_ADDRESS?.trim();
+
   return (
     <article className="container legal-page">
       <span className="small-label">UN ESPACIO PARA LEER CON TRANQUILIDAD</span>
@@ -28,6 +32,19 @@ export default function Privacy() {
       <details className={styles.details}>
         <summary>Para familias y docentes</summary>
         <div className={styles.detailsContent}>
+          {controllerName && controllerAddress && (
+            <>
+              <h2>Responsable del tratamiento</h2>
+              <p>
+                <strong>{controllerName}</strong>, con domicilio en{" "}
+                {controllerAddress}. Para ejercer tus derechos, escribe a{" "}
+                <a href={supportLink("Consulta de privacidad de LeeContigo")}>
+                  {supportEmail}
+                </a>
+                .
+              </p>
+            </>
+          )}
           <h2>La cuenta de la persona adulta</h2>
           <p>
             La presentación y los planes son públicos. Para acceder a la
@@ -56,10 +73,11 @@ export default function Privacy() {
             La cookie de sesión dura hasta 30 minutos. Al cerrar sesión, se
             retira del navegador y se pide al servidor que revoque el acceso. Si
             el servidor está desconectado, verás un aviso y la sesión caducará a
-            su hora. Para cambiar una contraseña olvidada, pide un código de
-            recuperación a quien administra el piloto. El código de invitación
-            dura 72 horas y el de recuperación 15 minutos. Cada uno se usa una
-            vez.
+            su hora. Puedes solicitar un código desde{" "}
+            <Link href="/cuenta?accion=recuperar">Recuperar el acceso</Link>.
+            Allí encontrarás ayuda si necesitas comprobar tu titularidad con
+            soporte. El código de invitación dura 72 horas y el de recuperación
+            15 minutos. Cada uno se usa una vez.
           </p>
           <p>
             Los libros, las marcas y las recompensas del navegador se guardan

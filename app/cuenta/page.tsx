@@ -5,6 +5,7 @@ import { supportLink } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
 import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
+import { MailRequestForm } from "./mail-request-form";
 import { PanelForm } from "@/app/panel/forms";
 import { closeOtherSessions, confirmMailbox, logoutAdult } from "./actions";
 import { workspaceRequest } from "@/lib/workspace-client";
@@ -38,9 +39,13 @@ export default async function AdultAccountPage({
         ? "recover"
         : "login";
   const config =
-    invited && access.status === "signed-out" ? adultAuthConfig() : null;
+    (invited || mode === "recover") && access.status === "signed-out"
+      ? adultAuthConfig()
+      : null;
   const delivery = config
-    ? await callIdentity(config, "enroll", { operation: "delivery-mode" })
+    ? await callIdentity(config, "enroll", {
+        operation: invited ? "delivery-mode" : "account-notice-mode",
+      })
     : null;
   const automatic =
     delivery?.ok &&
@@ -54,6 +59,7 @@ export default async function AdultAccountPage({
     activeSessions: number;
     expiresAt: number;
     mailboxVerified: number;
+    accountNotices?: boolean;
     institutionType: "school" | "academy" | "organization" | null;
   } | null = settingsResponse?.ok ? await settingsResponse.json() : null;
   return (
@@ -95,9 +101,13 @@ export default async function AdultAccountPage({
                     Verificar mi correo para recibir o enviar invitaciones
                   </summary>
                   <p>
-                    Solicita a soporte un código de verificación para tu correo.
-                    Cuando lo recibas, introdúcelo aquí con esta misma cuenta.
+                    {settings.accountNotices
+                      ? "Te enviaremos un código a tu correo. Introdúcelo aquí con esta misma cuenta."
+                      : "Solicita a soporte un código de verificación para tu correo. Cuando lo recibas, introdúcelo aquí con esta misma cuenta."}
                   </p>
+                  {settings.accountNotices && (
+                    <MailRequestForm purpose="verify" />
+                  )}
                   <a
                     href={supportLink(
                       "Verificar el correo de mi cuenta de LeeContigo",
@@ -259,15 +269,23 @@ export default async function AdultAccountPage({
                       ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
                       : "Elige un espacio personal, familiar o para tu institución."}
                   </p>
+                  {!invited && (
+                    <p>
+                      Consulta el{" "}
+                      <Link href="/privacidad">aviso de privacidad</Link> y las{" "}
+                      <Link href="/condiciones">condiciones de la beta</Link>.
+                    </p>
+                  )}
                 </>
               ) : (
                 <>
                   <h2>Recuperar el acceso</h2>
                   <p>
-                    Contacta a soporte desde el correo de tu cuenta. El equipo
-                    comprobará tu titularidad y te ayudará a recuperar el
-                    acceso. Los códigos de recuperación vencen a los 15 minutos.
+                    {automatic
+                      ? "Pide un código para tu correo verificado y luego cambia tu contraseña. El código vence en 15 minutos."
+                      : "Contacta a soporte desde el correo de tu cuenta. El equipo comprobará tu titularidad y te ayudará a recuperar el acceso. Los códigos de recuperación vencen a los 15 minutos."}
                   </p>
+                  {automatic && <MailRequestForm purpose="recover" />}
                   <a
                     href={supportLink(
                       "Recuperar el acceso a mi cuenta de LeeContigo",

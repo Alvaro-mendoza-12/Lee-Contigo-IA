@@ -38,7 +38,7 @@ export function registrationChoice(input) {
 
 export function createRegistrationService(db, now) {
   const address = db.prepare(
-    "SELECT a.id,r.verified_at,r.subject,r.retired_at FROM accounts a LEFT JOIN adult_registrations r ON a.id=r.subject WHERE a.email=?",
+    "SELECT a.id,r.verified_at,r.subject,r.retired_at,r.proof_until FROM accounts a LEFT JOIN adult_registrations r ON a.id=r.subject WHERE a.email=?",
   );
   const pending = db.prepare(
     "SELECT 1 FROM adult_registrations WHERE subject=? AND verified_at IS NULL",
@@ -47,10 +47,20 @@ export function createRegistrationService(db, now) {
     if (pending.get(subject))
       throw new IdentityError(403, "mailbox_unverified");
   }
-  function issueProof(input) {
+  function hasVerifiedMailbox(subject) {
+    return Boolean(
+      db
+        .prepare(
+          "SELECT 1 FROM adult_registrations WHERE subject=? AND verified_at IS NOT NULL AND retired_at IS NULL",
+        )
+        .get(subject),
+    );
+  }
+  function issueProof(input, keepActive = false) {
     const row = address.get(normalizeEmail(input));
     if (!row?.subject || row.verified_at !== null || row.retired_at !== null)
       throw new IdentityError(400, "invalid_input");
+    if (keepActive && row.proof_until > now()) return null;
     const code = randomBytes(32).toString("base64url");
     db.prepare(
       "UPDATE adult_registrations SET proof_hash=?,proof_until=? WHERE subject=?",
@@ -69,6 +79,11 @@ export function createRegistrationService(db, now) {
     )
       throw new IdentityError(400, "invalid_code");
     return { ok: true };
+  }
+  function revokeProof(subject, code) {
+    db.prepare(
+      "UPDATE adult_registrations SET proof_hash=NULL,proof_until=NULL WHERE subject=? AND proof_hash=?",
+    ).run(subject, digest(code));
   }
   function issueRecoveryKey(subject) {
     const key = randomBytes(32).toString("base64url");
@@ -129,7 +144,9 @@ export function createRegistrationService(db, now) {
   }
   return {
     requireMailbox,
+    hasVerifiedMailbox,
     issueProof,
+    revokeProof,
     confirm,
     reclaim,
     issueRecoveryKey,

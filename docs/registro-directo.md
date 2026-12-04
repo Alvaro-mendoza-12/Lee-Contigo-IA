@@ -18,6 +18,12 @@ Quien se registra puede usar su propio espacio. Para enviar o aceptar invitacion
 
 El código dura quince minutos, está ligado al identificador de la cuenta y se consume dentro de esa misma sesión adulta. El código de membresía se introduce posteriormente en el panel. Los códigos de alta, membresía, recuperación y confirmación de correo tienen usos independientes. Los códigos e identificadores de sesión se guardan como huellas.
 
+## Activar entrega automática
+
+En el servicio privado de cuentas, instala un transporte transaccional compatible con sendmail. Configura la ruta absoluta del ejecutable dentro del contenedor en `LEECONTIGO_SENDMAIL_PATH`, el remitente autorizado en `LEECONTIGO_MAIL_FROM` y el origen oficial HTTPS en `LEECONTIGO_APP_ORIGIN`. Comprueba el transporte con un buzón de pruebas antes de configurar `LEECONTIGO_SELF_SERVICE_MAIL=1`. La web muestra la opción de envío cuando el servicio anuncia esa capacidad. El flujo asistido sigue disponible. Actualiza el código del servicio privado y de la web para habilitarla. La función reutiliza las rutas existentes del puente y SQLite v7.
+
+En **Perfil y sesiones**, una cuenta de alta directa puede solicitar un código para su propio correo desde una sesión válida. La recuperación automática se limita a direcciones con una confirmación registrada. Las cuentas de invitación anteriores y los buzones pendientes usan soporte. La solicitud de recuperación responde lo mismo para un buzón verificado, pendiente o inexistente. El servicio admite hasta tres solicitudes de correo por dirección por hora y veinticinco por minuto en total. Repetir una solicitud automática conserva el código vigente de verificación o recuperación. Si el envío falla, la persona puede volver a intentarlo o usar soporte.
+
 ## Recuperar una cuenta
 
 1. El adulto inicia el trámite en `/cuenta?accion=recuperar`. Soporte verifica la titularidad por su canal registrado y entrega el código de recuperación de quince minutos. Para correos verificados, se usa `admin.mjs recover` con la dirección por entrada estándar.

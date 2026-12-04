@@ -338,6 +338,7 @@ test("el monitor distingue la página provisional, un puente abierto y copias ca
   t.after(() => rm(dir, { recursive: true, force: true }));
   const filename = join(dir, "leecontigo-20261203T120000000Z-110022330044.cms");
   await writeFile(filename, "fixture");
+  const publishedCommit = "a".repeat(40);
   let unavailable = false;
   const calls: string[] = [];
   const request: typeof fetch = async (url, options) => {
@@ -351,6 +352,10 @@ test("el monitor distingue la página provisional, un puente abierto y copias ca
       );
     if (target.endsWith("/aprender"))
       return new Response('<input name="code">');
+    if (target.endsWith("/api/version")) {
+      assert.equal(target, "https://lee-contigo-ia-tau.vercel.app/api/version");
+      return Response.json({ product: "LeeContigo", commit: publishedCommit });
+    }
     assert.match(
       new Headers(options?.headers).get("cookie") ?? "",
       /leecontigo-adulto=[A-Za-z0-9_-]{43}$/,
@@ -366,6 +371,24 @@ test("el monitor distingue la página provisional, un puente abierto y copias ca
   assert.equal(ok.checks.sesionVercel.ok, true);
   assert.equal(ok.checks.respaldo24h.ok, true);
   assert.equal(calls.length, 5);
+  const expected = await inspectBeta(dir, {
+    request,
+    includePublic: true,
+    expectedCommit: publishedCommit,
+  });
+  assert.equal(expected.checks.commitVercel.ok, true);
+  const obsolete = await inspectBeta(dir, {
+    request,
+    includePublic: true,
+    expectedCommit: "0".repeat(40),
+  });
+  assert.equal(obsolete.checks.sesionVercel.ok, true);
+  assert.equal(obsolete.checks.commitVercel.ok, false);
+  assert.equal(obsolete.ok, false);
+  await assert.rejects(
+    inspectBeta(dir, { request, expectedCommit: publishedCommit }),
+    /verificación de Vercel/,
+  );
   unavailable = true;
   const past = new Date(Date.now() - 26 * 3_600_000);
   await utimes(filename, past, past);

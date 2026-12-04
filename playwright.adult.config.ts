@@ -40,6 +40,9 @@ export default defineConfig({
         LEECONTIGO_IDENTITY_DB: database,
         LEECONTIGO_IDENTITY_PORT: "3948",
         LEECONTIGO_IDENTITY_TOKEN: identityToken,
+        LEECONTIGO_SENDMAIL_PATH: "",
+        LEECONTIGO_MAIL_FROM: "",
+        LEECONTIGO_SELF_SERVICE_MAIL: "",
       },
     },
     {

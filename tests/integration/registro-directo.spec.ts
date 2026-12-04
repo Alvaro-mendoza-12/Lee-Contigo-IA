@@ -12,6 +12,12 @@ async function signup(
     localStorage.setItem("tutorial-visto", "true"),
   );
   await page.goto("/cuenta?accion=alta&tipo=" + kind);
+  await expect(
+    page.getByRole("link", { name: "aviso de privacidad", exact: true }),
+  ).toHaveAttribute("href", "/privacidad");
+  await expect(
+    page.getByRole("link", { name: "condiciones de la beta", exact: true }),
+  ).toHaveAttribute("href", "/condiciones");
   if (kind === "institucion") {
     await page.getByLabel("Tipo de institución").selectOption("academy");
     await page

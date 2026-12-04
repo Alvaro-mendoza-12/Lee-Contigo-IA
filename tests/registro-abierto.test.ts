@@ -4,14 +4,18 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { accountMailer } from "../servidor-cuentas/mail.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 
 const password = "Una contraseña de pruebas locales";
-async function fixture(t: import("node:test").TestContext) {
+async function fixture(
+  t: import("node:test").TestContext,
+  deliver: Parameters<typeof openAccounts>[2] = null,
+) {
   const dir = await mkdtemp(path.join(tmpdir(), "lectura-alta-")),
     file = path.join(dir, "qa.sqlite");
   let clock = Date.UTC(2026, 10, 1);
-  const service = openAccounts(file, () => clock, null);
+  const service = openAccounts(file, () => clock, deliver);
   t.after(async () => {
     service.close();
     await rm(dir, { recursive: true, force: true });
@@ -44,6 +48,151 @@ async function fixture(t: import("node:test").TestContext) {
     advance: (ms: number) => (clock += ms),
   };
 }
+
+test("el transporte transaccional exige solicitar el autoservicio y configurar el origen HTTPS", () => {
+  const transport = {
+    LEECONTIGO_SENDMAIL_PATH: process.execPath,
+    LEECONTIGO_MAIL_FROM: "cuentas@example.invalid",
+  };
+  assert.equal(accountMailer(transport)?.accountNotice, undefined);
+  assert.equal(
+    accountMailer({ ...transport, LEECONTIGO_SELF_SERVICE_MAIL: "1" })
+      ?.accountNotice,
+    undefined,
+  );
+  assert.equal(
+    typeof accountMailer({
+      ...transport,
+      LEECONTIGO_SELF_SERVICE_MAIL: "1",
+      LEECONTIGO_APP_ORIGIN: "https://lectura.example.invalid",
+    })?.accountNotice,
+    "function",
+  );
+  assert.equal(accountMailer({ LEECONTIGO_SELF_SERVICE_MAIL: "1" }), null);
+  assert.equal(
+    accountMailer({
+      ...transport,
+      LEECONTIGO_SENDMAIL_PATH: path.dirname(process.execPath),
+      LEECONTIGO_SELF_SERVICE_MAIL: "1",
+      LEECONTIGO_APP_ORIGIN: "https://lectura.example.invalid",
+    }),
+    null,
+  );
+});
+
+test("la entrega automática verifica el buzón del adulto y mantiene privada la elegibilidad de recuperación", async (t) => {
+  const messages: { to: string; purpose: string; code: string }[] = [];
+  const deliver = Object.assign(async () => {}, {
+    async accountNotice(to: string, purpose: string, code: string) {
+      messages.push({ to, purpose, code });
+    },
+  });
+  const { service, direct, invited, query } = await fixture(t, deliver);
+  const email = "confirmada@example.invalid";
+  const family = await direct(email);
+  const pending = "pendiente@example.invalid";
+  await direct(pending);
+  const legacyEmail = "invitada@example.invalid";
+  await invited(legacyEmail);
+  const request = (email: string) =>
+    service.execute("enroll", { operation: "request-recovery", email });
+  const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  for (const address of [pending, legacyEmail, "ausente@example.invalid"]) {
+    assert.deepEqual(await request(address), { accepted: true });
+  }
+  await tick();
+  assert.equal(messages.length, 0);
+  assert.deepEqual(
+    await service.execute("enroll", { operation: "account-notice-mode" }),
+    { automatic: true },
+  );
+  await assert.rejects(query("x".repeat(43), "send-mailbox-proof"), {
+    status: 401,
+  });
+  await assert.rejects(
+    query(family.sessionToken, "send-mailbox-proof", { email: pending }),
+    { status: 400 },
+  );
+  assert.deepEqual(await query(family.sessionToken, "send-mailbox-proof"), {
+    accepted: true,
+  });
+  assert.deepEqual(await query(family.sessionToken, "send-mailbox-proof"), {
+    accepted: true,
+  });
+  assert.deepEqual(
+    messages.map(({ to, purpose }) => [to, purpose]),
+    [[email, "verify"]],
+  );
+  await query(family.sessionToken, "confirm-mailbox", {
+    code: messages[0].code,
+  });
+  assert.equal(
+    (await query(family.sessionToken, "account-settings")).mailboxVerified,
+    1,
+  );
+
+  assert.deepEqual(await request(email), { accepted: true });
+  assert.equal(messages.length, 1);
+  await tick();
+  assert.equal(messages[1].purpose, "recover");
+  assert.equal(messages[1].to, email);
+  for (let count = 0; count < 3; count++)
+    assert.deepEqual(await request(email), { accepted: true });
+  await tick();
+  assert.equal(messages.length, 2);
+  const recovery = {
+    email,
+    password: "luna2026",
+    recoveryCode: messages[1].code,
+  };
+  await service.execute("recover", recovery);
+  await assert.rejects(service.execute("recover", recovery), { status: 400 });
+  await assert.rejects(query(family.sessionToken, "account-settings"), {
+    status: 401,
+  });
+  assert.ok(
+    (await service.execute("login", { email, password: "luna2026" }))
+      .sessionToken,
+  );
+});
+
+test("un envío fallido revoca su código y un reintento conserva el código asistido vigente", async (t) => {
+  const messages: string[] = [];
+  const failDelivery = Object.assign(async () => {}, {
+    async accountNotice(_to: string, _purpose: string, code: string) {
+      messages.push(code);
+      throw new Error("Transporte de pruebas sin entrega");
+    },
+  });
+  const { service, direct, query } = await fixture(t, failDelivery);
+  const email = "asistida@example.invalid",
+    user = await direct(email);
+  await assert.rejects(query(user.sessionToken, "send-mailbox-proof"), {
+    status: 503,
+  });
+  await assert.rejects(
+    query(user.sessionToken, "confirm-mailbox", { code: messages[0] }),
+    { status: 400 },
+  );
+  await query(user.sessionToken, "confirm-mailbox", {
+    code: service.issueMailboxProof(email),
+  });
+  const request = () =>
+    service.execute("enroll", { operation: "request-recovery", email });
+  assert.deepEqual(await request(), { accepted: true });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(messages.length, 2);
+  await assert.rejects(
+    service.execute("recover", { email, password, recoveryCode: messages[1] }),
+    { status: 400 },
+  );
+  const assisted = service.issue("recover", email);
+  assert.deepEqual(await request(), { accepted: true });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  assert.equal(messages.length, 2);
+  await service.execute("recover", { email, password, recoveryCode: assisted });
+});
 
 test("alta abierta transaccional, espacio aislado, plan inicial y verificación sin SMTP", async (t) => {
   const { service, direct, query, advance } = await fixture(t);
