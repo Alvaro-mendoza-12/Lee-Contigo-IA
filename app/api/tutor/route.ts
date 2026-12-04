@@ -1,5 +1,6 @@
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { readingAccess } from "@/lib/reading-access";
+import { reserveProviderUsage } from "@/lib/provider-quota";
 
 import { getGatewayFailureDetails } from "@/lib/ai-diagnostics";
 import { getTextAiModel } from "@/lib/ai-models";
@@ -12,7 +13,7 @@ import {
   tutorHintSchema,
 } from "@/lib/tutor";
 export const runtime = "nodejs";
-export const maxDuration = 15;
+export const maxDuration = 30;
 // Only fixed editorial inputs can reach the model. No names or free text are accepted.
 const cache = createEditorialHintCache<
   NonNullable<ReturnType<typeof buildTutorHint>>
@@ -20,7 +21,6 @@ const cache = createEditorialHintCache<
   ttlMs: 30 * 60_000,
   maxEntries: 200,
 });
-const limits = new Map<string, { count: number; until: number }>();
 function reply(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -73,7 +73,6 @@ export async function POST(request: Request) {
       status,
     );
   if (actor.kind !== "adult") return prepared("student");
-  const adult = actor;
   if (!hasTextAi()) return prepared("not_configured");
   const key = [
     input.storyId,
@@ -85,13 +84,9 @@ export async function POST(request: Request) {
   const hit = cache.get(key);
   if (hit)
     return reply({ ...hit, quote, source: "ai", support: input.support });
-  const client = adult.subject;
-  const now = Date.now();
-  for (const [id, value] of limits) if (value.until <= now) limits.delete(id);
-  const limit = limits.get(client) ?? { count: 0, until: now + 600_000 };
-  if (++limit.count > 12 || (limits.size >= 5000 && !limits.has(client)))
-    return prepared("rate_limited", 429);
-  limits.set(client, limit);
+  const quota = await reserveProviderUsage({ feature: "reading-tutor" });
+  if (quota !== "allowed")
+    return prepared(quota, quota === "rate_limited" ? 429 : 200);
   try {
     const hint = await cache.load(key, async () => {
       // The shared request has its own deadline so one reader leaving does not cancel it for others.

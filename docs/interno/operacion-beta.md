@@ -26,6 +26,8 @@ La instalación Linux usa Docker, SQLite, Node 22.23+ con `node:sqlite.backup`, 
 
 Los resultados de la sonda incluyen estado, hora y latencia por comprobación. El último resultado queda en `~/.local/share/leecontigo/operacion/estado/salud.json`. Un servicio fallido sale con código distinto de cero y queda visible en systemd. El operador de turno debe consultar la cola de fallos; un aviso por mensajería externa requiere un destino autorizado. El monitor privado no consume cuotas de IA, voz o generación.
 
+El servicio de cuentas aplica por cuenta adulta y por ventana de diez minutos 12 consultas de tutor, 24 de ayuda contextual y 24 de narración con hasta 8 000 caracteres. Las respuestas editoriales servidas desde caché quedan fuera de estos límites. Si no se puede reservar cuota, la lectura mantiene las pistas preparadas y la opción de voz del dispositivo. Los contadores vencidos se eliminan en la limpieza periódica de cuentas.
+
 El panel de superadministración y su informe agregado muestran el estado de las seis comprobaciones privadas cuando la última lectura es válida y tiene hasta quince minutos. En una publicación completa, el servicio de cuentas recibe el directorio de estado en modo de solo lectura. El panel distingue una lectura ausente de una desactualizada. El estado del correo confirma qué transporte está configurado y si el autoservicio está habilitado. La comprobación de entrega se realiza aparte.
 
 ```sh

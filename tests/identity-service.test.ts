@@ -61,10 +61,10 @@ async function fixture(t: TestContext) {
       body: JSON.stringify(body),
     });
   }
-  async function create() {
-    const inviteCode = store.issue("invite", email);
+  async function create(address = email) {
+    const inviteCode = store.issue("invite", address);
     const result = await post("register", {
-      email,
+      email: address,
       password,
       inviteCode,
       adult: true,
@@ -84,11 +84,96 @@ async function fixture(t: TestContext) {
     secret,
     create,
     path: db.path,
+    now: () => clock,
     advance: (ms: number) => {
       clock += ms;
     },
   };
 }
+
+test("la cuota de IA se comparte entre conexiones y sesiones de una cuenta", async (t) => {
+  const f = await fixture(t);
+  const owner = await f.create();
+  const anotherAccount = await f.create("otra-cuenta@example.test");
+  const login = await f.post("login", { email, password });
+  assert.equal(login.status, 200);
+  const secondSession = await login.json();
+  const replica = openAccounts(f.path, f.now, null);
+  try {
+    const reserve = (sessionToken: string, input: object) =>
+      f.post("workspace", { operation: "reserve-provider", sessionToken, input });
+    const input = { feature: "reading-tutor" };
+    const burst = Promise.all(
+      Array.from({ length: 12 }, () => reserve(owner.sessionToken, input)),
+    );
+    const accepted = await replica.execute("workspace", {
+      operation: "reserve-provider",
+      sessionToken: secondSession.sessionToken,
+      input,
+    });
+    assert.deepEqual(accepted, { allowed: true });
+    const results = await burst;
+    assert.equal(results.filter(({ status }) => status === 200).length, 11);
+    const limited = results.find(({ status }) => status === 429);
+    assert.ok(limited);
+    assert.equal(limited.headers.get("Retry-After"), "600");
+    assert.deepEqual(await limited.json(), { error: "rate_limited" });
+    assert.equal((await reserve(anotherAccount.sessionToken, input)).status, 200);
+    assert.equal(
+      (await reserve(owner.sessionToken, { feature: "reading-help" })).status,
+      200,
+    );
+    f.advance(600_000);
+    assert.equal((await reserve(owner.sessionToken, input)).status, 200);
+    await f.post("logout", { sessionToken: secondSession.sessionToken });
+    assert.equal((await reserve(secondSession.sessionToken, input)).status, 401);
+    assert.equal(
+      (await reserve(owner.sessionToken, { ...input, subject: anotherAccount.subject })).status,
+      400,
+    );
+    assert.equal(
+      (await reserve(owner.sessionToken, { feature: "prototype" })).status,
+      400,
+    );
+  } finally {
+    replica.close();
+  }
+});
+
+test("la cuota de voz reserva llamadas y caracteres juntas y se elimina con la cuenta", async (t) => {
+  const f = await fixture(t);
+  const owner = await f.create();
+  const buckets = () => {
+    const db = new DatabaseSync(f.path, { readOnly: true });
+    try {
+      return db.prepare("SELECT bucket FROM rate_limits").all().map(({ bucket }) => bucket);
+    } finally {
+      db.close();
+    }
+  };
+  const existingBuckets = new Set(buckets());
+  const narration = (characters: number) =>
+    f.post("workspace", {
+      operation: "reserve-provider",
+      sessionToken: owner.sessionToken,
+      input: { feature: "narration", characters },
+    });
+  assert.equal((await narration(0)).status, 400);
+  assert.equal((await narration(8001)).status, 400);
+  assert.equal((await narration(7976)).status, 200);
+  assert.equal((await narration(25)).status, 429);
+  const remaining = await Promise.all(
+    Array.from({ length: 23 }, () => narration(1)),
+  );
+  assert.ok(remaining.every(({ status }) => status === 200));
+  assert.equal((await narration(1)).status, 429);
+  f.advance(600_000);
+  assert.equal((await narration(8000)).status, 200);
+  assert.equal((await narration(1)).status, 429);
+  assert.equal(buckets().filter((key) => !existingBuckets.has(key)).length, 2);
+  f.store.erase(email);
+  assert.ok(buckets().every((key) => existingBuckets.has(key)));
+});
 
 test("la persona adulta exporta su cuenta y la rectificación conserva sus espacios y cierra sus sesiones", async (t) => {
   const f = await fixture(t);

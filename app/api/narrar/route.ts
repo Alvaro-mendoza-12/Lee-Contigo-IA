@@ -1,16 +1,13 @@
 import { createHash } from "node:crypto";
 import { getAdultSession } from "@/lib/adult-session";
 import { narrationInput, resolveNarration } from "@/lib/narration";
+import { reserveProviderUsage } from "@/lib/provider-quota";
 
 export const runtime = "nodejs";
-export const maxDuration = 20;
+export const maxDuration = 30;
 // Bounded, transient editorial audio cache. Generated books are never cached here.
 const cache = new Map<string, { audio: ArrayBuffer; until: number }>();
 const pending = new Map<string, Promise<ArrayBuffer>>();
-const limits = new Map<
-  string,
-  { calls: number; characters: number; until: number }
->();
 function failure(status: number) {
   return Response.json(
     { error: "La voz no está disponible. Puedes usar la voz del dispositivo." },
@@ -68,26 +65,17 @@ export async function POST(request: Request) {
   const model = "eleven_flash_v2_5";
   const now = Date.now();
   for (const [id, item] of cache) if (item.until < now) cache.delete(id);
-  for (const [id, item] of limits) if (item.until < now) limits.delete(id);
   const key = createHash("sha256")
     .update(`${voice}:${model}:${text}`)
     .digest("hex");
   const editorial = input.data.source === "catalogue";
   const hit = editorial ? cache.get(key) : undefined;
   if (hit) return audioResponse(hit.audio);
-  const client = adult.subject;
-  const quota = limits.get(client) ?? {
-    calls: 0,
-    characters: 0,
-    until: now + 600_000,
-  };
-  if (
-    ++quota.calls > 24 ||
-    (quota.characters += text.length) > 8000 ||
-    (limits.size >= 5000 && !limits.has(client))
-  )
-    return failure(429);
-  limits.set(client, quota);
+  const quota = await reserveProviderUsage({
+    feature: "narration",
+    characters: text.length,
+  });
+  if (quota !== "allowed") return failure(quota === "rate_limited" ? 429 : 503);
   try {
     const generate = async () => {
       const response = await fetch(

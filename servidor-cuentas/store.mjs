@@ -32,6 +32,7 @@ import {
 } from "./self-registration.mjs";
 import { initializePathway } from "./pathway.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
+import { createProviderQuota } from "./provider-quota.mjs";
 import { registrationPolicies } from "./registration-policies.mjs";
 import { longAccountCode, mailboxCode } from "./account-code-format.mjs";
 import { accountCodeDigest, shortAccountCode } from "./short-account-code.mjs";
@@ -217,6 +218,7 @@ export function openAccounts(
   const commercial = createWorkspaces(db, now, (fn) =>
     db.isTransaction ? fn() : transaction(db, fn),
   );
+  const providerQuota = createProviderQuota(db, now, (fn) => transaction(db, fn));
   const registrations = createRegistrationService(db, now);
   const parentConsent = createParentConsent(db, now, realReadersEnabled, registrations.hasVerifiedMailbox);
   const schoolConsent = createSchoolConsent(db, now, commercial, schoolReadersEnabled, registrations.hasVerifiedMailbox);
@@ -231,6 +233,19 @@ export function openAccounts(
   const consume = db.prepare(
     "DELETE FROM codes WHERE email=? AND purpose=? AND digest=? AND expires_at>?",
   );
+  const findActiveSession = db.prepare(
+    "SELECT subject FROM sessions WHERE digest=? AND expires_at>?",
+  );
+  function sessionSubject(tokenDigest) {
+    const value = findActiveSession.get(tokenDigest, now());
+    if (!value) throw new IdentityError(401, "invalid_credentials");
+    return value.subject;
+  }
+  function sessionDigest(token) {
+    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token))
+      throw new IdentityError(400, "invalid_input");
+    return digest(token);
+  }
   const rate =
     db.prepare(`INSERT INTO rate_limits(bucket,attempts,until_ms) VALUES (?,1,?)
     ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts,until_ms`);
@@ -615,6 +630,10 @@ export function openAccounts(
         throw new IdentityError(400, "invalid_input");
       if (child)
         return learning.student(body.studentToken, body.operation, body.input);
+      if (action === "workspace" && body.operation === "reserve-provider") {
+        const hash = sessionDigest(body.sessionToken);
+        return providerQuota.reserve(body.input, () => sessionSubject(hash));
+      }
       const { subject } = await execute("session", {
         sessionToken: body.sessionToken,
       });
@@ -749,18 +768,12 @@ export function openAccounts(
       throw new IdentityError(400, "invalid_input");
     if (action !== "session" && action !== "logout")
       return authenticate(action, body);
-    const token = body.sessionToken;
-    if (typeof token !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(token))
-      throw new IdentityError(400, "invalid_input");
+    const hash = sessionDigest(body.sessionToken);
     if (action === "logout") {
-      db.prepare("DELETE FROM sessions WHERE digest=?").run(digest(token));
+      db.prepare("DELETE FROM sessions WHERE digest=?").run(hash);
       return null;
     }
-    const value = db
-      .prepare("SELECT subject FROM sessions WHERE digest=? AND expires_at>?")
-      .get(digest(token), now());
-    if (!value) throw new IdentityError(401, "invalid_credentials");
-    return { subject: value.subject };
+    return { subject: sessionSubject(hash) };
   }
 
   function erase(address) {
@@ -778,11 +791,13 @@ export function openAccounts(
         db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
           digest(action + ":" + email).toString("hex"),
         );
-      if (subject)
+      if (subject) {
+        providerQuota.forget(subject);
         for (const action of ["mail-sender", "verify-mailbox"])
           db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
             digest(action + ":" + subject).toString("hex"),
           );
+      }
     });
   }
   function correctEmail(oldAddress, newAddress) {

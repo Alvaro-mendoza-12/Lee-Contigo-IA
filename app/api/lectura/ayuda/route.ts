@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { readingAccess } from "@/lib/reading-access";
+import { reserveProviderUsage } from "@/lib/provider-quota";
 import { OpenRouterError } from "@/lib/openrouter";
 import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { signHelpNarration } from "@/lib/narration";
@@ -14,12 +15,11 @@ import {
 } from "@/lib/reading-help";
 
 export const runtime = "nodejs";
-export const maxDuration = 20;
+export const maxDuration = 30;
 const cache = new Map<
   string,
   { output: ReturnType<typeof preparedReadingHelp>; until: number }
 >();
-const limits = new Map<string, { count: number; until: number }>();
 function reply(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -94,7 +94,6 @@ export async function POST(request: Request) {
   if (!hasTextAi()) return fallback("not_configured");
   const now = Date.now();
   for (const [id, item] of cache) if (item.until < now) cache.delete(id);
-  for (const [id, item] of limits) if (item.until < now) limits.delete(id);
   const key = createHash("sha256").update(JSON.stringify(input)).digest("hex");
   const hit = input.source === "catalogue" ? cache.get(key) : undefined;
   if (hit)
@@ -104,11 +103,8 @@ export async function POST(request: Request) {
       source: "ai",
       stage: input.stage,
     });
-  const client = adult.subject;
-  const limit = limits.get(client) ?? { count: 0, until: now + 600_000 };
-  if (++limit.count > 24 || (limits.size >= 5000 && !limits.has(client)))
-    return fallback("rate_limited");
-  limits.set(client, limit);
+  const quota = await reserveProviderUsage({ feature: "reading-help" });
+  if (quota !== "allowed") return fallback(quota);
   try {
     const { output } = await generateStructuredText({
       schema: readingHelpOutput,
