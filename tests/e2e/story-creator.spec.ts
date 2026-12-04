@@ -704,7 +704,7 @@ test("un libro creado retoma su página y borrar todos pide confirmación", asyn
   await expect(page.getByText("Aquí vivirán tus historias")).toBeVisible();
   const marks = await page.evaluate(
     (key) => JSON.parse(localStorage.getItem(key)!).places,
-    readingPlaceKey,
+    readingPlaceKey + ":" + process.env.LEECONTIGO_E2E_SCOPE,
   );
   expect(marks).toHaveLength(1);
   expect(marks[0].source).toBe("catalogue");

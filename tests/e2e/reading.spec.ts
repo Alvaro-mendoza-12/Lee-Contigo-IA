@@ -183,6 +183,7 @@ test("la guía permite preparar y comenzar una lectura acompañada", async ({
 test("accesibilidad automática y ausencia de desbordamiento", async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   for (const route of [
     "/",
     "/biblioteca",

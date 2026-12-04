@@ -15,7 +15,7 @@ export default function ErrorPage({ reset }: { reset: () => void }) {
         Consultar ayuda
       </Link>
       <Link className="text-button" href="/">
-        Volver a las historias
+        Volver al inicio
       </Link>
     </div>
   );

@@ -14,7 +14,7 @@ export default function Privacy() {
       <section className={styles.simple} aria-labelledby="privacy-simple-title">
         <h2 id="privacy-simple-title">Lo más importante</h2>
         <ul>
-          <li>Lee sin crear una cuenta.</li>
+          <li>Si eres estudiante, entra con el código de tu acompañante.</li>
           <li>No escribas tu nombre, colegio ni dirección.</li>
           <li>
             Para crear con IA, pide a una persona adulta que abra su cuenta.

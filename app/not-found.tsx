@@ -6,9 +6,9 @@ export default function NotFound() {
       <BookOpen size={44} />
       <h1>Esta página se nos perdió entre los libros.</h1>
       <p>Puedes elegir otra lectura en la biblioteca.</p>
-      <Link href="/" className="button">
+      <Link href="/biblioteca" className="button">
         <ArrowLeft size={18} />
-        Volver a las historias
+        Ir a la biblioteca
       </Link>
     </div>
   );

@@ -77,7 +77,7 @@ export function GuardiaCuento({
           </span>
           <h1>Este cuento se desbloquea al ser {estado.nivel.titulo}</h1>
           <p>Sigue leyendo cuentos para ganar experiencia y abrirlo.</p>
-          <Link className="button" href="/#cuentos">
+          <Link className="button" href="/biblioteca#cuentos">
             <ArrowLeft size={18} aria-hidden="true" /> Volver a los cuentos
           </Link>
         </section>
