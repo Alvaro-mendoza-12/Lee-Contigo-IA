@@ -222,12 +222,13 @@
   border-radius: 1.1rem;
 }
 .familyBrief {
-  background: #fffaf1;
-  border: 1px solid #dfcba3;
   display: grid;
   gap: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
-  align-items: center;
+  align-items: start;
+  justify-items: start;
+  background: #fffaf1;
+  border: 1px solid #dfcba3;
+  scroll-margin-top: 5rem;
 }
 .familyBrief h2,
 .teacherBrief h2 {
@@ -235,26 +236,99 @@
   line-height: 1.2;
 }
 .familyBrief p {
-  margin: 0.4rem 0 0;
+  margin: 0.35rem 0 0;
+  max-width: 60ch;
 }
-.familyBrief ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
+.familyCards {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  width: 100%;
+  gap: 0.8rem;
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.familyCards > li {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 0.35rem;
+  border: 1px solid #d8ddc9;
+  border-radius: 1rem;
+  padding: 1rem;
+  background: #fff;
+  color: #294237;
+  scroll-margin-top: 5rem;
+}
+.familyCards > li:target {
+  border-color: #477654;
+}
+.readerCardTitle {
+  display: flex;
+  align-items: center;
   gap: 0.5rem;
 }
-.familyBrief a {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
+.readerCardTitle h3 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.readerCardTitle svg {
+  flex: none;
+  color: #477654;
+}
+.familyCards p,
+.familyCards span {
+  margin: 0;
+}
+.familyAction,
+.familyTextLink {
+  display: inline-flex;
   align-items: center;
-  border: 1px solid #d7bd91;
-  border-radius: 0.75rem;
-  background: white;
-  color: #533915;
-  padding: 0.75rem;
+  gap: 0.45rem;
   min-height: 44px;
+  font-weight: 750;
+}
+.familyAction {
+  background: #234e3c;
+  color: #fff;
+  border-radius: 0.6rem;
+  padding: 0.55rem 0.9rem;
+  text-decoration: none;
+}
+.familyCards .familyAction {
+  margin-top: 0.35rem;
+}
+.familyTextLink {
+  color: #234e3c;
+  text-underline-offset: 0.2em;
+}
+.familyTools {
+  margin: 0.8rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+  background: #fff;
+  padding: 0.25rem 1rem;
+}
+.familyTools > summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+  padding: 0.5rem 0;
+  font-weight: 750;
+  color: #294237;
+}
+.familyTools[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.familyTools .nav {
+  padding: 0.6rem 0;
+  gap: 0.5rem 1.1rem;
+}
+.familyTools > .card {
+  margin: 0.8rem 0;
+}
+.form input[name="alias"] {
+  scroll-margin-top: 6rem;
 }
 .teacherBrief {
   background: #f2f5fa;

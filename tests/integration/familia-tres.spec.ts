@@ -77,6 +77,11 @@ test("una familia utiliza las tres plazas y acompaña avances independientes en 
     } finally {
       await ctx.close();
     }
+    const refresh = page.getByRole("button", {
+      name: "Actualizar avance y permisos",
+    });
+    if (!(await refresh.isVisible()))
+      await page.getByText("Herramientas del espacio", { exact: true }).click();
     await page
       .getByRole("button", { name: "Actualizar avance y permisos" })
       .click();

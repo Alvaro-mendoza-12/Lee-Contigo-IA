@@ -330,6 +330,15 @@ export function Reader({
                   expanded={expanded}
                   onExpandedChange={setExpanded}
                   mostrarNivel={level}
+                  pageJump={
+                    fullText || pages.length < 2
+                      ? undefined
+                      : {
+                          index,
+                          total: pages.length,
+                          onJump: turnPage,
+                        }
+                  }
                   onRestart={() => {
                     stopVoice();
                     setFullText(false);

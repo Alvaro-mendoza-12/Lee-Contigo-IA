@@ -25,12 +25,11 @@ export default async function Presentacion({
     <article className={s.page}>
       <header className={s.hero}>
         <div className={s.heroCopy}>
-          <p className={s.eyebrow}>LeeContigo para familias y colegios</p>
+          <p className={s.eyebrow}>LeeContigo · Familias y colegios</p>
           <h1>¿Qué leer después?</h1>
           <p>
-            Acompaña a lectores de 6 a 12 años con cuentos ilustrados, pistas
-            para volver al texto y un seguimiento que ayuda a elegir la
-            siguiente actividad.
+            Cuentos ilustrados y pistas para acompañar a lectores de 6 a 12
+            años.
           </p>
           <div className={s.actions}>
             <Link className={s.primary} href="/acceso">
@@ -51,8 +50,7 @@ export default async function Presentacion({
             <div>
               <h2>En familia</h2>
               <p>
-                Ve qué pregunta resolvió cada lector, conversa sobre la pista y
-                acuerda una meta para la semana.
+                Conversa sobre el cuento y acuerda una meta de lectura semanal.
               </p>
               <Link href="/cuenta?accion=alta">
                 Crear una cuenta familiar{" "}
@@ -65,8 +63,8 @@ export default async function Presentacion({
             <div>
               <h2>En el colegio</h2>
               <p>
-                Asigna una lectura a un grupo, reutiliza material autorizado y
-                consulta qué estudiantes necesitan otra práctica.
+                Asigna lecturas al grupo y descubre quién necesita otra
+                práctica.
               </p>
               <Link href="/colegios">
                 Conocer LeeContigo para colegios{" "}

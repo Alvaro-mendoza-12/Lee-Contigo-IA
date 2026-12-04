@@ -1,110 +1,134 @@
 "use client";
-import { useEffect, useState } from "react";
+
 import Image from "next/image";
-import { BookOpen, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import lectores from "./ilustraciones/lectores.webp";
+import semilla from "./ilustraciones/semilla.webp";
+import bosque from "./ilustraciones/bosque.webp";
+import cometa from "./ilustraciones/cometa.webp";
+import faro from "./ilustraciones/faro.webp";
 import styles from "./presentacion.module.css";
 
-const art = [
+const illustrations = [
   {
-    src: "/images/semilla-ventana.png",
+    src: semilla,
     title: "La semilla viajera",
-    alt: "Una semilla brota junto a una ventana iluminada.",
+    alt: "Una semilla brota en una maceta junto a la ventana.",
+    position: "52% 54%",
   },
   {
-    src: "/images/bosque-luciernaga.png",
+    src: bosque,
     title: "Una luz en el bosque",
-    alt: "Una luciérnaga ilumina un rincón del bosque.",
+    alt: "Una luciérnaga ilumina el arroyo entre los árboles.",
+    position: "57% 51%",
   },
   {
-    src: "/images/portada-lectura-compartida.webp",
+    src: lectores,
     title: "Una historia compartida",
-    alt: "Dos niños exploran juntos un libro ilustrado en la biblioteca.",
+    alt: "Dos niños leen un libro ilustrado junto a una ventana.",
+    position: "50% 43%",
+  },
+  {
+    src: cometa,
+    title: "La cometa que aprendió a volar",
+    alt: "Un conejo y una ardilla sostienen una cometa azul en el prado.",
+    position: "50% 51%",
+  },
+  {
+    src: faro,
+    title: "El camino al faro",
+    alt: "Una tortuga y una gaviota contemplan el faro al atardecer.",
+    position: "50% 5%",
   },
 ];
 
+const motionPreference = "(prefers-reduced-motion: reduce)";
+
+function subscribeToMotion(change: () => void) {
+  const preference = window.matchMedia(motionPreference);
+  preference.addEventListener("change", change);
+  document.addEventListener("visibilitychange", change);
+  return () => {
+    preference.removeEventListener("change", change);
+    document.removeEventListener("visibilitychange", change);
+  };
+}
+
+function motionAllowed() {
+  return !document.hidden && !window.matchMedia(motionPreference).matches;
+}
+
 export function CoverCarousel() {
+  const allowMotion = useSyncExternalStore(
+    subscribeToMotion,
+    motionAllowed,
+    () => false,
+  );
   const [current, setCurrent] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [hover, setHover] = useState(false);
-  const [hidden, setHidden] = useState(false);
+  const [loaded, setLoaded] = useState<ReadonlySet<number>>(() => new Set());
+  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const next = (current + 1) % illustrations.length;
+  const ready = loaded.has(current) && loaded.has(next);
 
   useEffect(() => {
-    const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    const sync = () => setPlaying(!preference.matches);
-    sync();
-    preference.addEventListener("change", sync);
-    return () => preference.removeEventListener("change", sync);
-  }, []);
-
-  useEffect(() => {
-    const update = () => setHidden(document.hidden);
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => document.removeEventListener("visibilitychange", update);
-  }, []);
-
-  useEffect(() => {
-    if (!playing || hover || hidden) return;
-    const timer = setTimeout(
-      () => setCurrent((i) => (i + 1) % art.length),
-      2000,
-    );
-    return () => clearTimeout(timer);
-  }, [current, playing, hover, hidden]);
-
-  function choose(delta: number) {
-    setPlaying(false);
-    setCurrent((i) => (i + art.length + delta) % art.length);
-  }
+    if (!allowMotion || paused || hovered || !ready) return;
+    const timer = window.setTimeout(() => setCurrent(next), 2000);
+    return () => window.clearTimeout(timer);
+  }, [allowMotion, paused, hovered, ready, next]);
 
   return (
     <figure
       className={styles.book}
       aria-label="Historias ilustradas"
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
+      onPointerEnter={(event) => setHovered(event.pointerType === "mouse")}
+      onPointerLeave={() => setHovered(false)}
     >
-      {art.map((item, i) => (
-        <Image
-          key={item.src}
-          src={item.src}
-          alt={i === current ? item.alt : ""}
-          aria-hidden={i !== current}
-          fill
-          sizes="(max-width: 760px) 100vw, 48vw"
-          preload={i === 0}
-          className={i === current ? styles.current : undefined}
-        />
-      ))}
+      {illustrations.map((item, index) => {
+        const active = index === current;
+        const prepareNext =
+          allowMotion && !paused && loaded.has(current) && index === next;
+        if (!active && !loaded.has(index) && !prepareNext) return null;
+        return (
+          <Image
+            key={item.src.src}
+            src={item.src}
+            alt={active ? item.alt : ""}
+            aria-hidden={!active}
+            fill
+            sizes="(max-width: 760px) 95vw, (max-width: 1180px) 46vw, 525px"
+            preload={index === 0}
+            loading={index === 0 ? undefined : "eager"}
+            placeholder="blur"
+            className={active ? styles.current : undefined}
+            style={{ objectPosition: item.position }}
+            onLoad={() =>
+              setLoaded((previous) =>
+                previous.has(index) ? previous : new Set([...previous, index]),
+              )
+            }
+          />
+        );
+      })}
       <figcaption>
-        <BookOpen size={18} aria-hidden="true" />
-        <span>
-          LeeContigo <strong>{art[current].title}</strong>
-        </span>
+        <BookOpen size={17} aria-hidden="true" />
+        {illustrations[current].title}
       </figcaption>
-      <div className={styles.carouselControls}>
+      {allowMotion && (
         <button
           type="button"
-          onClick={() => choose(-1)}
-          aria-label="Imagen anterior"
+          className={styles.pauseSurface}
+          aria-label={
+            paused ? "Reanudar ilustraciones" : "Pausar ilustraciones"
+          }
+          onClick={() => setPaused(!paused)}
         >
-          <ChevronLeft size={18} />
+          <span>
+            {paused ? "Reanudar ilustraciones" : "Pausar ilustraciones"}
+          </span>
         </button>
-        <button
-          type="button"
-          onClick={() => setPlaying((v) => !v)}
-          aria-label={playing ? "Pausar carrusel" : "Reproducir carrusel"}
-        >
-          {playing ? <Pause size={17} /> : <Play size={17} />}
-        </button>
-        <button
-          type="button"
-          onClick={() => choose(1)}
-          aria-label="Imagen siguiente"
-        >
-          <ChevronRight size={18} />
-        </button>
-      </div>
+      )}
     </figure>
   );
 }

@@ -11,6 +11,7 @@ const label = {
   register: "Crear mi cuenta",
   recover: "Cambiar mi contraseña",
 };
+type AccountKind = "personal" | "family" | "school";
 
 export function AccountForm({
   mode,
@@ -19,7 +20,7 @@ export function AccountForm({
 }: {
   mode: AccountMode;
   invited?: boolean;
-  initialKind?: "family" | "school";
+  initialKind?: AccountKind;
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
@@ -42,14 +43,23 @@ export function AccountForm({
               <select
                 name="kind"
                 value={kind}
-                onChange={(event) =>
-                  setKind(event.target.value === "school" ? "school" : "family")
+                aria-describedby={
+                  kind !== "family" ? "account-kind-hint" : undefined
                 }
+                onChange={(event) => setKind(event.target.value as AccountKind)}
               >
+                <option value="personal">Personal</option>
                 <option value="family">Familia</option>
                 <option value="school">Institución educativa</option>
               </select>
             </label>
+            {kind !== "family" && (
+              <small className={styles.kindHint} id="account-kind-hint">
+                {kind === "personal"
+                  ? "Empieza gratis con un perfil lector."
+                  : "Organiza grupos, invita docentes y da códigos a tus estudiantes."}
+              </small>
+            )}
             {kind === "school" && (
               <label>
                 Tipo de institución
@@ -60,23 +70,19 @@ export function AccountForm({
                 </select>
               </label>
             )}
-            <label>
-              {kind === "family"
-                ? "Nombre de tu espacio familiar"
-                : "Nombre de la institución"}
-              <input
-                name="workspaceName"
-                maxLength={80}
-                required
-                autoComplete="off"
-              />
-              {kind === "family" && (
-                <small>
-                  Elige un nombre para el espacio, por ejemplo «Lecturas en
-                  casa».
-                </small>
-              )}
-            </label>
+            {kind !== "personal" && (
+              <label key={kind}>
+                {kind === "family"
+                  ? "Nombre de tu espacio familiar"
+                  : "Nombre de la institución"}
+                <input
+                  name="workspaceName"
+                  maxLength={80}
+                  required
+                  autoComplete="off"
+                />
+              </label>
+            )}
           </>
         )}
         <label>
@@ -107,47 +113,70 @@ export function AccountForm({
             />
           </label>
         )}
-        <label>
-          {mode === "login" ? "Contraseña" : "Nueva contraseña"}
-          {mode !== "login" && <small>Usa entre 12 y 128 caracteres.</small>}
+        <div className={styles.passwordField}>
+          <div className={styles.fieldHeading}>
+            <label htmlFor="account-password">
+              {mode === "login" ? "Contraseña" : "Nueva contraseña"}
+            </label>
+            {mode === "login" && (
+              <Link
+                className={styles.recoveryLink}
+                href="/cuenta?accion=recuperar"
+              >
+                Recuperar mi contraseña
+              </Link>
+            )}
+          </div>
           <input
+            id="account-password"
             name="password"
             type="password"
             autoComplete={
               mode === "login" ? "current-password" : "new-password"
             }
+            aria-describedby={mode !== "login" ? "password-length" : undefined}
+            minLength={mode === "login" ? undefined : 8}
             maxLength={256}
             required
           />
-        </label>
+          {mode !== "login" && (
+            <small id="password-length">Usa entre 8 y 128 caracteres.</small>
+          )}
+        </div>
         {mode === "register" && (
           <label className={styles.check}>
             <input type="checkbox" name="adult" value="yes" required />
             <span>
-              Soy mayor de edad y voy a acompañar la lectura en familia o en el
-              aula.
+              {direct && kind === "personal"
+                ? "Soy mayor de edad y me haré cargo de este espacio de lectura."
+                : "Soy mayor de edad y voy a acompañar la lectura en familia o en el aula."}
             </span>
           </label>
         )}
         <p role="alert" className={styles.error}>
           {error}
         </p>
-        <button className="button" type="submit" disabled={pending}>
+        <button
+          className={`button ${styles.submit}`}
+          type="submit"
+          disabled={pending}
+        >
           {pending ? "Un momento…" : label[mode]}
         </button>
       </form>
-      <div className={styles.links}>
+      <div className={styles.accountOptions}>
         {mode !== "login" && (
           <Link href="/cuenta">Ya tengo cuenta. Iniciar sesión</Link>
         )}
         {!direct && <Link href="/cuenta?accion=alta">Crear una cuenta</Link>}
         {!invited && (
-          <Link href="/cuenta?accion=invitacion">
-            Crear una cuenta con mi invitación
-          </Link>
-        )}
-        {mode !== "recover" && (
-          <Link href="/cuenta?accion=recuperar">Recuperar mi contraseña</Link>
+          <details className={styles.invitation}>
+            <summary>Tengo una invitación</summary>
+            <p>Si recibiste un código de alta, úsalo para crear tu cuenta.</p>
+            <Link href="/cuenta?accion=invitacion">
+              Crear una cuenta con mi invitación
+            </Link>
+          </details>
         )}
       </div>
     </>

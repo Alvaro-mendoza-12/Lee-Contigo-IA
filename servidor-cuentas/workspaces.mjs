@@ -94,6 +94,20 @@ export function initializeWorkspaces(db) {
     ) STRICT;
   `);
   initializePilots(db);
+  initializePersonalWorkspaces(db);
+}
+
+export function initializePersonalWorkspaces(db) {
+  if (
+    !db
+      .prepare("PRAGMA table_info(workspaces)")
+      .all()
+      .some((col) => col.name === "personal")
+  ) {
+    db.exec(
+      "ALTER TABLE workspaces ADD COLUMN personal INTEGER NOT NULL DEFAULT 0 CHECK(personal=0 OR (personal=1 AND kind='family'))",
+    );
+  }
 }
 
 const orderColumns = `id,plan_id AS planId,quantity,seats,amount_minor AS amountMinor,currency,
@@ -102,7 +116,7 @@ const orderColumns = `id,plan_id AS planId,quantity,seats,amount_minor AS amount
 
 export function createWorkspaces(db, now, write) {
   const member =
-    db.prepare(`SELECT w.id,w.name,w.kind,w.suspended,m.role FROM workspaces w
+    db.prepare(`SELECT w.id,w.name,w.kind,w.personal,w.suspended,m.role FROM workspaces w
     JOIN workspace_members m ON m.workspace_id=w.id WHERE w.id=? AND m.subject=?`);
   const current = db.prepare(
     "SELECT * FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1",
@@ -122,7 +136,7 @@ export function createWorkspaces(db, now, write) {
   }
   function license(id) {
     const space = db
-      .prepare("SELECT suspended FROM workspaces WHERE id=?")
+      .prepare("SELECT suspended,personal FROM workspaces WHERE id=?")
       .get(id);
     const t = now();
     const term = current.get(id, t, t);
@@ -146,7 +160,11 @@ export function createWorkspaces(db, now, write) {
       return {
         source: "starter",
         active,
-        capacity: active ? starterPlan(starter.kind).seats : 0,
+        capacity: active
+          ? space.personal
+            ? 1
+            : starterPlan(starter.kind).seats
+          : 0,
         used: usedSeats.get(id).n,
         planId: null,
         endsAt: starter.ends_at,
@@ -156,7 +174,10 @@ export function createWorkspaces(db, now, write) {
     return {
       source: last?.source ?? null,
       active: Boolean(space && !space.suspended && term),
-      capacity: term?.seats ?? 0,
+      capacity: space?.personal
+        ? Math.min(1, term?.seats ?? 0)
+        : (term?.seats ?? 0),
+      ...(space?.personal ? { personal: true } : {}),
       used: usedSeats.get(id).n,
       planId: last?.plan_id ?? null,
       endsAt: last?.ends_at ?? null,
@@ -165,7 +186,12 @@ export function createWorkspaces(db, now, write) {
   }
   function access(subject, id) {
     const row = requireMember(subject, id);
-    return { role: row.role, kind: row.kind, ...license(id) };
+    return {
+      role: row.role,
+      kind: row.kind,
+      personal: Boolean(row.personal),
+      ...license(id),
+    };
   }
   function requireSeat(id) {
     const value = license(id);
@@ -228,12 +254,16 @@ export function createWorkspaces(db, now, write) {
         return prior;
       }
       const space = db
-        .prepare("SELECT kind,suspended FROM workspaces WHERE id=?")
+        .prepare("SELECT kind,suspended,personal FROM workspaces WHERE id=?")
         .get(workspaceId);
       if (!space) fail(404, "not_found");
       if (space.suspended) fail(409, "workspace_suspended");
-      if (seats > (space.kind === "family" ? 3 : 2500))
-        fail(400, "invalid_input");
+      const maximumSeats = space.personal
+        ? 1
+        : space.kind === "family"
+          ? 3
+          : 2500;
+      if (seats > maximumSeats) fail(400, "invalid_input");
       if (usedSeats.get(workspaceId).n > seats) fail(409, "capacity_exceeded");
       const startsAt = now();
       const endsAt = startsAt + days * day;
@@ -376,9 +406,10 @@ export function createWorkspaces(db, now, write) {
         offers,
         workspaces: db
           .prepare(
-            `SELECT w.id,w.kind,w.name,m.role FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id WHERE m.subject=? ORDER BY w.created_at,w.id`,
+            `SELECT w.id,w.kind,w.personal,w.name,m.role FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id WHERE m.subject=? ORDER BY w.created_at,w.id`,
           )
-          .all(subject),
+          .all(subject)
+          .map((space) => ({ ...space, personal: Boolean(space.personal) })),
       };
     return write(() => {
       if (op === "story-usage" || op === "reserve-story")
@@ -404,7 +435,7 @@ export function createWorkspaces(db, now, write) {
         if (kind !== "school" && kind !== "family") fail(400, "invalid_input");
         const existing = db
           .prepare(
-            "SELECT w.id FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id WHERE m.subject=? AND m.role='owner' AND w.kind=? AND w.name=?",
+            "SELECT w.id FROM workspaces w JOIN workspace_members m ON m.workspace_id=w.id WHERE m.subject=? AND m.role='owner' AND w.kind=? AND w.name=? AND w.personal=0",
           )
           .get(subject, kind, name);
         if (existing) return { workspaceId: existing.id };
@@ -458,7 +489,13 @@ export function createWorkspaces(db, now, write) {
           usage: entitlement.active
             ? workspaceUsage(db, w.id, w.kind, entitlement, now())
             : null,
-          workspace: { id: w.id, kind: w.kind, name: w.name, role: w.role },
+          workspace: {
+            id: w.id,
+            kind: w.kind,
+            personal: Boolean(w.personal),
+            name: w.name,
+            role: w.role,
+          },
           license: entitlement,
           orders:
             w.role === "owner"

@@ -277,3 +277,133 @@ test("la clave privada de una cuenta pendiente permite recuperación asistida si
     initial,
   );
 });
+
+test("Personal crea un espacio propio, una plaza gratuita y mantiene la contraseña de ocho caracteres tras recuperación", async (t) => {
+  const { service, query, file } = await fixture(t);
+  const email = "lectora@example.invalid";
+  const short = "lectora";
+  const minimum = "lectora🌙"; // Ocho puntos de código.
+  const signup = { email, password: minimum, kind: "personal", adult: true };
+  for (const invalid of [
+    { password: short },
+    { password: "🌙".repeat(129) },
+    { adult: false },
+    { institutionType: "school" },
+    { workspaceName: "Nombre enviado por el formulario" },
+  ]) {
+    await assert.rejects(
+      service.execute("register", { ...signup, ...invalid }),
+      { status: 400 },
+    );
+  }
+  const { sessionToken } = await service.execute("register", signup);
+  const { workspaces } = await query(sessionToken, "destinations");
+  const ws = workspaces[0];
+  assert.equal(workspaces.length, 1);
+  assert.deepEqual(ws, {
+    id: ws.id,
+    name: "Mi espacio personal",
+    kind: "family",
+    role: "owner",
+    personal: true,
+    status: "active",
+  });
+  const { workspaces: listed, offers } = await query(sessionToken, "list");
+  assert.equal(listed[0].personal, true);
+  assert.equal(
+    offers.find((offer: { id: string }) => offer.id === "individual-month")
+      ?.unitSeats,
+    1,
+  );
+  const data = await query(sessionToken, "summary", { workspaceId: ws.id });
+  assert.equal(data.workspace.personal, true);
+  assert.equal(data.license.capacity, 1);
+  assert.equal(data.license.source, "starter");
+  assert.equal(data.usage.label, "Gratuito");
+  assert.deepEqual(data.orders, []);
+  const learn = (operation: string, input = {}) =>
+    service.execute("learning", {
+      sessionToken,
+      operation,
+      input: { workspaceId: ws.id, ...input },
+    });
+  assert.equal((await learn("dashboard")).personal, true);
+  const profile = { alias: "Prueba", level: "inicial", synthetic: true };
+  await learn("profile", profile);
+  await assert.rejects(learn("profile", { ...profile, alias: "Otro" }), {
+    status: 409,
+  });
+  const pilot = {
+    workspaceId: ws.id,
+    reference: "IND-QA",
+    operator: "QA",
+    seats: 1,
+    days: 5,
+  };
+  assert.throws(() => service.grantPilot({ ...pilot, seats: 2 }), {
+    status: 400,
+  });
+  service.grantPilot(pilot);
+  const pilotSummary = await query(sessionToken, "summary", {
+    workspaceId: ws.id,
+  });
+  assert.equal(pilotSummary.license.capacity, 1);
+  assert.equal(pilotSummary.license.source, "pilot");
+  assert.equal(pilotSummary.usage.label, "Individual");
+  assert.deepEqual(pilotSummary.orders, []);
+  const db = new DatabaseSync(file);
+  try {
+    db.prepare("UPDATE workspace_pilots SET seats=3 WHERE workspace_id=?").run(
+      ws.id,
+    );
+    assert.equal(
+      (await query(sessionToken, "summary", { workspaceId: ws.id })).license
+        .capacity,
+      1,
+    );
+    await assert.rejects(
+      learn("profile", { ...profile, alias: "Otro intento" }),
+      { status: 409 },
+    );
+  } finally {
+    db.close();
+  }
+  const other = await query(sessionToken, "create", {
+    kind: "family",
+    name: "Mi espacio personal",
+  });
+  assert.notEqual(other.workspaceId, ws.id);
+  assert.equal(
+    (await query(sessionToken, "summary", other)).workspace.personal,
+    false,
+  );
+  await query(sessionToken, "confirm-mailbox", {
+    code: service.issueMailboxProof(email),
+  });
+  const recoveryCode = service.issue("recover", email);
+  await assert.rejects(
+    service.execute("recover", { email, password: short, recoveryCode }),
+    { status: 400 },
+  );
+  const updated = "ocho1234";
+  await service.execute("recover", { email, password: updated, recoveryCode });
+  await assert.rejects(service.execute("session", { sessionToken }), {
+    status: 401,
+  });
+  const reopened = openAccounts(file, () => Date.UTC(2026, 10, 1), null);
+  try {
+    const session = await reopened.execute("login", {
+      email,
+      password: updated,
+    });
+    const result = await reopened.execute("workspace", {
+      sessionToken: session.sessionToken,
+      operation: "summary",
+      input: { workspaceId: ws.id },
+    });
+    assert.equal(result.workspace.personal, true);
+    assert.equal(result.license.used, 1);
+  } finally {
+    reopened.close();
+  }
+});

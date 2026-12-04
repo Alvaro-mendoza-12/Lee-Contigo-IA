@@ -41,9 +41,10 @@
   width: 100%;
 }
 .trail {
-  padding: 0.7rem 1rem;
-  background: #fff;
-  border: 1px solid var(--line);
+  margin-block: 0.85rem 1.2rem;
+  padding: 0.4rem clamp(0.65rem, 2.5vw, 1.15rem);
+  background: #f0f6eb;
+  border: 1px solid #b7cdb5;
   border-radius: 1rem;
 }
 .trail summary {
@@ -55,12 +56,25 @@
   font-weight: 850;
   color: var(--forest-dark);
 }
+.trail summary svg {
+  flex-shrink: 0;
+}
+.readerLevel {
+  margin-inline-start: auto;
+  padding: 0.28rem 0.6rem;
+  border-radius: 0.8rem;
+  background: #dbead8;
+  font-size: 0.78rem;
+  line-height: 1.22;
+}
 .trail summary::after {
   content: "＋";
-  margin-left: auto;
 }
 .trail[open] summary::after {
   content: "−";
+}
+.trail[open] {
+  padding-bottom: 1rem;
 }
 @media (max-width: 700px) {
   .collections {

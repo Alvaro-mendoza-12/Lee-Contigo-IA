@@ -31,7 +31,11 @@ export function starterPlan(kind) {
 
 function limitsFor(license, kind) {
   if (license.source === "starter") return starterPlan(kind);
-  if (!license.active || license.planId === "individual-month")
+  if (
+    !license.active ||
+    license.personal ||
+    license.planId === "individual-month"
+  )
     return license.active ? plans.individual : plans.free;
   if (kind === "family") return plans.family;
   const blocks = Math.max(1, Math.ceil(license.capacity / plans.school.seats));

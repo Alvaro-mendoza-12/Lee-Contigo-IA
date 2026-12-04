@@ -50,6 +50,7 @@ export type LibraryMaterial = Omit<MaterialSummary, "origin"> & {
 export type Dashboard = {
   role: "owner" | "guardian" | "teacher";
   kind: "school" | "family";
+  personal?: boolean;
   active: boolean;
   groups: LearningGroup[];
   profiles: LearningProfile[];

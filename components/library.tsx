@@ -44,6 +44,7 @@ const categoryIds = {
 export function Library({
   initialLevel = "paso",
   experienceBar,
+  readerLevel,
   lockedStories,
   readStories,
   catalogue: entries,
@@ -51,6 +52,7 @@ export function Library({
 }: {
   initialLevel?: Level;
   experienceBar?: ReactNode;
+  readerLevel: string;
   lockedStories?: StoryLocks;
   readStories?: ReadonlySet<string>;
   catalogue: CatalogueStory[];
@@ -184,6 +186,22 @@ export function Library({
         )}
       </div>
 
+      <details className={styles.trail}>
+        <summary>
+          <Compass aria-hidden="true" />
+          <span>Mi recorrido de biblioteca</span>
+          <span className={styles.readerLevel}>{readerLevel}</span>
+        </summary>
+        <p>
+          {read.length
+            ? `Terminaste ${read.length} ${read.length === 1 ? "cuento" : "cuentos"} de este estante.`
+            : "Tu recorrido empieza cuando terminas tu primer cuento."}
+        </p>
+        <div className="home-experience-slot" data-slot="barra-xp">
+          {experienceBar}
+        </div>
+      </details>
+
       <div
         ref={catalogue}
         id="cuentos"
@@ -285,30 +303,6 @@ export function Library({
             ))}
         </div>
       </div>
-      <details className={styles.trail}>
-        <summary>
-          <Compass aria-hidden="true" /> Mi recorrido de biblioteca
-        </summary>
-        <p>
-          {read.length
-            ? "Terminaste " +
-              read.length +
-              (read.length === 1 ? " cuento" : " cuentos") +
-              " de este estante."
-            : "Tu recorrido empieza cuando terminas tu primer cuento."}
-        </p>
-        {recentStory && recent && (
-          <Link
-            className="inline-link"
-            href={`/leer/${recent.id}?nivel=${recent.level}`}
-          >
-            Retomar {recentStory.title}
-          </Link>
-        )}
-        <div className="home-experience-slot" data-slot="barra-xp">
-          {experienceBar}
-        </div>
-      </details>
     </div>
   );
 }

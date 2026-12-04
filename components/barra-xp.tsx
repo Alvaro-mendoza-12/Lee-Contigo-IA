@@ -297,8 +297,10 @@ function PastillaXP({
 
 export function BarraXP({
   variante = "grande",
+  mostrarRecorrido = false,
 }: {
   variante?: "grande" | "compacta";
+  mostrarRecorrido?: boolean;
 }) {
   const { listo, ganancia, ...progreso } = useProgresoXP();
 
@@ -306,29 +308,49 @@ export function BarraXP({
     return <PastillaXP listo={listo} ganancia={ganancia} progreso={progreso} />;
 
   return (
-    <section
-      className="xp-barra xp-barra-grande"
-      data-tutorial="barra-xp"
-      aria-label="Mi experiencia de lectura"
-      data-listo={listo}
-    >
-      <div
-        className="xp-insignia-zona"
-        data-latido={ganancia ? ganancia.id : undefined}
+    <>
+      <section
+        className="xp-barra xp-barra-grande"
+        data-tutorial="barra-xp"
+        aria-label="Mi experiencia de lectura"
+        data-listo={listo}
       >
-        <InsigniaXP
-          nivel={progreso.nivel}
-          porcentaje={progreso.porcentaje}
-          tamano="grande"
-        />
-        {ganancia ? (
-          <EfectoGanancia key={ganancia.id} ganancia={ganancia} />
-        ) : null}
-      </div>
-      <div className="xp-contenido">
-        <FichaXP {...progreso} />
-      </div>
-      <AnuncioXP ganancia={ganancia} xp={progreso.xp} />
-    </section>
+        <div
+          className="xp-insignia-zona"
+          data-latido={ganancia ? ganancia.id : undefined}
+        >
+          <InsigniaXP
+            nivel={progreso.nivel}
+            porcentaje={progreso.porcentaje}
+            tamano="grande"
+          />
+          {ganancia ? (
+            <EfectoGanancia key={ganancia.id} ganancia={ganancia} />
+          ) : null}
+        </div>
+        <div className="xp-contenido">
+          <FichaXP {...progreso} />
+        </div>
+        <AnuncioXP ganancia={ganancia} xp={progreso.xp} />
+      </section>
+      {mostrarRecorrido && (
+        <ol className="xp-recorrido" role="list" aria-label="Etapas de lectura">
+          {NIVELES.map((nivel) => {
+            const actual = nivel.numero === progreso.nivel.numero;
+            return (
+              <li
+                key={nivel.numero}
+                aria-current={actual ? "step" : undefined}
+                data-alcanzado={nivel.numero <= progreso.nivel.numero}
+              >
+                <InsigniaXP nivel={nivel} porcentaje={100} tamano="mini" />
+                <strong>{nivel.titulo}</strong>
+                <small>{actual ? "Estás aquí" : `${nivel.xpMinima} XP`}</small>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </>
   );
 }

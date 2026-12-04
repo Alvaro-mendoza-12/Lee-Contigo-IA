@@ -1,6 +1,8 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { ReaderDirectory } from "./reader-directory";
+import { ReaderAliasInput } from "./reader-alias-input";
 import { ClassroomOverview } from "./classroom-overview";
 import { randomUUID } from "node:crypto";
 import { BookOpen, UsersRound, NotebookPen } from "lucide-react";
@@ -30,6 +32,40 @@ function route(space: string, profile?: string) {
     )
   );
 }
+function FamilyTools({
+  family,
+  title,
+  initiallyOpen = false,
+  children,
+}: {
+  family: boolean;
+  title: string;
+  initiallyOpen?: boolean;
+  children: ReactNode;
+}) {
+  if (!family) return children;
+  return (
+    <details className={styles.familyTools} open={initiallyOpen || undefined}>
+      <summary>{title}</summary>
+      {children}
+    </details>
+  );
+}
+function ReaderForm({
+  family,
+  children,
+}: {
+  family: boolean;
+  children: ReactNode;
+}) {
+  if (family) return children;
+  return (
+    <details className={styles.disclosure}>
+      <summary>Añadir lector</summary>
+      {children}
+    </details>
+  );
+}
 export default async function Classroom({
   searchParams,
 }: {
@@ -37,6 +73,7 @@ export default async function Classroom({
     espacio?: string;
     perfil?: string;
     material?: string;
+    accion?: string;
   }>;
 }) {
   const query = await searchParams;
@@ -84,14 +121,52 @@ export default async function Classroom({
     : null;
   const family = data?.kind === "family";
   const active = data?.profiles.filter((p) => !p.archived) ?? [];
+  const personal = data?.personal === true;
+  const creating =
+    family &&
+    data.active &&
+    query.accion === "lector" &&
+    (!personal || active.length === 0);
   const finished = data?.profiles.reduce((sum, p) => sum + p.finished, 0) ?? 0;
+  const workspaceTools = space && (
+    <nav aria-label="Espacios de lectura" className={styles.nav}>
+      <Link href={"/panel?espacio=" + encodeURIComponent(space.id)}>
+        Mi panel
+      </Link>
+      <Link href="/ayuda">Ayuda de lectura</Link>
+      {spaces.length > 1 &&
+        spaces.map((s) => (
+          <Link
+            key={s.id}
+            href={route(s.id)}
+            aria-current={s.id === space.id ? "page" : undefined}
+          >
+            {s.name}
+          </Link>
+        ))}
+      <Link href={"/panel?espacio=" + encodeURIComponent(space.id) + "#uso"}>
+        Revisar uso del plan
+      </Link>
+      <Link href="/aprender">Entrada de estudiantes</Link>
+      <RefreshClassroom />
+      <a href={"/aula/informe?espacio=" + encodeURIComponent(space.id)}>
+        Descargar resumen de lectores (CSV)
+      </a>
+    </nav>
+  );
   return (
     <div className={styles.shell}>
       <header
         className={`${styles.header} ${data ? (family ? styles.familyHeader : styles.teacherHeader) : ""}`}
       >
         <BookOpen aria-hidden="true" size={30} />
-        <h1>{family ? "Lecturas en familia" : "Aula de lectura"}</h1>
+        <h1>
+          {personal
+            ? "Mi lectura"
+            : family
+              ? "Lecturas en familia"
+              : "Aula de lectura"}
+        </h1>
         <p>
           {data
             ? space?.name
@@ -116,259 +191,273 @@ export default async function Classroom({
         </section>
       ) : (
         <>
-          <nav aria-label="Espacios de lectura" className={styles.nav}>
-            <Link href={"/panel?espacio=" + encodeURIComponent(space.id)}>
-              Mi panel
-            </Link>
-            <Link href="/ayuda">Ayuda de lectura</Link>
-            {spaces.length > 1 &&
-              spaces.map((s) => (
-                <Link
-                  key={s.id}
-                  href={route(s.id)}
-                  aria-current={s.id === space.id ? "page" : undefined}
-                >
-                  {s.name}
-                </Link>
-              ))}
-            <Link
-              href={"/panel?espacio=" + encodeURIComponent(space.id) + "#uso"}
-            >
-              Revisar uso del plan
-            </Link>
-            <Link href="/aprender">Entrada de estudiantes</Link>
-            <RefreshClassroom />
-            <a href={"/aula/informe?espacio=" + encodeURIComponent(space.id)}>
-              Descargar resumen de lectores (CSV)
-            </a>
-          </nav>
-          <ClassroomOverview data={data} space={space.id} />
+          {!family && workspaceTools}
+          <ClassroomOverview
+            data={data}
+            space={space.id}
+            creating={creating}
+            selectedMaterial={query.material}
+          />
           {!data.active && (
             <p className={styles.notice}>
               El piloto está inactivo. Puedes consultar el avance guardado,
               archivar perfiles y retirar materiales.
             </p>
           )}
-          <section id="lectores" className={styles.card}>
-            <div className={styles.heading}>
-              <UsersRound aria-hidden="true" />
-              <h2>{family ? "Lectores de la familia" : "Lectores y grupos"}</h2>
-            </div>
-            <p>
-              {active.length}{" "}
-              {active.length === 1 ? "lector activo" : "lectores activos"} ·{" "}
-              {finished}{" "}
-              {finished === 1
-                ? "actividad terminada"
-                : "actividades terminadas"}
-            </p>
-            {data.groups.length > 0 && (
-              <ul className={styles.groups}>
-                {data.groups.map((g) => {
-                  const members = active.filter((p) => p.groupId === g.id);
-                  return (
-                    <li key={g.id}>
-                      <strong>{g.name}</strong> · {g.course} · {members.length}{" "}
-                      {members.length === 1 ? "lector" : "lectores"} ·{" "}
-                      Actividades terminadas:{" "}
-                      {members.reduce((n, p) => n + p.finished, 0)} de{" "}
-                      {members.reduce((n, p) => n + p.assigned, 0)}
-                      {data.active && (
-                        <details className={styles.disclosure}>
-                          <summary>Editar grupo {g.name}</summary>
-                          <SchoolForm
-                            operation="update-group"
-                            space={space.id}
-                            button="Guardar cambios del grupo"
-                          >
-                            <input type="hidden" name="groupId" value={g.id} />
-                            <label>
-                              Nombre del aula que editas
+          {(!family || creating) && (
+            <section
+              id={family ? "nuevo-perfil" : "lectores"}
+              className={styles.card}
+            >
+              <div className={styles.heading}>
+                <UsersRound aria-hidden="true" />
+                <h2>
+                  {family
+                    ? personal
+                      ? "Crear mi perfil ficticio"
+                      : "Nuevo lector ficticio"
+                    : "Lectores y grupos"}
+                </h2>
+              </div>
+              {!family && (
+                <p>
+                  {active.length}{" "}
+                  {active.length === 1 ? "lector activo" : "lectores activos"} ·{" "}
+                  {finished}{" "}
+                  {finished === 1
+                    ? "actividad terminada"
+                    : "actividades terminadas"}
+                </p>
+              )}
+              {data.groups.length > 0 && (
+                <ul className={styles.groups}>
+                  {data.groups.map((g) => {
+                    const members = active.filter((p) => p.groupId === g.id);
+                    return (
+                      <li key={g.id}>
+                        <strong>{g.name}</strong> · {g.course} ·{" "}
+                        {members.length}{" "}
+                        {members.length === 1 ? "lector" : "lectores"} ·{" "}
+                        Actividades terminadas:{" "}
+                        {members.reduce((n, p) => n + p.finished, 0)} de{" "}
+                        {members.reduce((n, p) => n + p.assigned, 0)}
+                        {data.active && (
+                          <details className={styles.disclosure}>
+                            <summary>Editar grupo {g.name}</summary>
+                            <SchoolForm
+                              operation="update-group"
+                              space={space.id}
+                              button="Guardar cambios del grupo"
+                            >
                               <input
-                                name="name"
-                                required
-                                maxLength={64}
-                                defaultValue={g.name}
+                                type="hidden"
+                                name="groupId"
+                                value={g.id}
                               />
-                            </label>
-                            <label>
-                              Curso del aula que editas
-                              <input
-                                name="course"
-                                required
-                                maxLength={80}
-                                defaultValue={g.course}
-                              />
-                            </label>
-                            {data.role === "owner" && (
                               <label>
-                                Persona a cargo del grupo
-                                <select
-                                  name="responsible"
-                                  defaultValue={
-                                    data.team.some(
-                                      (m) => m.subject === g.teacher,
-                                    )
-                                      ? (g.teacher ?? "")
-                                      : ""
-                                  }
-                                >
-                                  <option value="">Titular del espacio</option>
-                                  {data.team.map((m) => (
-                                    <option key={m.subject} value={m.subject}>
-                                      {m.email}
-                                    </option>
-                                  ))}
-                                </select>
+                                Nombre del aula que editas
+                                <input
+                                  name="name"
+                                  required
+                                  maxLength={64}
+                                  defaultValue={g.name}
+                                />
                               </label>
-                            )}
-                            {data.role === "owner" && (
-                              <p>
-                                Cambiar de docente conserva las actividades y
-                                los resultados. Los lectores del grupo
-                                necesitarán un código nuevo.
-                              </p>
-                            )}
-                          </SchoolForm>
-                        </details>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {!data.profiles.length && (
-              <p>
-                {family
-                  ? "Crea un perfil con un alias para preparar su primera lectura."
-                  : "Crea un grupo, añade un lector con un alias y asígnale su primera actividad."}
-              </p>
-            )}
-            {data.profiles.length > 0 && (
-              <ReaderDirectory
-                key={space.id}
-                profiles={data.profiles.map(
-                  ({
-                    id,
-                    alias,
-                    level,
-                    groupId,
-                    archived,
-                    assigned,
-                    finished,
-                    understood,
-                  }) => ({
-                    id,
-                    alias,
-                    level,
-                    groupId,
-                    archived,
-                    assigned,
-                    finished,
-                    understood,
-                  }),
-                )}
-                groups={data.groups.map(({ id, name, course }) => ({
-                  id,
-                  name,
-                  course,
-                }))}
-                space={space.id}
-                family={family}
-              />
-            )}
-            {data.active && !family && (
-              <details className={styles.disclosure}>
-                <summary>Crear grupo o curso</summary>
-                <SchoolForm
-                  space={space.id}
-                  operation="group"
-                  button="Guardar grupo"
-                >
-                  <input type="hidden" name="creationId" value={randomUUID()} />
-                  <label>
-                    Nombre del grupo
-                    <input name="name" required maxLength={64} />
-                  </label>
-                  <label>
-                    Curso
-                    <input name="course" required maxLength={80} />
-                  </label>
-                  {data.team.length > 0 && (
-                    <label>
-                      Docente responsable
-                      <select name="responsible">
-                        <option value="">Yo</option>
-                        {data.team.map((m) => (
-                          <option value={m.subject} key={m.subject}>
-                            {m.email}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                              <label>
+                                Curso del aula que editas
+                                <input
+                                  name="course"
+                                  required
+                                  maxLength={80}
+                                  defaultValue={g.course}
+                                />
+                              </label>
+                              {data.role === "owner" && (
+                                <label>
+                                  Persona a cargo del grupo
+                                  <select
+                                    name="responsible"
+                                    defaultValue={
+                                      data.team.some(
+                                        (m) => m.subject === g.teacher,
+                                      )
+                                        ? (g.teacher ?? "")
+                                        : ""
+                                    }
+                                  >
+                                    <option value="">
+                                      Titular del espacio
+                                    </option>
+                                    {data.team.map((m) => (
+                                      <option key={m.subject} value={m.subject}>
+                                        {m.email}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                              )}
+                              {data.role === "owner" && (
+                                <p>
+                                  Cambiar de docente conserva las actividades y
+                                  los resultados. Los lectores del grupo
+                                  necesitarán un código nuevo.
+                                </p>
+                              )}
+                            </SchoolForm>
+                          </details>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {!family && !data.profiles.length && (
+                <p>
+                  Crea un grupo, añade un lector con un alias y asígnale su
+                  primera actividad.
+                </p>
+              )}
+              {!family && data.profiles.length > 0 && (
+                <ReaderDirectory
+                  key={space.id}
+                  profiles={data.profiles.map(
+                    ({
+                      id,
+                      alias,
+                      level,
+                      groupId,
+                      archived,
+                      assigned,
+                      finished,
+                      understood,
+                    }) => ({
+                      id,
+                      alias,
+                      level,
+                      groupId,
+                      archived,
+                      assigned,
+                      finished,
+                      understood,
+                    }),
                   )}
-                </SchoolForm>
-              </details>
-            )}
-            {data.active && (family || data.groups.length > 0) && (
-              <details className={styles.disclosure}>
-                <summary>Añadir lector</summary>
-                <SchoolForm
+                  groups={data.groups.map(({ id, name, course }) => ({
+                    id,
+                    name,
+                    course,
+                  }))}
                   space={space.id}
-                  operation="profile"
-                  button="Guardar lector"
-                >
-                  <input type="hidden" name="creationId" value={randomUUID()} />
-                  <label>
-                    Alias del lector
+                  family={family}
+                />
+              )}
+              {data.active && !family && (
+                <details className={styles.disclosure}>
+                  <summary>Crear grupo o curso</summary>
+                  <SchoolForm
+                    space={space.id}
+                    operation="group"
+                    button="Guardar grupo"
+                  >
                     <input
-                      name="alias"
-                      placeholder="Por ejemplo, Colibrí"
-                      minLength={2}
-                      maxLength={32}
-                      autoComplete="off"
-                      required
+                      type="hidden"
+                      name="creationId"
+                      value={randomUUID()}
                     />
-                  </label>
-                  <label className={styles.check}>
-                    <input required type="checkbox" name="synthetic" />
-                    Este lector es ficticio. Usaré datos de ejemplo y no
-                    asociaré el perfil a un menor real.
-                  </label>
-                  <p>
-                    Elige un apodo. Cada etapa puede cambiarse según cómo lee
-                    hoy.
-                  </p>
-                  <StageChoice />
-                  {!family && (
                     <label>
-                      Grupo
-                      <select name="groupId" required>
-                        {data.groups.map((g) => (
-                          <option value={g.id} key={g.id}>
-                            {g.name} · {g.course}
-                          </option>
-                        ))}
-                      </select>
+                      Nombre del grupo
+                      <input name="name" required maxLength={64} />
                     </label>
-                  )}
-                  {family && data.team.length > 0 && (
                     <label>
-                      Adulto que acompaña
-                      <select name="responsible">
-                        <option value="">Yo</option>
-                        {data.team.map((m) => (
-                          <option value={m.subject} key={m.subject}>
-                            {m.email}
-                          </option>
-                        ))}
-                      </select>
+                      Curso
+                      <input name="course" required maxLength={80} />
                     </label>
+                    {data.team.length > 0 && (
+                      <label>
+                        Docente responsable
+                        <select name="responsible">
+                          <option value="">Yo</option>
+                          {data.team.map((m) => (
+                            <option value={m.subject} key={m.subject}>
+                              {m.email}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </SchoolForm>
+                </details>
+              )}
+              {data.active && (family || data.groups.length > 0) && (
+                <ReaderForm family={family}>
+                  <SchoolForm
+                    space={space.id}
+                    operation="profile"
+                    button="Guardar lector"
+                  >
+                    {family && (
+                      <input type="hidden" name="showReaderCard" value="yes" />
+                    )}
+                    {family && material && (
+                      <input
+                        type="hidden"
+                        name="returnMaterial"
+                        value={material.id}
+                      />
+                    )}
+                    <input
+                      type="hidden"
+                      name="creationId"
+                      value={randomUUID()}
+                    />
+                    <label>
+                      Alias del lector
+                      <ReaderAliasInput focusOnOpen={creating} />
+                    </label>
+                    <label className={styles.check}>
+                      <input required type="checkbox" name="synthetic" />
+                      Este lector es ficticio. Usaré datos de ejemplo y no
+                      asociaré el perfil a un menor real.
+                    </label>
+                    <p>
+                      Elige un apodo. Cada etapa puede cambiarse según cómo lee
+                      hoy.
+                    </p>
+                    <StageChoice />
+                    {!family && (
+                      <label>
+                        Grupo
+                        <select name="groupId" required>
+                          {data.groups.map((g) => (
+                            <option value={g.id} key={g.id}>
+                              {g.name} · {g.course}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                    {family && !personal && data.team.length > 0 && (
+                      <label>
+                        Adulto que acompaña
+                        <select name="responsible">
+                          <option value="">Yo</option>
+                          {data.team.map((m) => (
+                            <option value={m.subject} key={m.subject}>
+                              {m.email}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </SchoolForm>
+                  {family && (
+                    <Link href={route(space.id) + "#lectores"}>
+                      Volver a mis lecturas
+                    </Link>
                   )}
-                </SchoolForm>
-              </details>
-            )}
-          </section>
+                </ReaderForm>
+              )}
+            </section>
+          )}
           {profile && (
             <section key={profile.id} id="perfil" className={styles.card}>
               <h2>Progreso de {profile.alias}</h2>
@@ -600,25 +689,36 @@ export default async function Classroom({
               </details>
             </section>
           )}
-          <MaterialLibrary
-            key={space.id}
-            space={space.id}
-            data={data}
-            material={material}
-            missing={Boolean(query.material && !material)}
-          />
-          {data.active && (
-            <section className={styles.card} id="preparar">
-              <div className={styles.heading}>
-                <NotebookPen aria-hidden="true" />
-                <h2>Preparar una actividad</h2>
-              </div>
-              <p>
-                Elige una lectura preparada o comparte un fragmento propio. Cada
-                actividad incluye una pregunta y una pista.
-              </p>
-              <AssignmentForm key={space.id} space={space.id} data={data} />
-            </section>
+          <FamilyTools
+            family={family}
+            title="Preparar y reutilizar materiales"
+            initiallyOpen={Boolean(query.material)}
+          >
+            <MaterialLibrary
+              key={space.id}
+              space={space.id}
+              data={data}
+              material={material}
+              missing={Boolean(query.material && !material)}
+            />
+            {data.active && (
+              <section className={styles.card} id="preparar">
+                <div className={styles.heading}>
+                  <NotebookPen aria-hidden="true" />
+                  <h2>Preparar una actividad</h2>
+                </div>
+                <p>
+                  Elige una lectura preparada o comparte un fragmento propio.
+                  Cada actividad incluye una pregunta y una pista.
+                </p>
+                <AssignmentForm key={space.id} space={space.id} data={data} />
+              </section>
+            )}
+          </FamilyTools>
+          {family && (
+            <FamilyTools family title="Herramientas del espacio">
+              {workspaceTools}
+            </FamilyTools>
           )}
         </>
       )}

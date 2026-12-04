@@ -85,6 +85,13 @@ export default async function Guide({
   if (reader) params.set("perfil", reader.id);
   const aula = space ? "/aula?" + params : "/aula";
   const failed = !list.ok || (dash && !dash.ok);
+  const chooseSpace = spaces.length > 1 || (spaces.length === 1 && !space);
+  const chooseReader =
+    space && (readers.length > 1 || (readers.length === 1 && !reader));
+  const prepareReader =
+    space?.kind === "family" && data?.active
+      ? aula + "&accion=lector#alias-del-lector"
+      : aula + "#lectores";
   return (
     <article className={s.page}>
       <header className={s.hero}>
@@ -132,64 +139,66 @@ export default async function Guide({
           </p>
         ) : (
           <>
-            <div className={s.selectors}>
-              {spaces.length > 0 && (
-                <form action="/acompanar" method="get">
-                  <label>
-                    Espacio de lectura
-                    <select
-                      name="espacio"
-                      defaultValue={space?.id ?? ""}
-                      required
-                    >
-                      <option value="" disabled>
-                        Elegir espacio
-                      </option>
-                      {spaces.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
+            {(chooseSpace || chooseReader) && (
+              <div className={s.selectors}>
+                {chooseSpace && (
+                  <form action="/acompanar" method="get">
+                    <label>
+                      Espacio de lectura
+                      <select
+                        name="espacio"
+                        defaultValue={space?.id ?? ""}
+                        required
+                      >
+                        <option value="" disabled>
+                          Elegir espacio
                         </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button>Cambiar espacio</button>
-                </form>
-              )}
-              {space && readers.length > 0 && (
-                <form action="/acompanar" method="get">
-                  <input type="hidden" name="espacio" value={space.id} />
-                  <label>
-                    Lector que acompañas
-                    <select
-                      name="perfil"
-                      defaultValue={reader?.id ?? ""}
-                      required
-                    >
-                      <option value="" disabled>
-                        Elegir lector
-                      </option>
-                      {readers.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.alias}
+                        {spaces.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button>Cambiar espacio</button>
+                  </form>
+                )}
+                {chooseReader && (
+                  <form action="/acompanar" method="get">
+                    <input type="hidden" name="espacio" value={space.id} />
+                    <label>
+                      Lector que acompañas
+                      <select
+                        name="perfil"
+                        defaultValue={reader?.id ?? ""}
+                        required
+                      >
+                        <option value="" disabled>
+                          Elegir lector
                         </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button>Ver seguimiento</button>
-                </form>
-              )}
-            </div>
+                        {readers.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.alias}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button>Ver seguimiento</button>
+                  </form>
+                )}
+              </div>
+            )}
             {!spaces.length ? (
               <p>
-                Crea tu espacio familiar o institucional para organizar perfiles
-                y actividades. <Link href="/panel">Configurar mi espacio</Link>
+                Crea un espacio de lectura para organizar perfiles y
+                actividades. <Link href="/panel">Configurar mi espacio</Link>
               </p>
             ) : !space ? (
               <p>Elige uno de tus espacios para ver sus lectores.</p>
             ) : !readers.length ? (
               <p>
-                Todavía no hay lectores activos disponibles para ti en este
-                espacio. <Link href={aula}>Abrir la gestión de lectores</Link>
+                Prepara un perfil para consultar su progreso y acordar una meta.{" "}
+                <Link href={prepareReader}>Preparar un perfil lector</Link>
               </p>
             ) : !reader ? (
               <p>

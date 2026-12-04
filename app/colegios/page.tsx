@@ -36,8 +36,8 @@ export default function SchoolsPage() {
             <UsersRound aria-hidden="true" />
             <h3>Un equipo con permisos</h3>
             <p>
-              Dirección invita docentes, asigna los grupos y puede retirar o
-              transferir accesos.
+              Dirección organiza los grupos e invita a docentes con correo
+              verificado. Cada estudiante entra con un código temporal.
             </p>
           </div>
           <div>
@@ -50,10 +50,10 @@ export default function SchoolsPage() {
           </div>
           <div>
             <ChartNoAxesColumn aria-hidden="true" />
-            <h3>Seguimiento por lector</h3>
+            <h3>Informes por grupo y lector</h3>
             <p>
-              Consulta qué se terminó al primer intento, cuándo hizo falta una
-              pista y qué práctica proponer.
+              Revisa la actividad del grupo y consulta quién resolvió una
+              pregunta al primer intento o con una pista.
             </p>
           </div>
         </div>
@@ -62,10 +62,10 @@ export default function SchoolsPage() {
         <h2>Empezar con un grupo pequeño</h2>
         <p>
           La cuenta adulta se registra directamente. Activa la prueba desde el
-          espacio institucional: {limits.schoolTrial.seats} plazas por{" "}
-          {limits.schoolTrial.days} días con perfiles ficticios. Para ensayar,
-          elige un grupo y una lectura autorizada, invita a su docente y revisen
-          juntos los resultados de esa actividad.
+          espacio institucional para disponer de {limits.schoolTrial.seats}{" "}
+          plazas durante {limits.schoolTrial.days} días con perfiles ficticios.
+          Para ensayar, elige un grupo y una lectura autorizada, invita a su
+          docente y revisen juntos los resultados de esa actividad.
         </p>
       </section>
       <SchoolProposal />

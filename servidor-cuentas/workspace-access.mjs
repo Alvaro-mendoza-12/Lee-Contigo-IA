@@ -11,7 +11,8 @@ export function createWorkspaceAccess(db, now, commercial) {
   const isOperator = db.prepare(
     "SELECT 1 FROM platform_operators WHERE subject=?",
   );
-  const spaces = db.prepare(`SELECT w.id,w.name,w.kind,m.role,w.suspended
+  const spaces =
+    db.prepare(`SELECT w.id,w.name,w.kind,w.personal,m.role,w.suspended
     FROM workspace_members m JOIN workspaces w ON w.id=m.workspace_id
     WHERE m.subject=? ORDER BY w.name COLLATE NOCASE,w.id`);
   function destinations(subject) {
@@ -21,6 +22,7 @@ export function createWorkspaceAccess(db, now, commercial) {
         id: space.id,
         name: space.name,
         kind: space.kind,
+        personal: Boolean(space.personal),
         role: space.role,
         status: space.suspended
           ? "suspended"

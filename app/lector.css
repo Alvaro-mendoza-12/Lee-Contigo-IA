@@ -38,6 +38,26 @@
   gap: 20px;
   margin-top: 20px;
 }
+.reader-page-jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.55rem;
+}
+.reader-page-jump label {
+  display: grid;
+  flex: 1 1 8rem;
+  gap: 0.3rem;
+  font-weight: 750;
+}
+.reader-page-jump select {
+  border: 1px solid #a495ba;
+  padding-inline: 0.7rem;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
 .reader-settings-options .voice-picker {
   display: flex;
   gap: 12px;

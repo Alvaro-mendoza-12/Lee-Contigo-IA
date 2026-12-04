@@ -4,6 +4,14 @@ Una familia puede crear una cuenta con su correo, contraseña, confirmación de 
 
 El servidor valida la contraseña con scrypt asíncrono y limita la concurrencia. SQLite aplica hasta doce intentos de alta abierta por minuto entre todas las instancias que comparten la base, además de los límites de cuenta y de servicio. Las altas con códigos emitidos previamente siguen disponibles en `/cuenta?accion=invitacion`.
 
+## Cuenta Personal
+
+El alta **Personal** crea «Mi espacio personal» para una persona adulta. No requiere nombrar una familia ni una institución. Comienza con el plan Gratuito y una plaza disponible para un lector. El plan Individual aparece como opción comercial en la página de planes. Registrarse no genera un pedido ni un cargo. Las contraseñas de alta, acceso y recuperación admiten entre 8 y 128 caracteres Unicode.
+
+La migración v6 a v7 añade `workspaces.personal`. Los espacios existentes conservan su clase previa con valor cero. Las respuestas de destinos, lista, resumen y aula exponen `personal` como booleano y mantienen `kind` para los clientes anteriores. El comparador de despliegue comprueba que ninguna fila heredada se convierta en personal.
+
+Si el operador concede a este espacio un piloto temporal, debe indicar una plaza. El piloto aplica los límites de actividades y materiales del plan Individual durante el periodo autorizado y conserva el historial de concesión. La comprobación de licencia impide añadir un segundo lector.
+
 ## Confirmación asistida
 
 Quien se registra puede usar su propio espacio. Para enviar o aceptar invitaciones a espacios, recibir titularidad transferida o ser designado operador, un alta directa debe acreditar su correo. Desde **Perfil y sesiones** el adulto solicita la confirmación. Un operador emite un código con `node servidor-cuentas/admin.mjs verify-mailbox` y el correo exacto por entrada estándar. Tras comprobar la dirección, lo entrega al buzón por el canal verificado. La beta admite este procedimiento sin SMTP.

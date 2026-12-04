@@ -77,19 +77,65 @@ test("el alta académica directa crea una prueba propia; la familiar abre su aul
   }
 });
 
+test("una persona adulta se registra sin nombrar un hogar y vuelve a entrar con ocho caracteres", async ({
+  page,
+}) => {
+  const email = "personal-" + randomUUID() + "@example.invalid";
+  const password = "ocho1234";
+  await page.addInitScript(() =>
+    localStorage.setItem("tutorial-visto", "true"),
+  );
+  await page.goto("/cuenta?accion=alta&tipo=personal");
+  await expect(page.locator("input[name=workspaceName]")).toHaveCount(0);
+  await expect(page.locator("[name=institutionType]")).toHaveCount(0);
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  const secret = page.getByLabel("Nueva contraseña");
+  await secret.fill(password.slice(0, 7));
+  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(secret).toBeFocused();
+  expect(
+    await secret.evaluate((input: HTMLInputElement) => input.validity.tooShort),
+  ).toBe(true);
+  await secret.fill(password);
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(page).toHaveURL(/\/aula\?espacio=/);
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Mi lectura", exact: true }),
+  ).toBeVisible();
+  const response = await page.request.get("/cuenta/datos");
+  expect(response.status()).toBe(200);
+  expect((await response.json()).memberships).toEqual([
+    {
+      name: "Mi espacio personal",
+      kind: "family",
+      role: "owner",
+      personal: true,
+    },
+  ]);
+  await page.goto("/cuenta");
+  await page
+    .getByRole("button", { name: "Cerrar sesión", exact: true })
+    .click();
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(password);
+  await page
+    .getByRole("button", { name: "Iniciar sesión", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/aula\?espacio=/);
+});
+
 test("un visitante no obtiene cuentos, actividades ni respuestas de API con HTML, Flight o una cookie inventada", async ({
   page,
   baseURL,
 }) => {
-  await page
-    .context()
-    .addCookies([
-      {
-        name: "leecontigo-adulto",
-        value: "a".repeat(43),
-        url: String(baseURL),
-      },
-    ]);
+  await page.context().addCookies([
+    {
+      name: "leecontigo-adulto",
+      value: "a".repeat(43),
+      url: String(baseURL),
+    },
+  ]);
   const story = "/leer/luz-del-bosque?nivel=paso";
   for (const route of [
     "/biblioteca",

@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
 import {
   initializeWorkspaces,
+  initializePersonalWorkspaces,
   createWorkspaces,
   initializePilots,
 } from "./workspaces.mjs";
@@ -81,11 +82,16 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 6) return;
+    if (marker === appId && version === 7) return;
+    function upgradePersonal() {
+      initializePersonalWorkspaces(db);
+      db.exec("PRAGMA user_version = 7");
+    }
+    if (marker === appId && version === 6) return upgradePersonal();
     function upgradeRegistration() {
       initializeSelfRegistration(db);
       initializePlanUsage(db);
-      db.exec("PRAGMA user_version = 6");
+      upgradePersonal();
     }
     if (marker === appId && version === 5) return upgradeRegistration();
     function upgradeAccess() {
@@ -299,7 +305,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     const password = body.password;
     if (
       typeof password !== "string" ||
-      [...password].length < 12 ||
+      [...password].length < 8 ||
       [...password].length > 128
     )
       throw new IdentityError(400, "invalid_input");
@@ -383,6 +389,10 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
         ).run(subject, email, salt, hash, now());
         if (choice) {
           const { workspaceId } = commercial.execute(subject, "create", choice);
+          if (body.kind === "personal")
+            db.prepare("UPDATE workspaces SET personal=1 WHERE id=?").run(
+              workspaceId,
+            );
           startPlan(db, { id: workspaceId, kind: choice.kind }, subject, now());
           db.prepare(
             "INSERT INTO adult_registrations(subject,workspace_id,institution_type) VALUES(?,?,?)",
@@ -505,10 +515,13 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
             .get(subject),
           memberships: db
             .prepare(
-              `SELECT w.name,w.kind,m.role FROM workspace_members m
+              `SELECT w.name,w.kind,m.role,w.personal FROM workspace_members m
             JOIN workspaces w ON w.id=m.workspace_id WHERE m.subject=? ORDER BY w.name,w.id`,
             )
-            .all(subject),
+            .all(subject)
+            .map(({ personal, ...membership }) =>
+              personal ? { ...membership, personal: true } : membership,
+            ),
         }));
       }
       if (body.operation !== "invite")
@@ -657,7 +670,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       const active = db
         .prepare(
           `SELECT COUNT(*) activeLicenses,COUNT(*) FILTER (WHERE c.source='pilot') activePilotLicenses,
-        COALESCE(SUM(c.seats),0) licensedSeats,
+        COALESCE(SUM(CASE WHEN w.personal=1 THEN MIN(c.seats,1) ELSE c.seats END),0) licensedSeats,
         COALESCE(SUM((SELECT COUNT(*) FROM learning_profiles p WHERE p.workspace_id=c.workspace_id AND p.archived=0)),0) assignedSeats
         FROM workspace_access_terms c JOIN workspaces w ON w.id=c.workspace_id WHERE c.starts_at<=? AND c.ends_at>? AND w.suspended=0`,
         )

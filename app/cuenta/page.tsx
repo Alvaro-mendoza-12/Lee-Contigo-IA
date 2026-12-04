@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import { supportLink, supportEmail } from "@/lib/support";
+import { ArrowRight } from "lucide-react";
+import { supportLink } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
 import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { PanelForm } from "@/app/panel/forms";
 import { closeOtherSessions, confirmMailbox, logoutAdult } from "./actions";
 import { workspaceRequest } from "@/lib/workspace-client";
+import { ReaderCompanion } from "./reader-companion";
 import styles from "./cuenta.module.css";
 
 export const metadata: Metadata = {
@@ -55,9 +56,6 @@ export default async function AdultAccountPage({
   } | null = settingsResponse?.ok ? await settingsResponse.json() : null;
   return (
     <div className={styles.accountPage}>
-      <Link className="back-link" href="/acompanar">
-        ← Volver a Acompañar
-      </Link>
       <div className={styles.accountLayout}>
         <section className={styles.card}>
           <h1>
@@ -246,17 +244,14 @@ export default async function AdultAccountPage({
           ) : (
             <>
               {mode === "login" ? (
-                <p>
-                  Inicia sesión para entrar al panel de tu familia o colegio.
-                  Los estudiantes pueden entrar con el código de su lector.
-                </p>
+                <p>Entra a tu espacio de lectura.</p>
               ) : mode === "register" ? (
                 <>
                   <h2>Crear mi cuenta de LeeContigo</h2>
                   <p>
                     {invited
                       ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
-                      : "Crea tu propio espacio como persona adulta. Las familias y los equipos educativos pueden registrarse directamente."}
+                      : "Elige un espacio personal, familiar o para tu institución."}
                   </p>
                 </>
               ) : (
@@ -279,7 +274,13 @@ export default async function AdultAccountPage({
               <AccountForm
                 mode={mode}
                 invited={invited}
-                initialKind={tipo === "institucion" ? "school" : "family"}
+                initialKind={
+                  tipo === "personal"
+                    ? "personal"
+                    : tipo === "institucion"
+                      ? "school"
+                      : "family"
+                }
                 key={mode + String(invited) + String(tipo)}
               />
               {invited && (
@@ -327,39 +328,37 @@ export default async function AdultAccountPage({
               )}
             </>
           )}
-          <div className={styles.links}>
-            <Link href="/planes">Planes para familias y colegios</Link>
-            <a href={supportLink("Soporte de cuenta de LeeContigo")}>
-              Soporte · {supportEmail}
-            </a>
-            {access.status === "active" && (
-              <Link href="/biblioteca">Ir a la biblioteca</Link>
-            )}
-            <Link href="/privacidad">Cómo cuidamos los datos</Link>
-          </div>
+          {access.status === "active" && (
+            <Link className="inline-link" href="/biblioteca">
+              Ir a la biblioteca
+            </Link>
+          )}
         </section>
         <aside
           className={styles.studentOption}
           aria-labelledby="entrada-lector"
         >
-          <Image
-            src="/characters/luma/poster-v3.webp"
-            loading="eager"
-            width={150}
-            height={150}
-            sizes="150px"
-            alt=""
-          />
-          <h2 id="entrada-lector">¿Tienes un código de lector?</h2>
-          <p>
-            Si tu familia o docente te dio los cuatro grupos de tu código,
-            puedes entrar a tus lecturas aquí.
-          </p>
+          <div className={styles.studentArt}>
+            <ReaderCompanion />
+          </div>
+          <div className={styles.studentCopy}>
+            <h2 id="entrada-lector">¿Tienes un código de lector?</h2>
+            <p>Usa el código que te dio tu acompañante.</p>
+          </div>
           <Link href="/aprender" className={styles.childLink}>
-            Entrar con un código de lector <span aria-hidden="true">→</span>
+            Entrar con un código de lector{" "}
+            <ArrowRight size={17} aria-hidden="true" />
           </Link>
         </aside>
       </div>
+      <nav
+        className={styles.accountUtility}
+        aria-label="Planes y ayuda de la cuenta"
+      >
+        <Link href="/planes">Ver planes</Link>
+        <a href={supportLink("Soporte de cuenta de LeeContigo")}>Soporte</a>
+        <Link href="/privacidad">Privacidad</Link>
+      </nav>
     </div>
   );
 }

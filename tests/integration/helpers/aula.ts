@@ -1,12 +1,33 @@
 import { expect, type Page } from "@playwright/test";
 import { samples, stages, type Stage } from "../../../lib/learning";
 
+export async function openMaterials(page: Page) {
+  await expect(
+    page.getByRole("main").getByRole("heading", { level: 1 }),
+  ).toHaveText(/^(Lecturas en familia|Aula de lectura|Mi lectura)$/);
+  const summary = page.getByText("Preparar y reutilizar materiales", {
+    exact: true,
+  });
+  const library = page.getByRole("heading", {
+    name: "Biblioteca de materiales",
+  });
+  await expect(
+    summary.or(library).filter({ visible: true }).first(),
+  ).toBeVisible();
+  if (!(await library.isVisible())) await summary.click();
+}
 export async function addReader(page: Page, alias: string, level: Stage) {
   const form = page
     .locator("form")
     .filter({ has: page.getByRole("button", { name: "Guardar lector" }) });
+  const toggle = page
+    .getByRole("link", {
+      name: /Crear el primer lector ficticio|Crear mi perfil ficticio/,
+    })
+    .or(page.getByText("Añadir lector", { exact: true }));
+  await expect(form.or(toggle).filter({ visible: true }).first()).toBeVisible();
   if (!(await form.isVisible()))
-    await page.getByText("Añadir lector", { exact: true }).click();
+    await toggle.filter({ visible: true }).first().click();
   await form.getByLabel("Alias del lector").fill(alias);
   await form.getByLabel("Etapa de lectura").selectOption(level);
   await form.getByRole("checkbox", { name: /Este lector es ficticio/ }).check();
@@ -20,6 +41,7 @@ export async function assignSample(
   level: Stage,
   destination: string,
 ) {
+  await openMaterials(page);
   const form = page
     .locator("form")
     .filter({ has: page.getByLabel("Material de partida") });

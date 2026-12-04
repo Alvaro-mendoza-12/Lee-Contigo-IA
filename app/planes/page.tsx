@@ -19,6 +19,7 @@ const monthly = offers.find((o) => o.id === "family-month")!;
 const individual = offers.find((o) => o.id === "individual-month")!;
 const annual = offers.find((o) => o.id === "family-year")!;
 const school = offers.find((o) => o.id === "school-month")!;
+const personalSignup = "/cuenta?accion=alta&tipo=personal";
 const familySignup = "/cuenta?accion=alta&tipo=familia";
 const schoolSignup = "/cuenta?accion=alta&tipo=institucion";
 const options = [
@@ -28,17 +29,17 @@ const options = [
     period: "Para empezar con un lector",
     benefit:
       "Organiza su primera práctica, consulta qué terminó y acuerda una meta.",
-    href: familySignup,
-    action: "Crear cuenta familiar",
+    href: personalSignup,
+    action: "Crear cuenta Personal",
   },
   {
     plan: limits.individual,
     price: money(individual.unitPriceMinor),
-    period: "Total propuesto por mes",
+    period: "Ampliación mensual de muestra",
     benefit:
-      "Más práctica para un lector y más espacio para conservar materiales y preparar cuentos.",
-    href: supportLink("Consultar ampliación al plan Individual de LeeContigo"),
-    action: "Consultar plan individual",
+      "Personal empieza gratis con un lector. Individual propone más asignaciones, materiales y borradores para ese mismo perfil.",
+    href: personalSignup,
+    action: "Empezar en Personal gratis",
   },
   {
     plan: limits.family,
@@ -47,15 +48,15 @@ const options = [
       "Total propuesto por mes · " + money(annual.unitPriceMinor) + " por año",
     benefit:
       "Cada lector tiene su nivel, sus actividades y una ruta individual. Los acompañantes autorizados revisan cada historial.",
-    href: supportLink("Consultar ampliación al plan Familia de LeeContigo"),
-    action: "Consultar plan familiar",
+    href: familySignup,
+    action: "Crear cuenta familiar",
   },
   {
     plan: limits.school,
     price: money(school.unitPriceMinor),
     period: "Total propuesto al mes por bloque",
     benefit:
-      "Organiza grupos, invita a docentes, reutiliza materiales y consulta los resultados por lector.",
+      "Organiza grupos y docentes, entrega códigos a estudiantes y revisa informes de lectura por grupo y por lector.",
     href: schoolSignup,
     action: "Crear cuenta institucional",
   },
@@ -67,18 +68,19 @@ export default function Plans() {
         ← Lectura para familias y colegios
       </Link>
       <header className={p.intro}>
-        <p className={p.place}>Familias y colegios · Perú</p>
+        <p className={p.place}>Personal, familias y colegios · Perú</p>
         <h1>Planes de lectura</h1>
         <p>
-          Empieza con una cuenta gratuita o prueba un espacio institucional.
-          Compara cuántos lectores puedes acompañar y cuánto material puedes
-          preparar. Los precios de pago son referencias en soles; los cobros
-          están deshabilitados.
+          Elige Personal para un lector, Familia para acompañar en casa o
+          Institución para organizar aulas. El alta es gratuita. Los precios
+          muestran posibles ampliaciones en soles. Los cobros están
+          deshabilitados.
         </p>
         <div className={p.actions}>
-          <Link className={styles.primary} href={familySignup}>
-            Comenzar en familia
+          <Link className={styles.primary} href={personalSignup}>
+            Comenzar con un lector
           </Link>
+          <Link href={familySignup}>Comenzar en familia</Link>
           <Link href={schoolSignup}>Comenzar como institución</Link>
         </div>
       </header>
@@ -96,11 +98,7 @@ export default function Plans() {
               </strong>
             </p>
             <p className={p.when}>{benefit}</p>
-            {href.startsWith("mailto:") ? (
-              <a href={href}>{action}</a>
-            ) : (
-              <Link href={href}>{action}</Link>
-            )}
+            <Link href={href}>{action}</Link>
           </section>
         ))}
       </div>
@@ -158,10 +156,15 @@ export default function Plans() {
         <div>
           <h2 id="school-capacity">¿Cuántas plazas necesita tu colegio?</h2>
           <p>
-            La prueba institucional ofrece {limits.schoolTrial.seats} plazas
-            durante {limits.schoolTrial.days} días. Para comparar la oferta
-            escolar, cuenta los perfiles activos previstos en la institución.
-            Con 26 lectores se necesitarían dos bloques.
+            Dirección organiza grupos e invita a docentes con correo verificado.
+            Los estudiantes entran con un código temporal. Los informes reúnen
+            las actividades completadas y las pistas que necesitó cada lector.
+          </p>
+          <p>
+            Prueba {limits.schoolTrial.seats} plazas durante{" "}
+            {limits.schoolTrial.days} días. La oferta de muestra crece en
+            bloques de {school.unitSeats} plazas. Un colegio con{" "}
+            {school.unitSeats + 1} lectores necesitaría dos bloques.
           </p>
           <Link href="/colegios">Preparar una propuesta institucional</Link>
         </div>

@@ -14,6 +14,14 @@ export function initializeSelfRegistration(db) {
 }
 
 export function registrationChoice(input) {
+  if (input.kind === "personal") {
+    if (
+      input.workspaceName !== undefined ||
+      input.institutionType !== undefined
+    )
+      throw new IdentityError(400, "invalid_input");
+    return { kind: "family", name: "Mi espacio personal" };
+  }
   if (
     !["family", "school"].includes(input.kind) ||
     typeof input.workspaceName !== "string" ||

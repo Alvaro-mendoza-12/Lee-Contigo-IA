@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Level } from "@/lib/stories";
 import {
   EVENTO_XP,
+  NIVELES,
   cuentosBloqueados,
   cuentosLeidos,
   modoDemo,
@@ -27,10 +28,13 @@ export function BibliotecaXP({
     cuentosBloqueados(1),
   );
   const [leidos, setLeidos] = useState<ReadonlySet<string>>(() => new Set());
+  const [nivel, setNivel] = useState<string>(NIVELES[0].titulo);
 
   useEffect(() => {
     const actualizar = () => {
-      setCandados(modoDemo() ? {} : cuentosBloqueados(nivelActual().numero));
+      const actual = nivelActual();
+      setCandados(modoDemo() ? {} : cuentosBloqueados(actual.numero));
+      setNivel(actual.titulo);
       setLeidos(cuentosLeidos());
     };
     actualizar();
@@ -43,7 +47,8 @@ export function BibliotecaXP({
       initialLevel={initialLevel}
       adult={adult}
       catalogue={catalogue}
-      experienceBar={<BarraXP />}
+      experienceBar={<BarraXP mostrarRecorrido />}
+      readerLevel={nivel}
       lockedStories={candados}
       readStories={leidos}
     />

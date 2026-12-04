@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   adultServiceRequest,
   sameWorkspaceOrigin,
@@ -139,6 +140,19 @@ export async function updateLearning(
     };
   }
   revalidatePath("/aula");
+  if (
+    operation === "profile" &&
+    value("showReaderCard") === "yes" &&
+    typeof result?.id === "string"
+  ) {
+    const next = new URLSearchParams({ espacio: value("workspaceId") });
+    const material = value("returnMaterial");
+    if (material && material.length <= 64) next.set("material", material);
+    const section = next.has("material")
+      ? "material-elegido"
+      : "lector-" + encodeURIComponent(result.id);
+    redirect("/aula?" + next + "#" + section);
+  }
   if (["withdraw-material", "reuse-material", "assign"].includes(operation))
     revalidatePath("/aprender");
   if (operation === "entry")

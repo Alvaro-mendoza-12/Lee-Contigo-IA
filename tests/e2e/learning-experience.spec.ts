@@ -14,6 +14,14 @@ test("retoma la última página después de cerrar y volver al cuento", async ({
   await page.reload();
   await expect(page.getByText("Página 2 de 4", { exact: true })).toBeVisible();
   await expect(page.locator(".book-turn-layer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Ajustes de lectura" });
+  await settings.getByLabel("Ir a una página").selectOption("3");
+  await settings.getByRole("button", { name: "Ir a la página" }).click();
+  await expect(settings).not.toBeVisible();
+  await expect(page.getByText("Página 4 de 4", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Página 4 de 4", { exact: true })).toBeVisible();
 });
 
 test("recuerda que el lector apagó el giro de páginas", async ({ page }) => {

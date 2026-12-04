@@ -187,7 +187,7 @@ test("solo la CLI revoca: conserva el historial, no reactiva al reintentar, mant
   const db = new DatabaseSync(f.path, { readOnly: true });
   try {
     assert.equal(db.prepare("SELECT count(*) n FROM workspace_events WHERE action='pilot_revoked'").get()?.n, 1);
-    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 6);
+    assert.equal(db.prepare("PRAGMA user_version").get()?.user_version, 7);
   } finally { db.close(); }
 });
 

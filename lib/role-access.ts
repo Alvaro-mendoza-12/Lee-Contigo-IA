@@ -2,6 +2,7 @@ type AccessSpace = {
   id: string;
   name: string;
   kind: "family" | "school";
+  personal?: boolean;
   role: "guardian" | "teacher" | "owner";
   status: "active" | "inactive" | "suspended";
 };
@@ -26,11 +27,13 @@ export function roleDestinations(data: {
       href: panel + "?espacio=" + encodeURIComponent(space.id),
       workspaceId: space.id,
       title: space.name,
-      role: family
-        ? "Panel familiar"
-        : institutional
-          ? "Administración del colegio"
-          : "Panel docente",
+      role: space.personal
+        ? "Espacio personal"
+        : family
+          ? "Panel familiar"
+          : institutional
+            ? "Administración del colegio"
+            : "Panel docente",
       status: active
         ? "Licencia vigente"
         : space.status === "suspended"

@@ -45,6 +45,7 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
   );
   await page.goto("/cuenta");
   expect(await requestStory(page)).toBe(401);
+  await page.getByText("Tengo una invitación", { exact: true }).click();
   await page
     .getByRole("link", { name: "Crear una cuenta con mi invitación" })
     .click();

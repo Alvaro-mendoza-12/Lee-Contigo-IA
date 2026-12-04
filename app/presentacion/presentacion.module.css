@@ -5,7 +5,7 @@
   --rule: #d5dfd4;
   max-width: 1180px;
   margin: 0 auto;
-  padding: clamp(1rem, 4vw, 3.5rem) clamp(1rem, 3vw, 2.5rem) 4rem;
+  padding: clamp(0.75rem, 2.6vw, 2rem) clamp(0.75rem, 3vw, 2.5rem) 3rem;
   color: var(--pine);
   line-height: 1.55;
 }
@@ -26,7 +26,7 @@
 }
 .heroCopy {
   align-self: center;
-  padding: clamp(1.5rem, 5vw, 4.4rem);
+  padding: clamp(1.35rem, 3.8vw, 3rem);
 }
 .heroCopy .eyebrow,
 .actor {
@@ -38,22 +38,22 @@
 .heroCopy h1 {
   font-family: Georgia, serif;
   font-style: normal;
-  font-size: clamp(2.75rem, 6.8vw, 5.9rem);
+  font-size: clamp(2.65rem, 5.8vw, 4.8rem);
   font-weight: 500;
   letter-spacing: -0.063em;
   line-height: 0.98;
-  margin: 1.25rem 0;
+  margin: 0.85rem 0;
   color: var(--pine);
 }
 .heroCopy > p:not(.eyebrow) {
-  font-size: 1.08rem;
+  font-size: 1.05rem;
   max-width: 38ch;
 }
 .actions {
   display: flex;
   gap: 0.95rem;
   flex-wrap: wrap;
-  margin-top: 1.8rem;
+  margin-top: 1.35rem;
   align-items: center;
 }
 .page a,
@@ -86,42 +86,74 @@
   background: #315f4f;
 }
 .book {
-  min-height: 350px;
+  min-height: 19.5rem;
   position: relative;
   isolation: isolate;
+  overflow: hidden;
+  background: #e7d6ad;
 }
 .book img {
   position: absolute;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 53% center;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.book img.current {
+  opacity: 1;
 }
 .book figcaption {
   position: absolute;
-  bottom: 1rem;
-  left: 1rem;
+  inset: auto 0 0;
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.5rem;
+  padding: 2.75rem 1.2rem 0.9rem;
+  background: linear-gradient(transparent, rgb(17 35 29 / 87%));
+  color: #fffdf5;
+  font-weight: 750;
+  font-size: 0.94rem;
+  line-height: 1.35;
+}
+.book .pauseSurface {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.pauseSurface span {
+  position: absolute;
+  top: 0.8rem;
+  left: 0.8rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.45rem;
+  font:
+    700 0.9rem/1.5 system-ui,
+    sans-serif;
   background: #fffdf6;
-  box-shadow: 0 0.25rem 1.3rem #202b3026;
-  border-radius: 0.65rem;
-  padding: 0.6rem 0.85rem;
+  color: var(--pine);
+  opacity: 0;
 }
-.book figcaption span {
-  font-size: 0.75rem;
-  line-height: 1.3;
+.book .pauseSurface:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 8px var(--pine);
 }
-.book figcaption strong {
-  display: block;
-  font-size: 0.98rem;
+.pauseSurface:focus-visible span {
+  opacity: 1;
 }
 .paths {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1.2rem;
-  margin: 1.5rem 0 3.5rem;
+  margin: 1rem 0 2.5rem;
 }
 .paths section {
   display: flex;
@@ -308,10 +340,28 @@
     grid-template-columns: 1fr;
   }
   .heroCopy {
-    padding: 1.7rem 1.25rem;
+    padding: 1.1rem 1.15rem;
+  }
+  .heroCopy h1 {
+    font-size: clamp(2.35rem, 8vw, 3.2rem);
+    margin: 0.45rem 0;
+  }
+  .heroCopy > p:not(.eyebrow) {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .actions {
+    margin-top: 0.8rem;
+    column-gap: 0.85rem;
+    row-gap: 0.25rem;
   }
   .book {
-    min-height: 250px;
+    min-height: 0;
+    height: clamp(10.25rem, 45vw, 15rem);
+  }
+  .book figcaption {
+    padding: 1.6rem 0.85rem 0.6rem;
+    font-size: 0.85rem;
   }
   .paths {
     margin-bottom: 2.1rem;
@@ -352,43 +402,13 @@
   text-decoration: underline;
 }
 .people {
-  margin-top: clamp(1.5rem, 4vw, 3rem);
+  margin-top: clamp(1.2rem, 3vw, 2rem);
 }
 .people > h2 {
   font-family: Georgia, serif;
   font-size: clamp(1.6rem, 4vw, 2.75rem);
   font-weight: 500;
   line-height: 1.15;
-}
-.book img {
-  opacity: 0;
-  transition: opacity 0.45s ease;
-}
-.book img.current {
-  opacity: 1;
-}
-.carouselControls {
-  position: absolute;
-  bottom: 0.85rem;
-  right: 0.85rem;
-  display: flex;
-  gap: 0.25rem;
-  z-index: 1;
-}
-.carouselControls button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  min-height: 44px;
-  border-radius: 0.55rem;
-  background: #fffdf6;
-  border: 1px solid #dfd9c2;
-  color: var(--pine);
-  cursor: pointer;
-}
-.book figcaption {
-  bottom: 4.3rem;
-  max-width: 75%;
 }
 @media (prefers-reduced-motion: reduce) {
   .book img {

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openMaterials } from "./helpers/aula";
 import { handoutPdf } from "./helpers/pdf";
 import { openAccount, grantPilot } from "./helpers/comercial";
 
@@ -14,10 +15,19 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await page.getByRole("button", { name: "Crear espacio" }).click();
   await grantPilot(page, 3);
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
-  await page.getByText("Añadir lector", { exact: true }).click();
+  await expect(page.getByLabel("Alias del lector")).not.toBeVisible();
+  await expect(page.getByLabel("Título del material")).not.toBeVisible();
+  await page
+    .getByRole("link", { name: "Crear el primer lector ficticio" })
+    .click();
+  await expect(page.getByLabel("Alias del lector")).toBeFocused();
   await page.getByLabel("Alias del lector").fill("Colibrí");
   await page.getByLabel(/Este lector es ficticio/).check();
   await page.getByRole("button", { name: "Guardar lector" }).click();
+  await expect(
+    page.getByRole("link", { name: "Próxima lectura de Colibrí" }),
+  ).toHaveAttribute("href", /\/aula\/ruta\?espacio=.+&perfil=.+/);
+  await openMaterials(page);
   await expect(
     page.getByRole("heading", { name: "Preparar una actividad" }),
   ).toBeVisible();

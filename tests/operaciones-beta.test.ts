@@ -49,6 +49,7 @@ test("el comparador exige la revocación exacta de las credenciales estudiantile
     fixture.exec(`
       ALTER TABLE learning_profiles DROP COLUMN synthetic_declared_by;
       ALTER TABLE learning_profiles DROP COLUMN synthetic_declared_at;
+      ALTER TABLE workspaces DROP COLUMN personal;
       INSERT INTO workspaces VALUES('familia','Ficticia','family',0,1);
       INSERT INTO learning_profiles(id,workspace_id,alias,level,entry_hash,entry_until,session_hash,session_until) VALUES
       ('entrada','familia','Entrada','lectura','huella-entrada',88,NULL,77),

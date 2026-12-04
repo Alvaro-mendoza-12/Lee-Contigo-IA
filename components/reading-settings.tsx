@@ -24,6 +24,7 @@ export function ReadingSettings({
   onExpandedChange,
   mostrarNivel,
   onRestart,
+  pageJump,
 }: {
   voice: NarrationVoice;
   onVoiceChange: (voice: NarrationVoice) => void;
@@ -35,6 +36,7 @@ export function ReadingSettings({
   // Solo el lector lo pasa: el creador elige su nivel antes de crear.
   mostrarNivel?: Level;
   onRestart?: () => void;
+  pageJump?: { index: number; total: number; onJump: (page: number) => void };
 }) {
   const [open, setOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -95,6 +97,34 @@ export function ReadingSettings({
           </button>
         </div>
         <div className="reader-settings-options">
+          {pageJump && (
+            <form
+              key={pageJump.index}
+              className="reader-page-jump"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const target = Number(
+                  new FormData(event.currentTarget).get("page"),
+                );
+                close();
+                pageJump.onJump(target);
+              }}
+            >
+              <label>
+                Ir a una página
+                <select name="page" defaultValue={pageJump.index}>
+                  {Array.from({ length: pageJump.total }, (_, index) => (
+                    <option key={index} value={index}>
+                      Página {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="button button-outline">
+                Ir a la página
+              </button>
+            </form>
+          )}
           <VoicePicker value={voice} onChange={onVoiceChange} />
           <label className="book-animation-control">
             <input

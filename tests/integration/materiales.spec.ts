@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { openMaterials } from "./helpers/aula";
 import { openAccount, grantPilot } from "./helpers/comercial";
 
 test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirarlo de una pantalla infantil abierta", async ({
@@ -14,6 +15,7 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
   await expect(page).toHaveURL(/[?&]espacio=/);
   await grantPilot(page, 3);
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
+  await openMaterials(page);
   await page.getByLabel("Material de partida").selectOption("fluidez");
   await page.getByLabel("Título del material").fill(title);
   await page
@@ -35,7 +37,9 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
   await expect(
     material.getByText(/Un camino por donde pasar \(respuesta correcta\)/),
   ).toBeVisible();
-  await page.getByText("Añadir lector", { exact: true }).click();
+  await page
+    .getByRole("link", { name: "Crear el primer lector ficticio" })
+    .click();
   await page.getByLabel("Alias del lector").fill("Tucán");
   await page.getByLabel(/Este lector es ficticio/).check();
   await page.getByRole("button", { name: "Guardar lector" }).click();

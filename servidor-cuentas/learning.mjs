@@ -282,6 +282,7 @@ export function createLearning(db, now, commercial) {
         return {
           role: access.role,
           kind: access.kind,
+          personal: access.personal,
           active: access.active,
           groups,
           profiles,

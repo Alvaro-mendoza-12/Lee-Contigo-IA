@@ -35,10 +35,16 @@ test("el inicio muestra la barra y los candados del nivel 1", async ({
   page,
 }) => {
   await page.goto("/biblioteca");
-  await page.getByText("Mi recorrido de biblioteca", { exact: true }).click();
+  const summary = page.locator("summary");
+  await summary.getByText("Lector Semilla", { exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Mi experiencia de lectura" }),
   ).toContainText("Lector Semilla");
+  const recorrido = page.getByRole("list", { name: "Etapas de lectura" });
+  await expect(recorrido.getByRole("listitem")).toHaveCount(5);
+  await expect(recorrido.locator('[aria-current="step"]')).toContainText(
+    "Lector Semilla",
+  );
   const collections = page.getByRole("group", { name: "Elegir una colección" });
   // barco-de-papel solo está en la estantería del reto: usamos tambor-lluvia.
   await collections
@@ -55,6 +61,10 @@ test("el inicio muestra la barra y los candados del nivel 1", async ({
   ).toHaveAttribute("data-locked", "false");
 
   await guardarXP(page, 60);
+  await summary.getByText("Lector Brote", { exact: true }).click();
+  await expect(recorrido.locator('[aria-current="step"]')).toContainText(
+    "Lector Brote",
+  );
   await collections
     .getByRole("button", { name: "Naturaleza", exact: true })
     .click();

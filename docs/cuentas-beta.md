@@ -103,7 +103,7 @@ sudo -u leecontigo-cuentas env LEECONTIGO_IDENTITY_DB=/var/lib/leecontigo-cuenta
   /usr/bin/node /opt/leecontigo/servidor-cuentas/admin.mjs invite
 ```
 
-- **Alta.** Verifica que el correo pertenece al adulto del piloto y envíale la invitación. En `/cuenta` elegirá crear cuenta, introducirá el mismo correo y su código, declarará ser adulto y elegirá una contraseña de 12 a 128 caracteres. La invitación vence a las 72 horas. Emitir otra para ese correo reemplaza la anterior.
+- **Alta.** Verifica que el correo pertenece al adulto del piloto y envíale la invitación. En `/cuenta` elegirá crear cuenta, introducirá el mismo correo y su código, declarará ser adulto y elegirá una contraseña de 8 a 128 caracteres. La invitación vence a las 72 horas. Emitir otra para ese correo reemplaza la anterior.
 - **Recuperación.** Verifica al titular por el canal registrado. Sustituye `invite` por `recover` en el comando y entrega el código únicamente al adulto. El código vence a los 15 minutos. Al cambiar la contraseña se revocan todas las sesiones y el titular vuelve a iniciar sesión. El operador nunca necesita pedir su contraseña.
 - **Baja.** Tras verificar la petición del titular, sustituye `invite` por `erase --confirm`. La orden elimina de esa base la cuenta del correo indicado, sus sesiones, sus códigos y sus contadores propios. También permite cancelar una invitación pendiente. Los datos guardados en el navegador pueden borrarse desde los ajustes de lectura del dispositivo.
 

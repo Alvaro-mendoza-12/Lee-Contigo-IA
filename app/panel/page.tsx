@@ -17,6 +17,7 @@ type Workspace = {
   id: string;
   name: string;
   kind: "family" | "school";
+  personal?: boolean;
   role: Role;
 };
 type Order = {
@@ -280,7 +281,11 @@ export default async function Panel({
             <div>
               <span>
                 {roles[data.workspace.role]} ·{" "}
-                {data.workspace.kind === "family" ? "Familia" : "Colegio"}
+                {data.workspace.kind === "school"
+                  ? "Institución educativa"
+                  : data.workspace.personal
+                    ? "Personal"
+                    : "Familia"}
               </span>
               <h2>{data.workspace.name}</h2>
               {data.license.source === "starter" && (

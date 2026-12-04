@@ -34,8 +34,8 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     [...password].length > 128
   )
     return "Revisa el correo y la contraseña.";
-  if (mode !== "login" && [...password].length < 12)
-    return "Usa una contraseña de al menos 12 caracteres.";
+  if ([...password].length < 8)
+    return "Usa una contraseña de al menos 8 caracteres.";
   if (mode === "register" && data.get("adult") !== "yes")
     return "Confirma que eres mayor de edad para crear tu cuenta.";
   const code = data.get("code");
@@ -45,10 +45,12 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     institutionType = data.get("institutionType");
   if (
     direct &&
-    (!["family", "school"].includes(String(kind)) ||
-      typeof workspaceName !== "string" ||
-      !workspaceName.trim() ||
-      workspaceName.trim().length > 80 ||
+    (!["personal", "family", "school"].includes(String(kind)) ||
+      (kind === "personal"
+        ? workspaceName !== null || institutionType !== null
+        : typeof workspaceName !== "string" ||
+          !workspaceName.trim() ||
+          workspaceName.trim().length > 80) ||
       (kind === "school" &&
         !["school", "academy", "organization"].includes(
           String(institutionType),
@@ -65,7 +67,7 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
             ...credentials,
             adult: true,
             kind,
-            workspaceName,
+            ...(kind === "personal" ? {} : { workspaceName }),
             ...(kind === "school" ? { institutionType } : {}),
           }
         : { ...credentials, inviteCode: code, adult: true }

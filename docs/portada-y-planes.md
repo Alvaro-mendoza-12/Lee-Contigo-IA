@@ -2,7 +2,7 @@
 
 ## Portada y acceso
 
-«¿Qué leer después?» es la primera página. El carrusel usa ilustraciones de LeeContigo y una escena nueva de dos niños leyendo. Avanza cada dos segundos y tiene pausa y navegación manual. La preferencia de movimiento reducido detiene la reproducción automática. Los planes, las ventajas para familias y colegios y las escenas de demostración comercial están accesibles en la portada.
+«¿Qué leer después?» abre con la maceta de *La semilla viajera*. La portada y la presentación comparten cinco ilustraciones que cambian cada dos segundos cuando la siguiente está lista. Tocar la ilustración permite pausar y reanudar el pase. Con teclado, el foco muestra esa misma acción y se activa con Intro o Espacio. La página respeta el movimiento reducido y suspende la rotación en pestañas ocultas. «Comenzar» abre el acceso, y debajo están las opciones para familias y colegios y los doce momentos de la demostración.
 
 Las lecturas completas, la práctica y las herramientas consultan la sesión en el servidor. Una persona adulta puede crear su cuenta familiar o institucional y obtiene un espacio propio. Incorporar adultos a un espacio existente requiere una invitación y confirmar el buzón. Los estudiantes usan un código temporal y no necesitan correo. Los expedientes del piloto siguen siendo ficticios.
 
