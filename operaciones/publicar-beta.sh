@@ -13,7 +13,9 @@ priorweb="leecontigo-web-anterior-${sha:0:12}"; priorsvc="leecontigo-cuentas-ant
 image="node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f"
 exec 9>"$root/.deploy.lock"; flock -w 180 9
 [[ "$(sha256sum "$archive" | cut -d' ' -f1)" == "$expected" ]]
-[[ "$(docker inspect -f '{{.Config.Image}}' "$web")" == "$image" && "$(docker inspect -f '{{.Config.Image}}' "$service")" == "$image" ]]
+image_id=$(docker image inspect -f '{{.Id}}' "$image")
+[[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]]
+[[ "$(docker inspect -f '{{.Image}}' "$web")" == "$image_id" && "$(docker inspect -f '{{.Image}}' "$service")" == "$image_id" ]]
 [[ "$(id -u):$(id -g)" == '1000:1000' ]]
 [[ ! -e "$release" && ! -e "$newdata" ]]
 for name in "$priorweb" "$priorsvc"; do if docker inspect "$name" >/dev/null 2>&1; then exit 3; fi; done

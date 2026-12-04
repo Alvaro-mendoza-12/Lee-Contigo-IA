@@ -15,6 +15,8 @@ Se usaron dos cuentas adultas de prueba con alias controlados por el titular del
 
 Se corrigió el texto sobre la vigencia del código de espacio, que puede caducar antes de 72 horas si termina el acceso del colegio. El panel muestra **Enviar invitación por correo** cuando el servidor ofrece entrega automática y **Preparar invitación** cuando prepara un código para entrega manual.
 
+La primera publicación se detuvo antes de migrar la base porque el contenedor de cuentas usaba el identificador de la imagen aprobada como referencia. El control de despliegue ahora compara el identificador inmutable de ambos contenedores con el de la imagen aprobada.
+
 ## Cambios y pruebas reproducibles
 
 | Área | Cambio y comprobación |
