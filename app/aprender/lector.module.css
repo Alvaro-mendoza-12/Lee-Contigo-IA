@@ -183,3 +183,43 @@
   padding-top: 0.6rem;
   font-weight: 750;
 }
+.workshop {
+  display: grid;
+  gap: 0.65rem;
+  padding: clamp(1rem, 3vw, 1.55rem);
+  margin-bottom: 1rem;
+  color: var(--ink);
+  background: var(--sage);
+  border: 1px solid #c8dacf;
+  border-radius: 1rem;
+}
+
+.workshop h2,
+.workshop ul {
+  margin: 0;
+}
+
+.workshop ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.workshop a {
+  display: grid;
+  height: 100%;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #c8dacf;
+  border-radius: 0.7rem;
+  background: #fff;
+  color: var(--forest);
+  text-decoration: none;
+}
+
+.workshop a span {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}

@@ -16,6 +16,14 @@ export const stages = {
   },
 } as const;
 export type Stage = keyof typeof stages;
+export type WorkshopVariant = "primera" | "nuevo";
+export type WorkshopAssignment = {
+  id: string;
+  stage: Stage;
+  variant: WorkshopVariant;
+  assignedAt: number;
+  completedAt: number | null;
+};
 export type ReaderParentConsent = {
   version: string;
   acceptedAt: number;
@@ -110,6 +118,7 @@ export type ChildWork = {
   alias: string;
   level: Stage;
   tasks: ChildTask[];
+  workshopAssignments?: WorkshopAssignment[];
   activity:
     | (ChildTask & {
         passage: string;

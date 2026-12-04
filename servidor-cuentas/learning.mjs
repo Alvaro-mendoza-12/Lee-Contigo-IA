@@ -14,6 +14,13 @@ import {
   initializeParentConsent,
 } from "./parent-consent.mjs";
 import { initializeSchoolConsent } from "./school-consent.mjs";
+import {
+  assignWorkshop,
+  initializeWorkshopAssignments,
+  workshopAssignment,
+  workshopAssignments,
+  workshopGroupProgress,
+} from "./workshop-assignments.mjs";
 
 export function migrateLearningLibrary(db) {
   const columns = db
@@ -68,6 +75,7 @@ export function initializeLearning(db) {
   initializeParentConsent(db);
   initializeSchoolConsent(db);
   initializePathway(db);
+  initializeWorkshopAssignments(db);
 }
 
 function fail(status, key) {
@@ -295,6 +303,11 @@ export function createLearning(
             };
           },
         );
+      function allowsProcessing(profile) {
+        return profile.parentConsent || profile.schoolReader
+          ? Boolean(profile.processingAllowed)
+          : profile.syntheticDeclaredAt !== null;
+      }
       function requireProcessing(profile) {
         if (profile.parentConsent || profile.schoolReader) {
           if (!profile.processingAllowed) fail(403, "processing_blocked");
@@ -398,7 +411,7 @@ export function createLearning(
           operation === "weekly-save"
         )
           requireProcessing(profile);
-        return weeklyReading(
+        const report = weeklyReading(
           db,
           now(),
           operation,
@@ -406,6 +419,52 @@ export function createLearning(
           access.active,
           input,
         );
+        if (operation === "weekly-save") return report;
+        const group = groups.find(({ id }) => id === profile.groupId);
+        const readers = group && profiles.filter((reader) =>
+          reader.groupId === group.id && !reader.archived && allowsProcessing(reader),
+        );
+        return {
+          ...report,
+          workshopAssignments: allowsProcessing(profile)
+            ? workshopAssignments(db, profile.id)
+            : [],
+          workshopGroup: group && readers && access.active
+            ? {
+                id: group.id,
+                name: group.name,
+                progress: workshopGroupProgress(db, readers),
+              }
+            : null,
+        };
+      }
+      if (operation === "workshop-assign") {
+        const profile = getProfile();
+        requireProcessing(profile);
+        if (!access.active || profile.archived) fail(403, "read_only");
+        if (
+          !["primera", "nuevo"].includes(input.variant) ||
+          !["profile", "group"].includes(input.target)
+        )
+          fail(400, "invalid_input");
+        if (profile.level !== level(input.stage))
+          fail(409, "workshop_scope_changed");
+        let targets = [profile];
+        if (input.target === "group") {
+          if (!school || !profile.groupId) fail(403, "forbidden");
+          if (profile.groupId !== input.groupId)
+            fail(409, "workshop_scope_changed");
+          ownGroup(profile.groupId);
+          targets = profiles.filter((reader) =>
+            reader.groupId === profile.groupId && !reader.archived && allowsProcessing(reader),
+          );
+        }
+        const at = now();
+        const assigned = assignWorkshop(
+          db, targets, profile.level, input.variant, at, randomUUID,
+        );
+        reserveAssignments(db, ws, access.kind, access, at, assigned);
+        return { assigned };
       }
       const materialForAdult = () => {
         const item = db
@@ -865,6 +924,14 @@ export function createLearning(
         );
         return { studentToken };
       }
+      if (operation === "workshop-open" || operation === "workshop-complete") {
+        const assignment = workshopAssignment(
+          db, profile.id, text(input.assignmentId, 64),
+          operation === "workshop-complete" ? now() : undefined,
+        );
+        if (!assignment) fail(404, "not_found");
+        return assignment;
+      }
       if (operation === "submit") {
         if (
           !Number.isInteger(input.choice) ||
@@ -899,6 +966,7 @@ export function createLearning(
         profile.workspace_id,
       );
       const at = now();
+      const workshops = workshopAssignments(db, profile.id);
       const week = readingWeek(at);
       const weekGoal =
         studentWeekGoal.get(week.start, at, profile.id, week.id) ?? null;
@@ -908,6 +976,7 @@ export function createLearning(
           profile.alias,
           profile.level,
           weekGoal,
+          workshops,
           rows.map(({ id, attempts, understood, completedAt }) => [
             id,
             attempts,
@@ -949,6 +1018,7 @@ export function createLearning(
         level: profile.level,
         scope: hash("leecontigo/library/" + profile.id),
         weekGoal,
+        workshopAssignments: workshops,
         tasks,
         revision,
         activity: detail

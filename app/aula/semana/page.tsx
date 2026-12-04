@@ -14,7 +14,8 @@ import {
   type Support,
 } from "@/lib/weekly-plan";
 import { stages } from "@/lib/learning";
-import { WeeklyForm } from "./forms";
+import { workshopLesson } from "@/lib/literacy-workshop";
+import { WeeklyForm, WorkshopAssignmentForm } from "./forms";
 import styles from "../learning.module.css";
 import reportStyles from "./semana.module.css";
 
@@ -92,8 +93,8 @@ export default async function WeekPage({
             : ""}
         </p>
         <p>
-          El historial cuenta las actividades asignadas en el aula. Puedes
-          registrar por separado lo que observaron al conversar.
+          Esta meta cuenta las lecturas con una pregunta. Las prácticas del
+          taller y tus observaciones aparecen más abajo.
         </p>
         {report.editable && (
           <details className={styles.disclosure}>
@@ -163,6 +164,66 @@ export default async function WeekPage({
           </details>
         )}
       </section>
+      {report.workshopAssignments && (
+        <section className={styles.card} aria-labelledby="practicas-taller">
+          <h2 id="practicas-taller">Prácticas del taller</h2>
+          <p>
+            El lector encuentra la práctica en Mis lecturas y marca cuándo la
+            termina. Usa las observaciones de abajo para registrar cómo le fue.
+          </p>
+          {report.workshopAssignments.length ? (
+            <ul className={reportStyles.assignments}>
+              {report.workshopAssignments.map(
+                ({ id, stage, variant, completedAt }) => (
+                  <li key={id}>
+                    <strong>{workshopLesson(stage, variant).title}</strong>
+                    <span>
+                      {completedAt === null
+                        ? "Pendiente"
+                        : "Marcada como terminada"}
+                    </span>
+                  </li>
+                ),
+              )}
+            </ul>
+          ) : (
+            <p>Este lector aún no tiene prácticas del taller asignadas.</p>
+          )}
+          {!!report.workshopGroup?.progress.length && (
+            <details className={styles.disclosure}>
+              <summary>Avance del grupo {report.workshopGroup.name}</summary>
+              <ul className={reportStyles.assignments}>
+                {report.workshopGroup.progress.map(
+                  ({ stage, variant, assigned, completed }) => (
+                    <li key={stage + variant}>
+                      <strong>{workshopLesson(stage, variant).title}</strong>
+                      <span>
+                        {completed} de {assigned} marcaron la práctica como
+                        terminada
+                      </span>
+                    </li>
+                  ),
+                )}
+              </ul>
+            </details>
+          )}
+          {report.editable && (
+            <details className={styles.disclosure}>
+              <summary>Asignar una práctica del taller</summary>
+              <WorkshopAssignmentForm
+                workspaceId={espacio}
+                profileId={perfil}
+                level={report.level}
+                titles={{
+                  primera: workshopLesson(report.level, "primera").title,
+                  nuevo: workshopLesson(report.level, "nuevo").title,
+                }}
+                group={report.workshopGroup}
+              />
+            </details>
+          )}
+        </section>
+      )}
       <section
         id="observaciones-del-taller"
         className={styles.card}

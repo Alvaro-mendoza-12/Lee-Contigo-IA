@@ -13,6 +13,8 @@ import {
   initializeWorkspaces,
 } from "../servidor-cuentas/workspaces.mjs";
 import { readingWeek } from "../servidor-cuentas/weekly-reading.mjs";
+import type { WorkshopAssignment } from "../lib/learning.ts";
+import type { WeeklyReport } from "../lib/weekly-plan.ts";
 
 function fixture(t: TestContext, initialTime = Date.now()) {
   const db = new DatabaseSync(":memory:");
@@ -79,6 +81,8 @@ function fixture(t: TestContext, initialTime = Date.now()) {
       materialId: string;
       materials: { id: string; title: string }[];
       material: { passage: string };
+      workshopAssignments: WorkshopAssignment[];
+      workshopGroup: WeeklyReport["workshopGroup"];
     };
   }
   function child(
@@ -90,6 +94,8 @@ function fixture(t: TestContext, initialTime = Date.now()) {
       studentToken: string;
       revision: string;
       tasks: { id: string; title: string }[];
+      workshopAssignments: WorkshopAssignment[];
+      completedAt: number | null;
       activity: {
         id: string;
         attempts: number;
@@ -110,6 +116,51 @@ function fixture(t: TestContext, initialTime = Date.now()) {
     },
   };
 }
+
+test("el docente asigna a su grupo, y solo el lector correspondiente puede marcar la práctica", (t) => {
+  const { db, adult, child, advance } = fixture(t);
+  const groupId = adult("titular", "colegio", "group", {
+    name: "Taller Norte", course: "Lectura", responsible: "uno",
+  }).id;
+  const profileId = adult("titular", "colegio", "profile", { alias: "Ceibo", level: "fluidez", groupId }).id;
+  const second = adult("titular", "colegio", "profile", { alias: "Nube", level: "inicial", groupId }).id;
+  const entry = (id: string) => child(adult("uno", "colegio", "entry", { profileId: id }).code, "enter").studentToken;
+  const token = entry(profileId);
+  const other = entry(second);
+  const before = child(token, "student-work", { checkOnly: true }).revision;
+  const input = { profileId, variant: "nuevo", target: "group", stage: "fluidez", groupId };
+  const assign = (variant: string) => adult("uno", "colegio", "workshop-assign", { ...input, variant });
+  assert.throws(() => adult("dos", "colegio", "workshop-assign", input), /not_found/);
+  assert.throws(() => adult("uno", "colegio", "workshop-assign", { ...input, stage: "inicial" }), /workshop_scope_changed/);
+  assert.throws(() => adult("uno", "colegio", "workshop-assign", { ...input, groupId: "anterior" }), /workshop_scope_changed/);
+  assert.throws(() => assign("inventado"), /invalid_input/);
+  assert.equal(assign("nuevo").assigned, 2);
+  const work = child(token, "student-work");
+  const [activity] = work.workshopAssignments;
+  assert.equal(activity.stage, "fluidez");
+  assert.equal(activity.variant, "nuevo");
+  assert.notEqual(work.revision, before);
+  assert.equal(child(other, "student-work").workshopAssignments[0].stage, "fluidez");
+  const ref = { assignmentId: activity.id };
+  assert.throws(() => child(other, "workshop-open", ref), /not_found/);
+  assert.throws(() => child(other, "workshop-complete", ref), /not_found/);
+  assert.equal(child(token, "workshop-open", ref).completedAt, null);
+  const finish = child(token, "workshop-complete", ref).completedAt;
+  assert.equal(typeof finish, "number");
+  advance(6000);
+  assert.equal(child(token, "workshop-complete", ref).completedAt, finish);
+  assert.equal(assign("nuevo").assigned, 0);
+  assert.notEqual(child(token, "student-work", { checkOnly: true }).revision, work.revision);
+  const report = adult("uno", "colegio", "weekly-report", { profileId });
+  assert.equal(report.workshopAssignments[0].completedAt, finish);
+  assert.deepEqual(report.workshopGroup?.progress.map(row => ({ ...row })), [
+    { stage: "fluidez", variant: "nuevo", assigned: 2, completed: 1 },
+  ]);
+  assert.throws(() => adult("dos", "colegio", "weekly-report", { profileId }), /not_found/);
+  db.exec("UPDATE weekly_workspace_usage SET assigned=149 WHERE workspace_id='colegio'");
+  assert.throws(() => assign("primera"), /assignment_quota/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM workshop_assignments").get()?.n, 2);
+});
 
 test("cada docente registra y consulta las observaciones del taller solo en su grupo", (t) => {
   const at = Date.parse("2026-12-04T16:00:00Z");

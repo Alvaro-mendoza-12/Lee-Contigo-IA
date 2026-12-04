@@ -41,6 +41,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE workshop_assignments;
       DROP TABLE reading_week_observations;
       CREATE TABLE reading_week_observations (
         profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
@@ -65,7 +66,8 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   openAccounts(migrated).close();
   const latest = new DatabaseSync(migrated);
   try {
-    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 12);
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 13);
+    assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
     const rows = () => latest
       .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
       .all().map(({ skill, support }) => ({ skill, support }));
@@ -80,14 +82,19 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
         windowsHide: true, stdio: "pipe", timeout: 10000,
       });
       assert.doesNotThrow(check);
+      latest.exec("INSERT INTO workshop_assignments VALUES ('taller','p','fluidez','nuevo',1,NULL)");
+      assert.throws(check);
+      latest.exec("DELETE FROM workshop_assignments");
       latest.exec("UPDATE reading_week_observations SET support='en_proceso' WHERE skill='vocabulario'");
       assert.throws(check);
       latest.exec("UPDATE reading_week_observations SET support='juntos' WHERE skill='vocabulario'");
     }
     latest.exec("PRAGMA foreign_keys=ON; INSERT INTO reading_week_observations VALUES ('p','2026-12-07','escritura','en_proceso')");
+    latest.exec("INSERT INTO workshop_assignments VALUES ('taller','p','fluidez','nuevo',1,NULL)");
     assert.deepEqual(rows()[2], { skill: "escritura", support: "en_proceso" });
     latest.exec("DELETE FROM learning_profiles WHERE id='p'");
     assert.deepEqual(rows(), []);
+    assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
   } finally {
     latest.close();
   }

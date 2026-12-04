@@ -7,6 +7,7 @@ import { StudentCodeForm, StudentForm } from "./student-form";
 import { LiveLibrary } from "./live-library";
 import { ReaderTrail } from "./trail";
 import { stages, type ChildWork } from "@/lib/learning";
+import { workshopLesson } from "@/lib/literacy-workshop";
 import styles from "../aula/learning.module.css";
 export const metadata = {
   title: "Mis lecturas",
@@ -106,6 +107,40 @@ export default async function LearningRoom({
             key={work.scope + work.revision}
             revision={work.revision}
           >
+            {!!work.workshopAssignments?.length && (
+              <section
+                className={readerStyles.workshop}
+                aria-labelledby="practicas-para-mi"
+              >
+                <h2 id="practicas-para-mi">Mi taller de lectura</h2>
+                <ul>
+                  {[...work.workshopAssignments]
+                    .sort(
+                      (a, b) =>
+                        Number(a.completedAt !== null) -
+                        Number(b.completedAt !== null),
+                    )
+                    .map(({ id, stage, variant, completedAt }) => (
+                      <li key={id}>
+                        <Link
+                          href={
+                            "/taller-lectura?tarea=" + encodeURIComponent(id)
+                          }
+                        >
+                          <strong>
+                            {workshopLesson(stage, variant).title}
+                          </strong>
+                          <span>
+                            {completedAt === null
+                              ? "Abrir práctica"
+                              : "Terminada · Volver a practicar"}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              </section>
+            )}
             <ReaderTrail
               alias={work.alias}
               scope={work.scope}

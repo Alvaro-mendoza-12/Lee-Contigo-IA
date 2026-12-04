@@ -1,13 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowRight, Lightbulb, PencilLine } from "lucide-react";
 import type { literacyWorkshop } from "@/lib/literacy-workshop";
+import type { WorkshopAssignment } from "@/lib/learning";
+import { finishWorkshop } from "./actions";
 import styles from "./workshop.module.css";
 
 type Lesson = (typeof literacyWorkshop)[keyof typeof literacyWorkshop];
 
-export function Workshop({ lesson }: { lesson: Lesson }) {
+export function Workshop({
+  lesson,
+  assignment,
+}: {
+  lesson: Lesson;
+  assignment?: WorkshopAssignment;
+}) {
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
   const [missed, setMissed] = useState<number | null>(null);
@@ -148,9 +157,35 @@ export function Workshop({ lesson }: { lesson: Lesson }) {
               <summary>Ver un ejemplo</summary>
               <p>{lesson.writing.example}</p>
             </details>
+            {assignment && <WorkshopFinish assignment={assignment} />}
           </>
         )}
       </section>
     </div>
+  );
+}
+
+function WorkshopFinish({ assignment }: { assignment: WorkshopAssignment }) {
+  const [error, submit, pending] = useActionState(
+    finishWorkshop.bind(null, assignment.id),
+    "",
+  );
+  if (assignment.completedAt !== null) {
+    return (
+      <div className={styles.feedback}>
+        <p role="status">
+          Práctica terminada. Tu acompañante ya puede ver tu avance.
+        </p>
+        <Link href="/aprender">Volver a mis lecturas</Link>
+      </div>
+    );
+  }
+  return (
+    <form action={submit} className={styles.actions}>
+      <button type="submit" className="button" disabled={pending}>
+        {pending ? "Guardando…" : "Terminar práctica"}
+      </button>
+      {error && <p role="status">{error}</p>}
+    </form>
   );
 }

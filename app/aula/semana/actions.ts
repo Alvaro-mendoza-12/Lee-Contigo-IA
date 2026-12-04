@@ -6,6 +6,51 @@ import {
   sameWorkspaceOrigin,
 } from "@/lib/workspace-client";
 
+export async function assignWorkshopPractice(
+  _previous: string,
+  form: FormData,
+): Promise<string> {
+  if (!(await sameWorkspaceOrigin()))
+    return "Vuelve a abrir el plan desde tu cuenta.";
+  const variant = form.get("variant");
+  const target = form.get("target");
+  if (
+    (variant !== "primera" && variant !== "nuevo") ||
+    (target !== "profile" && target !== "group")
+  )
+    return "Elige un texto y a quién quieres asignarlo.";
+  const response = await adultServiceRequest("learning", {
+    operation: "workshop-assign",
+    input: {
+      workspaceId: form.get("workspaceId"),
+      profileId: form.get("profileId"),
+      variant,
+      target,
+      stage: form.get("stage"),
+      ...(target === "group" && { groupId: form.get("groupId") }),
+    },
+  });
+  if (response.status === 401)
+    return "Tu sesión terminó. Vuelve a entrar con tu cuenta adulta.";
+  if (response.status === 403 || response.status === 404)
+    return "Este lector o grupo no admite cambios con tu acceso actual.";
+  if (response.status === 409) {
+    const result = await response.json().catch(() => null);
+    return result?.error === "assignment_quota"
+      ? "Tu espacio alcanzó el límite semanal de asignaciones."
+      : "Cambió la etapa o el grupo del lector. Recarga el plan para volver a elegir.";
+  }
+  if (!response.ok)
+    return "No pudimos asignar la práctica. Inténtalo de nuevo.";
+  const { assigned } = await response.json();
+  revalidatePath("/aula/semana");
+  revalidatePath("/aprender");
+  if (assigned === 0) return "La práctica ya estaba asignada.";
+  return assigned === 1
+    ? "Práctica asignada a un lector."
+    : `Práctica asignada a ${assigned} lectores.`;
+}
+
 export async function saveWeek(
   _previous: string,
   form: FormData,

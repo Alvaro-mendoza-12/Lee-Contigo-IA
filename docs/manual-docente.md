@@ -20,6 +20,8 @@ El resumen del grupo muestra cuántas actividades se han terminado. En el perfil
 
 ### Observar escritura, ortografía y resolución de problemas
 
+En **Plan y avance semanal**, abre **Asignar una práctica del taller**. Elige el texto y asígnalo a este lector o al grupo. El enlace aparecerá en **Mis lecturas**. En **Prácticas del taller** puedes ver quién marcó la actividad como terminada y consultar el resumen del grupo por texto. Si se incorpora alguien al grupo, vuelve a asignarla. LeeContigo mantiene el avance registrado y cuenta solo las asignaciones nuevas en el límite semanal.
+
 1. En **Plan y avance semanal**, abre el taller de la etapa del lector. Observa cómo explica su respuesta, revisa una palabra o representa el problema antes de calcular.
 2. En la tarjeta de la habilidad, pulsa **Registrar esta semana**. Guarda si sigue practicando, si lo hizo con ayuda o si lo hizo por su cuenta. Puedes corregir la selección durante esa semana. Deja **Sin observación** si faltó tiempo para observar la habilidad.
 3. En otra sesión, usa **Prueba con otro texto**. Compara la observación anterior con la más reciente y elige qué apoyo repetir o retirar. Puedes revisar las observaciones junto con la familia, usando el canal de tu colegio. [Protocolo pedagógico](piloto-pedagogico.md)

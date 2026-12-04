@@ -1,4 +1,4 @@
-import type { Stage } from "./learning";
+import type { Stage, WorkshopAssignment, WorkshopVariant } from "./learning";
 
 export const weeklySkills = {
   sonidos: {
@@ -79,6 +79,12 @@ export type WeeklyReport = {
   level: Stage;
   editable: boolean;
   weeks: ReadingWeek[];
+  workshopAssignments?: WorkshopAssignment[];
+  workshopGroup?: {
+    id: string;
+    name: string;
+    progress: { stage: Stage; variant: WorkshopVariant; assigned: number; completed: number }[];
+  } | null;
 };
 const stageSkill: Record<Stage, Skill> = {
   inicial: "sonidos",

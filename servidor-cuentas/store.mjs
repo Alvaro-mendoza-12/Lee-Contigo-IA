@@ -32,6 +32,7 @@ import {
 } from "./self-registration.mjs";
 import { initializePathway } from "./pathway.mjs";
 import { migrateWeeklyObservations } from "./weekly-reading.mjs";
+import { initializeWorkshopAssignments } from "./workshop-assignments.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
 import { createProviderQuota } from "./provider-quota.mjs";
 import { registrationPolicies } from "./registration-policies.mjs";
@@ -90,10 +91,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 12) return;
+    if (marker === appId && version === 13) return;
+    function upgradeWorkshopAssignments() {
+      initializeWorkshopAssignments(db);
+      db.exec("PRAGMA user_version = 13");
+    }
+    if (marker === appId && version === 12) return upgradeWorkshopAssignments();
     function upgradeWeeklyObservations() {
       migrateWeeklyObservations(db);
-      db.exec("PRAGMA user_version = 12");
+      upgradeWorkshopAssignments();
     }
     if (marker === appId && version === 11) return upgradeWeeklyObservations();
     function upgradeSchoolConsent() {
@@ -621,6 +627,8 @@ export function openAccounts(
         "enter",
         "student-session",
         "student-work",
+        "workshop-open",
+        "workshop-complete",
         "submit",
         "student-logout",
       ];

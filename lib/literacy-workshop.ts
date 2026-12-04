@@ -1,4 +1,8 @@
-import type { Stage } from "./learning";
+import type { Stage, WorkshopVariant } from "./learning";
+
+export function workshopLesson(stage: Stage, variant: WorkshopVariant) {
+  return (variant === "nuevo" ? workshopTransfer : literacyWorkshop)[stage];
+}
 
 export type WorkshopQuestion = {
   skill: string;
