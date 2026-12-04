@@ -3,6 +3,7 @@ artifacts
 output
 .playwright-cli
 tests
+playwright*.config.ts
 test-results
 playwright-report
 servidor-cuentas/*.sqlite*
