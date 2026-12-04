@@ -35,7 +35,7 @@ for file in package-lock.json next.config.ts servidor-cuentas/server.mjs operaci
 docker run --rm --name "leecontigo-build-${sha:0:12}" --user 1000:1000 --read-only --security-opt no-new-privileges --cap-drop ALL --pids-limit 450 --cpus 2 --memory 3500m --tmpfs /tmp:rw,nosuid,nodev,size=780m \
   -e HOME=/tmp -e NEXT_TELEMETRY_DISABLED=1 -e NEXT_TURBOPACK_USE_SYSTEM_TLS_CERTS=1 -v "$release:/app:rw" -w /app "$image" sh -ec 'npm ci --include=dev --no-audit --no-fund && npm run build'
 printf '%s\n' "$sha" > "$release/RELEASE_COMMIT"
-test -s "$release/.next/BUILD_ID"; mkdir -p "$release/.next/cache"
+test -s "$release/.next/BUILD_ID"; test -f "$release/node_modules/nodemailer/package.json"; mkdir -p "$release/.next/cache"
 lab=$(mktemp -d "$ops/.release-XXXXXXXX")
 backup="$release/operaciones/respaldo.mjs"; compare="$release/operaciones/comparar-bases.py"
 cert="$ops/claves/recuperacion.pem"; key="$ops/claves/recuperacion.key"
@@ -94,7 +94,8 @@ if [[ "$mode" == completo ]]; then
   initial=$(snapshot "$newdata"); restore "$initial" "$lab/base-vuelta"
   started_new_svc=1
   docker run -d --name "$service" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 \
-    --env-file "$root/service.env" -v "$release/servidor-cuentas:/app:ro" -v "$newdata:/data:rw" "$image" node /app/server.mjs >/dev/null
+    --env-file "$root/service.env" -v "$release/servidor-cuentas:/app:ro" -v "$release/node_modules/nodemailer:/node_modules/nodemailer:ro" \
+    -v "$newdata:/data:rw" "$image" node /app/server.mjs >/dev/null
 fi
 docker run -d --name "$web" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1.5 --memory 1g --pids-limit 160 --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --env-file "$root/web.env" -e LEECONTIGO_RELEASE_COMMIT="$sha" -v "$release:/app:ro" -v "$release/.next/cache:/app/.next/cache:rw" -w /app "$image" node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4239 >/dev/null

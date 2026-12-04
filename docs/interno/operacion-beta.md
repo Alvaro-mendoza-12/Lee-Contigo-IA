@@ -11,6 +11,8 @@ El panel web `/operacion` presenta agregados a las cuentas adultas expresamente 
 3. Para un incidente de acceso, suspende solo el espacio afectado cuando corresponda. Para corregir una cuenta o tramitar una baja, sigue el procedimiento de privacidad, documenta quién lo autorizó y conserva aparte la constancia de cambios que deban reaplicarse al restaurar. Los procedimientos de prueba emplean cuentas y alumnos ficticios. [Derechos y tratamiento de datos](../privacidad-empresarial.md)
 4. Revisa cada jornada la salud, la última copia y las incidencias sin atender. Al entregar el turno informa del último commit verificado, hora de la copia, resultado del simulacro y responsable de las incidencias abiertas. La beta opera con licencias piloto gratuitas. La autorización de pagos es una decisión separada del despliegue.
 
+[Preparar el correo automático](correo-transaccional.md) · [Instalar la custodia cifrada externa](custodia-externa.md)
+
 ## Supervisión, soporte e incidentes
 
 La instalación Linux usa Docker, SQLite, Node 22.23+ con `node:sqlite.backup`, OpenSSL 3, Python 3.12+ y systemd de usuario con persistencia tras cerrar sesión. Los dos servicios de aplicación y el puente escuchan en loopback. El nodo Tailscale dedicado publica únicamente el puente autorizado. Vercel autentica sus funciones de producción con OIDC y el secreto de cuentas permanece en el host. [Contrato y revocación del puente](../puente-vercel.md)

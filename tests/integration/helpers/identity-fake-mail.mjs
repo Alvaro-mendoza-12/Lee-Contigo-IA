@@ -13,6 +13,8 @@ if (
 )
   throw new Error("El buzón ficticio requiere la base y el puerto de pruebas.");
 
+const rejectedVerificationRecipients = new Set();
+
 const deliver = Object.assign(
   async () => {
     throw new Error("Este buzón de pruebas solo acepta avisos de cuenta.");
@@ -23,11 +25,17 @@ const deliver = Object.assign(
         throw new Error(
           "El buzón de pruebas solo acepta direcciones ficticias.",
         );
+      const rejected =
+        purpose === "verify" &&
+        to.startsWith("fallo-verificacion-") &&
+        !rejectedVerificationRecipients.has(to);
+      if (rejected) rejectedVerificationRecipients.add(to);
       await appendFile(
         database + ".mail",
-        JSON.stringify({ to, purpose, code }) + "\n",
+        JSON.stringify({ to, purpose, code, delivered: !rejected }) + "\n",
         { mode: 0o600 },
       );
+      if (rejected) throw new Error("Fallo de entrega simulado.");
     },
   },
 );

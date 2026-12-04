@@ -26,6 +26,7 @@ import {
   restoreBackup,
   archivePattern,
 } from "../operaciones/respaldo.mjs";
+import { mountIdentity } from "../operaciones/custodia.mjs";
 import { inspectBeta } from "../operaciones/salud.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { identityServer } from "../servidor-cuentas/server.mjs";
@@ -188,6 +189,25 @@ const openssl =
       ].find(existsSync) ?? "openssl")
     : "openssl";
 
+test("la custodia reconoce solo el montaje exacto y conserva su identidad tras remontarlo", () => {
+  const folder = "/mnt/copia externa";
+  const rootMount = "15 10 8:0 / / rw - ext4 /dev/root rw";
+  const externalMount = String.raw`31 15 0:50 / /mnt/copia\040externa rw - nfs4 respaldo:/copias rw`;
+  const fdinfo = "pos:\t0\nflags:\t0100000\nmnt_id:\t31\n";
+  const identity = (mount: string) => mountIdentity(folder, fdinfo, `${rootMount}\n${mount}`, 1n, 2n);
+  const approved = identity(externalMount);
+  assert.match(approved, /^[a-f0-9]{64}$/);
+  assert.equal(
+    mountIdentity(folder, fdinfo.replace("31", "99"), externalMount.replace("31", "99"), 3n, 4n),
+    approved,
+  );
+  assert.notEqual(identity(externalMount.replace("respaldo:/copias", "otro:/copias")), approved);
+  assert.notEqual(identity(externalMount.replace("0:50 / ", "0:50 /otro ")), approved);
+  assert.throws(() => identity(""), /montaje_de_custodia_invalido/);
+  assert.throws(() => mountIdentity(folder, fdinfo, `${rootMount}\n${externalMount}`, 1n, 1n), /montaje_de_custodia_invalido/);
+  assert.throws(() => mountIdentity(folder, fdinfo.replace("31", "15"), `${rootMount}\n${externalMount}`, 1n, 2n), /montaje_de_custodia_invalido/);
+});
+
 test("snapshot WAL cifrado, custodia verificada y restauración aislada", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "lectura-copia-"));
   const cleanup: { close?: () => void } = {};
@@ -286,6 +306,38 @@ test("snapshot WAL cifrado, custodia verificada y restauración aislada", async 
   assert.equal(cli.status, 0, cli.stderr);
   assert.deepEqual(JSON.parse(cli.stdout), { ...expected, status: "ya_presente" });
 
+  const detached = join(dir, "montaje_ausente");
+  const external = join(dir, "custodia_ficticia");
+  await Promise.all([mkdir(detached), mkdir(external)]);
+  const runner = fileURLToPath(new URL("../operaciones/custodia.mjs", import.meta.url));
+  const prepare = spawnSync(process.execPath, [runner, "preparar", copies, detached], {
+    encoding: "utf8",
+  });
+  assert.equal(prepare.status, 1, prepare.stderr);
+  assert.match(prepare.stderr, /punto de montaje distinto/);
+  const config = join(dir, "destino.json");
+  await writeFile(config, JSON.stringify({ version: 1, directory: detached, identity: "a".repeat(64) }));
+  const refused = spawnSync(process.execPath, [runner, "ejecutar", copies, config], {
+    encoding: "utf8",
+  });
+  assert.equal(refused.status, 1, refused.stderr);
+  assert.match(refused.stderr, /punto de montaje distinto/);
+  assert.deepEqual(await readdir(detached), []);
+
+  const moduleUrl = new URL("../operaciones/respaldo.mjs", import.meta.url).href;
+  const relative = spawnSync(process.execPath, [
+    "--input-type=module",
+    "-e",
+    `import { custodyInWorkingDirectory } from ${JSON.stringify(moduleUrl)};
+     console.log(JSON.stringify(await custodyInWorkingDirectory(...process.argv.slice(1))));`,
+    cipher,
+    openssl,
+  ], { cwd: external, encoding: "utf8" });
+  assert.equal(relative.status, 0, relative.stderr);
+  assert.deepEqual(JSON.parse(relative.stdout), { ...expected, status: "copiada" });
+  assert.deepEqual(await readdir(external), [archive.name]);
+  assert.deepEqual(await readFile(join(external, archive.name)), bytes);
+
   const conflicting = join(dir, "conflicto");
   await mkdir(conflicting);
   await writeFile(join(conflicting, archive.name), "otro contenido");
@@ -316,7 +368,7 @@ test("snapshot WAL cifrado, custodia verificada y restauración aislada", async 
   }
   const restored = join(dir, "ensayo");
   assert.deepEqual(
-    await restoreBackup(retained, restored, cert, key, openssl),
+    await restoreBackup(join(external, archive.name), restored, cert, key, openssl),
     { version: archive.version },
   );
   await assert.rejects(restoreBackup(cipher, restored, cert, key, openssl));

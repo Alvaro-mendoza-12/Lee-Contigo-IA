@@ -10,41 +10,93 @@ const mailbox = /^[a-z0-9.!#$%&'*+^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i;
  *   accountNotice?: (to: string, purpose: "verify" | "recover", code: string) => Promise<void>
  * }} AccountMailDelivery
  */
-/**
- * @param {Record<string, string | undefined>} [env]
- * @returns {AccountMailDelivery | null}
- */
-export function accountMailer(env = process.env) {
-  const command = env.LEECONTIGO_SENDMAIL_PATH;
-  const from = env.LEECONTIGO_MAIL_FROM;
-  if (!command || !isAbsolute(command) || !from || !mailbox.test(from))
+function accountLink(origin) {
+  try {
+    const url = new URL(origin ?? "");
+    if (
+      url.protocol === "https:" &&
+      !url.username &&
+      !url.password &&
+      url.pathname === "/" &&
+      !url.search &&
+      !url.hash
+    )
+      return " " + url.origin + "/cuenta";
+  } catch {
+    // Keep manual account notices available when the public origin is unset.
+  }
+  return "";
+}
+
+function smtpOptions(env) {
+  const host = env.LEECONTIGO_SMTP_HOST;
+  const portText = env.LEECONTIGO_SMTP_PORT ?? "587";
+  const port = Number(portText);
+  const mode = env.LEECONTIGO_SMTP_TLS || (port === 465 ? "tls" : "starttls");
+  const user = env.LEECONTIGO_SMTP_USER;
+  const pass = env.LEECONTIGO_SMTP_PASSWORD;
+  if (
+    !host ||
+    !/^[a-z0-9-]+(?:\.[a-z0-9-]+)*$/i.test(host) ||
+    !/^\d{1,5}$/.test(portText) ||
+    port < 1 ||
+    port > 65535 ||
+    !["tls", "starttls"].includes(mode) ||
+    !user ||
+    !pass ||
+    env.LEECONTIGO_SENDMAIL_PATH
+  )
     return null;
+  return {
+    host,
+    port,
+    secure: mode === "tls",
+    requireTLS: mode === "starttls",
+    auth: { user, pass },
+    dnsTimeout: 2500,
+    connectionTimeout: 3000,
+    greetingTimeout: 2500,
+    socketTimeout: 4200,
+    disableFileAccess: true,
+    disableUrlAccess: true,
+  };
+}
+
+function smtpClient(options) {
+  return import("nodemailer").then(({ default: nodemailer }) =>
+    nodemailer.createTransport(options),
+  );
+}
+
+export async function verifyAccountSmtp(env = process.env) {
+  const options = smtpOptions(env);
+  if (
+    !options ||
+    !mailbox.test(env.LEECONTIGO_MAIL_FROM ?? "") ||
+    !accountLink(env.LEECONTIGO_APP_ORIGIN)
+  )
+    throw new Error(
+      "Completa los parámetros privados de SMTP, remitente y origen HTTPS.",
+    );
+  try {
+    const client = await smtpClient(options);
+    await client.verify();
+  } catch {
+    throw new Error(
+      "La conexión SMTP autenticada por TLS no se pudo verificar.",
+    );
+  }
+}
+
+function sendmailTransport(command, from) {
+  if (!command || !isAbsolute(command)) return null;
   try {
     if (!statSync(command).isFile()) return null;
     accessSync(command, constants.X_OK);
   } catch {
     return null;
   }
-  const web = env.LEECONTIGO_APP_ORIGIN;
-  let link = "";
-  if (web) {
-    try {
-      const u = new URL(web);
-      if (
-        u.protocol === "https:" &&
-        !u.username &&
-        !u.password &&
-        u.pathname === "/" &&
-        !u.search &&
-        !u.hash
-      )
-        link = " " + u.origin + "/cuenta";
-    } catch {
-      /* Use the known LeeContigo account page. */
-    }
-  }
-  async function send(to, subject, message) {
-    if (!mailbox.test(to)) throw new IdentityError(400, "invalid_input");
+  return async (to, subject, message) => {
     const content = [
       "From: " + from,
       "To: " + to,
@@ -80,6 +132,47 @@ export function accountMailer(env = process.env) {
       child.stdin.on("error", failure);
       child.stdin.end(content);
     });
+  };
+}
+
+/**
+ * @param {Record<string, string | undefined>} [env]
+ * @returns {AccountMailDelivery | null}
+ */
+export function accountMailer(env = process.env) {
+  const from = env.LEECONTIGO_MAIL_FROM;
+  if (!from || !mailbox.test(from)) return null;
+  const link = accountLink(env.LEECONTIGO_APP_ORIGIN);
+  let transport;
+  if (env.LEECONTIGO_SMTP_ENABLED === "1") {
+    const options = smtpOptions(env);
+    if (!options || !link) return null;
+    let client;
+    transport = async (to, subject, message) => {
+      client ??= smtpClient(options);
+      const { accepted } = await (
+        await client
+      ).sendMail({
+        from,
+        to,
+        subject,
+        text: message.join("\n"),
+        envelope: { from, to: [to] },
+      });
+      if (accepted.length !== 1)
+        throw new Error("El destinatario no fue aceptado.");
+    };
+  } else {
+    transport = sendmailTransport(env.LEECONTIGO_SENDMAIL_PATH, from);
+  }
+  if (!transport) return null;
+  async function send(to, subject, message) {
+    if (!mailbox.test(to)) throw new IdentityError(400, "invalid_input");
+    try {
+      await transport(to, subject, message);
+    } catch {
+      throw new IdentityError(503, "delivery_unavailable");
+    }
   }
 
   function deliver(to, enrollment, memberCode) {

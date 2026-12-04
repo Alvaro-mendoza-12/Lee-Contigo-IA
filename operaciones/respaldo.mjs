@@ -214,12 +214,18 @@ export async function custodyBackup(
   directory,
   openssl = "openssl",
 ) {
+  return copyCustody(ciphertext, await realpath(resolve(directory)), openssl);
+}
+
+// Keep writes relative to the process's verified, mounted working directory.
+export async function custodyInWorkingDirectory(ciphertext, openssl = "openssl") {
+  return copyCustody(ciphertext, ".", openssl);
+}
+
+async function copyCustody(ciphertext, destination, openssl) {
   const name = basename(ciphertext);
   if (!archivePattern.test(name)) throw new Error("nombre_de_copia_invalido");
-  const [source, destination] = await Promise.all([
-    realpath(dirname(resolve(ciphertext))),
-    realpath(resolve(directory)),
-  ]);
+  const source = await realpath(dirname(resolve(ciphertext)));
   const [from, to] = await Promise.all([
     stat(source, { bigint: true }),
     stat(destination, { bigint: true }),

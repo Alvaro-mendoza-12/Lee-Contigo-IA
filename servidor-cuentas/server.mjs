@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { IdentityError, openAccounts } from "./store.mjs";
+import { accountMailer } from "./mail.mjs";
 
 const maxBody = 4096;
 const hashHeader = (value) => createHash("sha256").update(value).digest();
@@ -105,7 +106,12 @@ if (import.meta.main) {
     const port = Number(process.env.LEECONTIGO_IDENTITY_PORT ?? 4782);
     if (!Number.isInteger(port) || port < 1 || port > 65535)
       throw new Error("Puerto inválido.");
-    const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB);
+    const delivery = accountMailer();
+    if (
+      (process.env.LEECONTIGO_SMTP_ENABLED === "1" && !delivery) ||
+      (process.env.LEECONTIGO_SELF_SERVICE_MAIL === "1" && !delivery?.accountNotice)
+    ) throw new Error("Configuración de correo incompleta.");
+    const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB, Date.now, delivery);
     const server = identityServer(
       accounts,
       process.env.LEECONTIGO_IDENTITY_TOKEN,

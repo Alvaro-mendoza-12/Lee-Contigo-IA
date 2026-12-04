@@ -308,10 +308,12 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
       });
       if (code) await deliver.accountNotice(email, "recover", code);
     } catch {
-      if (code && !closed)
+      if (code && !closed) {
+        console.warn("Falló la entrega de un correo de recuperación de LeeContigo.");
         db.prepare(
           "DELETE FROM codes WHERE email=? AND purpose='recover' AND digest=?",
         ).run(email, digest(code));
+      }
     }
   }
 
@@ -358,6 +360,7 @@ export function openAccounts(path, now = Date.now, deliver = accountMailer()) {
     try {
       await deliver.accountNotice(email, "verify", code);
     } catch {
+      console.warn("Falló la entrega de un correo de verificación de LeeContigo.");
       registrations.revokeProof(subject, code);
       throw new IdentityError(503, "delivery_unavailable");
     }
