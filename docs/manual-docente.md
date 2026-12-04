@@ -18,6 +18,12 @@ Desde **Ver progreso**, genera un código para cada lector y entrégalo individu
 
 El resumen del grupo muestra cuántas actividades se han terminado. En el perfil puedes distinguir entre la respuesta al primer intento, la que llegó tras una pista y la actividad que conviene releer. En **Plan y avance semanal** registra por separado una observación, como si la persona pudo explicar una palabra con sus propias palabras. Descarga el CSV del perfil o el resumen de tus lectores cuando necesites comentar una práctica con el titular.
 
+### Observar escritura, ortografía y resolución de problemas
+
+1. En **Plan y avance semanal**, abre el taller de la etapa del lector. Observa cómo explica su respuesta, revisa una palabra o representa el problema antes de calcular.
+2. En la tarjeta de la habilidad, pulsa **Registrar esta semana**. Guarda si sigue practicando, si lo hizo con ayuda o si lo hizo por su cuenta. Puedes corregir la selección durante esa semana. Deja **Sin observación** si faltó tiempo para observar la habilidad.
+3. En otra sesión, usa **Prueba con otro texto**. Compara la observación anterior con la más reciente y elige qué apoyo repetir o retirar. Puedes revisar las observaciones junto con la familia, usando el canal de tu colegio. [Protocolo pedagógico](piloto-pedagogico.md)
+
 ## Organizar la próxima sesión
 
 La **Mesa docente** cuenta grupos, tareas pendientes y lectores con respuestas para conversar. Busca por alias o filtra por grupo y actividad. Abre **Ver progreso** para revisar la respuesta y la ruta individual antes de preparar refuerzo. Desde la ruta se puede revisar una actividad editorial y asignarla al lector o a su grupo. El taller de borradores permite comprobar la pregunta, la pista y la clave antes de confirmar una propuesta generada. [Ensayar una decisión de acompañamiento](https://lee-contigo-ia-tau.vercel.app/muestra/ruta)

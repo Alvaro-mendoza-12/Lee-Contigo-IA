@@ -1,5 +1,6 @@
 import { BookOpen, Clock3, Flag, Sprout } from "lucide-react";
 import { stages } from "@/lib/learning";
+import { observationLabels, weekLabel, weeklySkills } from "@/lib/weekly-plan";
 import {
   individualPath,
   outcome,
@@ -53,11 +54,6 @@ export function PathOverview({
 }) {
   const { signal, signals, next, basis, support } = individualPath(report);
   const observation = report.observation;
-  const observedLabels: Record<string, string> = {
-    sonidos: "Sonidos y sílabas",
-    vocabulario: "Vocabulario",
-    evidencia: "Explicar con evidencia",
-  };
   return (
     <>
       <header className={styles.header}>
@@ -148,11 +144,8 @@ export function PathOverview({
         {observation && (
           <p>
             <b>Observación del adulto.</b>{" "}
-            {observedLabels[observation.skill] ?? observation.skill}, semana del{" "}
-            {observation.week}.{" "}
-            {observation.support === "juntos"
-              ? "Lo practicaron con ayuda."
-              : "Lo explicó por su cuenta."}
+            {weeklySkills[observation.skill].label}, semana del{" "}
+            {weekLabel(observation.week)}. {observationLabels[observation.support]}.
           </p>
         )}
       </section>

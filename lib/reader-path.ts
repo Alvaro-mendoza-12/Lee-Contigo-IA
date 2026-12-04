@@ -4,6 +4,7 @@ import {
   stageSkills,
 } from "../servidor-cuentas/pathway-catalog.mjs";
 import type { Stage } from "./learning";
+import type { Skill, Support } from "./weekly-plan";
 
 export type PathSkill = keyof typeof skillNames;
 export type Mode = "modelo" | "practica" | "reto";
@@ -29,7 +30,7 @@ export type PathReport = {
   };
   minutes: number | null;
   target: number | null;
-  observation: { week: string; skill: string; support: string } | null;
+  observation: { week: string; skill: Skill; support: Support } | null;
   history: (Evidence & { id: string; title: string })[];
   evidence: Evidence[];
   assigned: string[];

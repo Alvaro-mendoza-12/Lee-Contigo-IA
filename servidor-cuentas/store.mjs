@@ -31,6 +31,7 @@ import {
   reservedMailbox,
 } from "./self-registration.mjs";
 import { initializePathway } from "./pathway.mjs";
+import { migrateWeeklyObservations } from "./weekly-reading.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
 import { createProviderQuota } from "./provider-quota.mjs";
 import { registrationPolicies } from "./registration-policies.mjs";
@@ -89,10 +90,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 11) return;
+    if (marker === appId && version === 12) return;
+    function upgradeWeeklyObservations() {
+      migrateWeeklyObservations(db);
+      db.exec("PRAGMA user_version = 12");
+    }
+    if (marker === appId && version === 11) return upgradeWeeklyObservations();
     function upgradeSchoolConsent() {
       initializeSchoolConsent(db);
-      db.exec("PRAGMA user_version = 11");
+      upgradeWeeklyObservations();
     }
     if (marker === appId && version === 10) return upgradeSchoolConsent();
     function upgradeParentConsent() {

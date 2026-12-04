@@ -4,6 +4,16 @@ import { IdentityError } from "./store.mjs";
 const day = 86_400_000;
 const limaOffset = 5 * 3_600_000;
 const week = 7 * day;
+const observationSkills = [
+  "sonidos",
+  "vocabulario",
+  "evidencia",
+  "escritura",
+  "ortografia",
+  "problemas",
+];
+const observationSupports = ["en_proceso", "juntos", "independiente"];
+const choices = (values) => values.map((value) => "'" + value + "'").join(",");
 
 export function readingWeek(timestamp) {
   const local = new Date(timestamp - limaOffset);
@@ -28,6 +38,16 @@ export function initializeObservedMinutes(db) {
   ) STRICT;`);
 }
 
+function observationTable(name) {
+  return `CREATE TABLE IF NOT EXISTS ${name} (
+      profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
+      week_id TEXT NOT NULL,
+      skill TEXT NOT NULL CHECK (skill IN (${choices(observationSkills)})),
+      support TEXT NOT NULL CHECK (support IN (${choices(observationSupports)})),
+      PRIMARY KEY(profile_id,week_id,skill)
+    ) STRICT;`;
+}
+
 export function initializeWeeklyReading(db) {
   initializeObservedMinutes(db);
   db.exec(`
@@ -37,13 +57,20 @@ export function initializeWeeklyReading(db) {
       target INTEGER NOT NULL CHECK (target BETWEEN 1 AND 5),
       PRIMARY KEY(profile_id,week_id)
     ) STRICT;
-    CREATE TABLE IF NOT EXISTS reading_week_observations (
-      profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
-      week_id TEXT NOT NULL,
-      skill TEXT NOT NULL CHECK (skill IN ('sonidos','vocabulario','evidencia')),
-      support TEXT NOT NULL CHECK (support IN ('juntos','independiente')),
-      PRIMARY KEY(profile_id,week_id,skill)
-    ) STRICT;
+    ${observationTable("reading_week_observations")}
+  `);
+}
+
+// SQLite requires rebuilding the table to expand CHECK constraints. The caller
+// wraps this with the version update in the same transaction.
+export function migrateWeeklyObservations(db) {
+  initializeWeeklyReading(db);
+  db.exec(`
+    ${observationTable("reading_week_observations_v12")}
+    INSERT INTO reading_week_observations_v12 (profile_id,week_id,skill,support)
+      SELECT profile_id,week_id,skill,support FROM reading_week_observations;
+    DROP TABLE reading_week_observations;
+    ALTER TABLE reading_week_observations_v12 RENAME TO reading_week_observations;
   `);
 }
 
@@ -80,14 +107,14 @@ export function weeklyReading(
       }
     } else if (
       input.part === "observation" &&
-      ["sonidos", "vocabulario", "evidencia"].includes(input.skill)
+      observationSkills.includes(input.skill)
     ) {
       if (input.support === null) {
         db.prepare(
           "DELETE FROM reading_week_observations WHERE profile_id=? AND week_id=? AND skill=?",
         ).run(profile.id, current.id, input.skill);
       } else {
-        if (!["juntos", "independiente"].includes(input.support))
+        if (!observationSupports.includes(input.support))
           throw new IdentityError(400, "invalid_input");
         db.prepare(
           `INSERT INTO reading_week_observations(profile_id,week_id,skill,support) VALUES(?,?,?,?)

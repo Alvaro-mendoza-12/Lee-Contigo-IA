@@ -5,6 +5,7 @@ import {
   recentPractice,
   observedConversation,
   weeklySkills,
+  workshopObservations,
   type WeeklyReport,
   type ReadingWeek,
 } from "../lib/weekly-plan.ts";
@@ -59,6 +60,24 @@ test("las pistas recientes proponen apoyo y los resultados mixtos invitan a comp
   assert.ok(helped.activity.includes(weeklySkills.vocabulario.together));
   const mixed = recentPractice(sampleReport(sampleWeek("2026-12-07", 1, 0, 1)));
   assert.match(mixed.activity, /Comparen qué frase/);
+});
+
+test("cada habilidad del taller compara sus últimas dos observaciones sin sustituir la guía de lectura", () => {
+  const current = sampleWeek("2026-12-07");
+  current.observations.push({ skill: "problemas", support: "en_proceso" });
+  current.observations.push({ skill: "escritura", support: "independiente" });
+  const previous = sampleWeek("2026-11-30");
+  previous.observations.push({ skill: "escritura", support: "juntos" });
+  previous.observations.push({ skill: "vocabulario", support: "juntos" });
+  const report = sampleReport(current, previous, sampleWeek("2026-11-23"));
+  const [writing, spelling, problems] = workshopObservations(report);
+  assert.equal(observedConversation(report)?.label, weeklySkills.vocabulario.label);
+  assert.deepEqual(writing.latest, { weekId: current.id, support: "independiente" });
+  assert.deepEqual(writing.previous, { weekId: previous.id, support: "juntos" });
+  assert.equal(writing.next, weeklySkills.escritura.independent);
+  assert.equal(spelling.latest, undefined);
+  assert.deepEqual(problems.latest, { weekId: current.id, support: "en_proceso" });
+  assert.equal(problems.next, weeklySkills.problemas.together);
 });
 
 test("la semana del piloto cambia el lunes a medianoche de Lima, incluso al cambiar de año", () => {

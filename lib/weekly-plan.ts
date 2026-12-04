@@ -28,9 +28,43 @@ export const weeklySkills = {
     independent:
       "Propongan otra interpretación. Invítale a encontrar una frase que la apoye o que le haga cambiar de opinión.",
   },
+  escritura: {
+    label: "Escribir una explicación",
+    question:
+      "¿Qué quieres que entienda quien te lee? Señala dónde escribiste la idea y una razón.",
+    together:
+      "Pídele que diga la idea en voz alta. Escriban juntos una oración y vuelvan al texto para añadir una razón.",
+    independent:
+      "Propón otro texto. Pídele que escriba una explicación y revise si la razón se entiende al leerla en voz alta.",
+  },
+  ortografia: {
+    label: "Revisar la ortografía",
+    question:
+      "Encuentra una palabra que revisaste. ¿Qué parte de la frase te ayudó a decidir cómo escribirla?",
+    together:
+      "Elijan una palabra o regla del ejercicio. Comparen dos formas en una misma frase y comprueben cuál conserva el sentido.",
+    independent:
+      "Pídele que use la palabra en una frase nueva y explique qué comprobó al releerla.",
+  },
+  problemas: {
+    label: "Resolver y explicar un problema",
+    question:
+      "¿Qué pide el problema? Explica qué datos usaste y cómo comprobaste el resultado.",
+    together:
+      "Dibujen o agrupen lo que cuenta el texto. Separen los datos que necesitan y expliquen el primer paso antes de calcular.",
+    independent:
+      "Cambia un dato y pídele que explique qué cambia en la solución y cómo puede comprobarla.",
+  },
 } as const;
 export type Skill = keyof typeof weeklySkills;
-export type Support = "juntos" | "independiente";
+export const readingSkills = ["sonidos", "vocabulario", "evidencia"] as const;
+export const workshopSkills = ["escritura", "ortografia", "problemas"] as const;
+export const observationLabels = {
+  en_proceso: "Sigue practicando",
+  juntos: "Lo hizo con ayuda",
+  independiente: "Lo hizo por su cuenta",
+} as const;
+export type Support = keyof typeof observationLabels;
 export type ReadingWeek = {
   minutes?: number;
   id: string;
@@ -104,8 +138,16 @@ export function recentPractice(report: WeeklyReport) {
 }
 
 export function observedConversation(report: WeeklyReport) {
-  const latest = report.weeks.find((w) => w.observations.length > 0);
+  const latest = report.weeks
+    .map(({ id, observations }) => ({
+      id,
+      observations: observations.filter(({ skill }) =>
+        readingSkills.some((readingSkill) => readingSkill === skill),
+      ),
+    }))
+    .find((w) => w.observations.length > 0);
   const observation =
+    latest?.observations.find((o) => o.support === "en_proceso") ??
     latest?.observations.find((o) => o.support === "juntos") ??
     latest?.observations[0];
   if (!observation || !latest) return null;
@@ -119,6 +161,28 @@ export function observedConversation(report: WeeklyReport) {
         ? skill.independent
         : skill.together,
   };
+}
+
+export function workshopObservations(report: WeeklyReport) {
+  return workshopSkills.map((skill) => {
+    const definition = weeklySkills[skill];
+    const [latest, previous] = report.weeks
+      .flatMap(({ id, observations }) =>
+        observations
+          .filter((entry) => entry.skill === skill)
+          .map(({ support }) => ({ weekId: id, support })),
+      )
+      .slice(0, 2);
+    return {
+      skill,
+      latest,
+      previous,
+      next:
+        latest?.support === "independiente"
+          ? definition.independent
+          : definition.together,
+    };
+  });
 }
 export function weekLabel(id: string) {
   return new Intl.DateTimeFormat("es-PE", {

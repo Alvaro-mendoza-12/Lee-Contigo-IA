@@ -43,5 +43,9 @@ export async function saveWeek(
   if (!response.ok)
     return "No pudimos guardar el cambio. Comprueba los datos y vuelve a intentarlo.";
   revalidatePath("/aula/semana");
+  if (part === "observation") {
+    revalidatePath("/aula/ruta");
+    revalidatePath("/acompanar");
+  }
   return part === "target" ? "Meta actualizada." : "Observación actualizada.";
 }

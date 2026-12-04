@@ -183,6 +183,21 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   await expect(
     page.getByText(/Solo hay una actividad terminada en la última semana/),
   ).toBeVisible();
+  for (const [skill, support, message] of [
+    ["Escribir una explicación", "juntos", "Lo hizo con ayuda"],
+    ["Revisar la ortografía", "en_proceso", "Sigue practicando"],
+    ["Resolver y explicar un problema", "independiente", "Lo hizo por su cuenta"],
+  ]) {
+    const observation = page.getByRole("article", { name: skill, exact: true });
+    await observation.getByText("Registrar esta semana").click();
+    await observation.getByLabel("Qué observaste").selectOption(support);
+    await observation.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(observation.locator("dd")).toHaveText(message);
+  }
+  await page.reload();
+  await expect(
+    page.getByRole("article", { name: "Resolver y explicar un problema" }).locator("dd"),
+  ).toHaveText("Lo hizo por su cuenta");
   expect(uploads).toEqual([]);
   const csv = await page.request.get(exportUrl.href);
   expect(csv.status()).toBe(200);
@@ -207,7 +222,12 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   const data = await record.json();
   expect(data.profile.alias).toBe("Copito");
   expect(data.goals[0].target).toBe(2);
-  expect(data.observations[0].support).toBe("independiente");
+  expect(data.observations).toEqual(expect.arrayContaining([
+    expect.objectContaining({ skill: "evidencia", support: "independiente" }),
+    expect.objectContaining({ skill: "escritura", support: "juntos" }),
+    expect.objectContaining({ skill: "ortografia", support: "en_proceso" }),
+    expect.objectContaining({ skill: "problemas", support: "independiente" }),
+  ]));
   await page.getByText("Gestionar perfil", { exact: true }).click();
   await page.getByRole("button", { name: "Archivar lector" }).click();
   await expect(

@@ -110,6 +110,9 @@ export default async function PathPage({
         <Link href={"/aula/semana?" + query}>
           Metas y observaciones semanales
         </Link>
+        <Link href={"/aula/semana?" + query + "#observaciones-del-taller"}>
+          Seguimiento de escritura y resolución
+        </Link>
         <a href="#biblioteca">Colección de actividades</a>
         <Link href={"/taller-lectura?etapa=" + report.level + "#guia-taller"}>
           Guía del taller de lectura y escritura

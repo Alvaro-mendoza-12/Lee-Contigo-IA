@@ -12,6 +12,7 @@ import {
   createWorkspaces,
   initializeWorkspaces,
 } from "../servidor-cuentas/workspaces.mjs";
+import { readingWeek } from "../servidor-cuentas/weekly-reading.mjs";
 
 function fixture(t: TestContext, initialTime = Date.now()) {
   const db = new DatabaseSync(":memory:");
@@ -109,6 +110,44 @@ function fixture(t: TestContext, initialTime = Date.now()) {
     },
   };
 }
+
+test("cada docente registra y consulta las observaciones del taller solo en su grupo", (t) => {
+  const at = Date.parse("2026-12-04T16:00:00Z");
+  const { adult } = fixture(t, at);
+  const group = adult("titular", "colegio", "group", {
+    name: "Grupo de práctica",
+    course: "Lectura",
+    responsible: "uno",
+  }).id;
+  const { id: profileId } = adult("titular", "colegio", "profile", {
+    groupId: group,
+    alias: "Ceibo",
+    level: "fluidez",
+  });
+  const input = {
+    profileId, weekId: readingWeek(at).id, part: "observation",
+    skill: "problemas", support: "en_proceso",
+  };
+  assert.throws(() => adult("dos", "colegio", "weekly-report", { profileId }), /not_found/);
+  assert.throws(() => adult("dos", "colegio", "weekly-save", input), /not_found/);
+  assert.throws(() => adult("uno", "colegio", "weekly-save", {
+    ...input, support: "nota",
+  }), /invalid_input/);
+  adult("uno", "colegio", "weekly-save", input);
+  adult("uno", "colegio", "weekly-save", { ...input, skill: "escritura", support: "juntos" });
+  adult("uno", "colegio", "weekly-save", { ...input, support: "independiente" });
+  const report = () => adult("uno", "colegio", "weekly-report", { profileId }) as unknown as {
+    weeks: { observations: { skill: string; support: string }[] }[];
+  };
+  assert.deepEqual(report().weeks[0].observations, [
+    { skill: "escritura", support: "juntos" },
+    { skill: "problemas", support: "independiente" },
+  ]);
+  adult("uno", "colegio", "weekly-save", { ...input, skill: "escritura", support: null });
+  assert.deepEqual(report().weeks[0].observations, [
+    { skill: "problemas", support: "independiente" },
+  ]);
+});
 for (const transition of ["revocation", "suspension", "expiry"]) {
   test(
     "las invitaciones y accesos infantiles anteriores no reviven después de " +

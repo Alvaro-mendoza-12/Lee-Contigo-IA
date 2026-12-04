@@ -4,10 +4,14 @@ import { adultServiceRequest } from "@/lib/workspace-client";
 import {
   recentPractice,
   observedConversation,
+  observationLabels,
+  readingSkills,
   weekLabel,
   weeklySkills,
+  workshopObservations,
   type WeeklyReport,
   type Skill,
+  type Support,
 } from "@/lib/weekly-plan";
 import { stages } from "@/lib/learning";
 import { WeeklyForm } from "./forms";
@@ -129,10 +133,7 @@ export default async function WeekPage({
             <h3>A partir de la observación del adulto</h3>
             <p>
               Semana del {observed.week} · {observed.label} ·{" "}
-              {observed.support === "juntos"
-                ? "lo practicaron con ayuda"
-                : "lo explicó por su cuenta"}
-              .
+              {observationLabels[observed.support]}.
             </p>
             <p>{observed.activity}</p>
           </section>
@@ -144,38 +145,90 @@ export default async function WeekPage({
               Escoge una habilidad que hayan practicado. Puedes corregir o
               quitar tu observación durante esta semana.
             </p>
-            {(Object.keys(weeklySkills) as Skill[]).map((skill) => {
+            {readingSkills.map((skill) => {
               const existing = current.observations.find(
                 (o) => o.skill === skill,
               );
               return (
                 <details key={skill} className={styles.disclosure}>
                   <summary>{weeklySkills[skill].label}</summary>
-                  <WeeklyForm
-                    {...context}
-                    part="observation"
-                    label="Guardar observación"
-                  >
-                    <input type="hidden" name="skill" value={skill} />
-                    <label>
-                      Qué observaste
-                      <select
-                        name="support"
-                        defaultValue={existing?.support ?? ""}
-                      >
-                        <option value="">Sin observación</option>
-                        <option value="juntos">Lo practicamos con ayuda</option>
-                        <option value="independiente">
-                          Lo explicó por su cuenta
-                        </option>
-                      </select>
-                    </label>
-                  </WeeklyForm>
+                  <ObservationForm
+                    context={context}
+                    skill={skill}
+                    current={existing?.support}
+                  />
                 </details>
               );
             })}
           </details>
         )}
+      </section>
+      <section
+        id="observaciones-del-taller"
+        className={styles.card}
+        aria-labelledby="taller-del-lector"
+      >
+        <h2 id="taller-del-lector">Escritura, ortografía y resolución</h2>
+        <p>
+          Registra lo que el lector pudo hacer al escribir o resolver un
+          problema. Para comparar, observa la misma habilidad con otro texto de
+          dificultad parecida.
+        </p>
+        <Link href={"/taller-lectura?etapa=" + report.level + "#guia-taller"}>
+          Abrir el taller y su guía
+        </Link>
+        <p>
+          <Link href={"/taller-lectura?etapa=" + report.level + "&texto=nuevo"}>
+            Usar otro texto de la misma etapa
+          </Link>
+        </p>
+        <div className={reportStyles.observations}>
+          {workshopObservations(report).map(
+            ({ skill, latest, previous, next }) => (
+              <article
+                className={reportStyles.observation}
+                key={skill}
+                aria-labelledby={"observacion-" + skill}
+              >
+                <h3 id={"observacion-" + skill}>{weeklySkills[skill].label}</h3>
+                {latest ? (
+                  <dl>
+                    <div>
+                      <dt>Última · {weekLabel(latest.weekId)}</dt>
+                      <dd>{observationLabels[latest.support]}</dd>
+                    </div>
+                    {previous && (
+                      <div>
+                        <dt>Anterior · {weekLabel(previous.weekId)}</dt>
+                        <dd>{observationLabels[previous.support]}</dd>
+                      </div>
+                    )}
+                  </dl>
+                ) : (
+                  <p>Sin observaciones recientes.</p>
+                )}
+                <p>
+                  <strong>Para la próxima práctica.</strong> {next}
+                </p>
+                {report.editable && (
+                  <details className={styles.disclosure}>
+                    <summary>Registrar esta semana</summary>
+                    <p>{weeklySkills[skill].question}</p>
+                    <ObservationForm
+                      context={context}
+                      skill={skill}
+                      current={
+                        latest?.weekId === current.id
+                          ? latest.support
+                          : undefined
+                      }
+                    />
+                  </details>
+                )}
+              </article>
+            ),
+          )}
+        </div>
       </section>
       <section className={styles.card}>
         <h2>Últimas cuatro semanas</h2>
@@ -212,7 +265,7 @@ export default async function WeekPage({
                   {row.observations.map((o) => (
                     <li key={o.skill}>
                       {weeklySkills[o.skill].label} ·{" "}
-                      {o.support === "juntos" ? "con ayuda" : "por su cuenta"}
+                      {observationLabels[o.support]}
                     </li>
                   ))}
                 </ul>
@@ -222,5 +275,32 @@ export default async function WeekPage({
         </div>
       </section>
     </article>
+  );
+}
+
+function ObservationForm({
+  context,
+  skill,
+  current,
+}: {
+  context: { workspaceId: string; profileId: string; weekId: string };
+  skill: Skill;
+  current?: Support;
+}) {
+  return (
+    <WeeklyForm {...context} part="observation" label="Guardar observación">
+      <input type="hidden" name="skill" value={skill} />
+      <label>
+        Qué observaste
+        <select name="support" defaultValue={current ?? ""}>
+          <option value="">Sin observación</option>
+          {Object.entries(observationLabels).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+    </WeeklyForm>
   );
 }

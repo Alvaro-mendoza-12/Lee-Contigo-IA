@@ -113,7 +113,7 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
     ],
     writing: {
       prompt:
-        "Explícale a otro grupo qué problema encontraron y cómo repartieron el agua. Usa «porque» o «después».",
+        "Explícale a otro grupo qué problema encontraron y cómo repartieron el agua. Usa «tubo» y un conector, como «porque» o «después».",
       starter: "Llegaba poca agua porque… Después, el grupo…",
       checklist: [
         "Expliqué por qué llegaba poca agua.",
@@ -185,5 +185,171 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Observa si distingue las mediciones iniciales de los datos comparables y reconoce en qué condiciones cambiaría su decisión.",
+  },
+};
+
+export const workshopTransfer: Record<Stage, WorkshopLesson> = {
+  inicial: {
+    title: "Las macetas de Mara",
+    passage: [
+      "Mara trae ocho semillas. Quiere poner una en cada maceta.",
+      "Hay cinco macetas en la mesa. Omar acerca otras tres. Al final ponen tierra en todas.",
+    ],
+    questions: [
+      {
+        skill: "Encontrar una pista",
+        prompt: "¿Qué acercó Omar?",
+        choices: ["Tres semillas.", "Tres mesas.", "Tres macetas."],
+        correct: 2,
+        hint: "Lee las dos primeras frases del segundo párrafo. ¿De qué están hablando?",
+        explanation:
+          "«Otras tres» se refiere a las macetas que están en la mesa.",
+      },
+      {
+        skill: "Escuchar los sonidos",
+        prompt: "¿Qué palabra empieza con el mismo sonido que «maceta»?",
+        choices: ["Nido", "Mapa", "Pala"],
+        correct: 1,
+        hint: "Di cada palabra lentamente y escucha el sonido con que empiezas.",
+        explanation:
+          "Maceta y mapa empiezan con el sonido /m/, que se escribe con m.",
+      },
+      {
+        skill: "Resolver con el texto",
+        prompt: "Antes de que llegue Omar, ¿cuántas macetas faltan?",
+        choices: ["Tres macetas.", "Cinco macetas.", "Ocho macetas."],
+        correct: 0,
+        hint: "Dibuja una marca por cada semilla. Tacha las que ya tienen su maceta y cuenta las demás.",
+        explanation:
+          "De las ocho semillas, cinco ya tienen maceta. Quedan tres sin maceta.",
+      },
+    ],
+    writing: {
+      prompt: "Escribe qué hizo Omar y qué pasó después.",
+      starter: "Omar acercó… Después…",
+      checklist: [
+        "Dije qué acercó Omar.",
+        "Conté qué hicieron al final.",
+        "Usé mayúscula al empezar y punto al terminar.",
+      ],
+      example: "Omar acercó tres macetas. Al final pusieron tierra en todas.",
+    },
+    observation:
+      "Comprueba si explica a qué se refiere «otras tres» y si ordena la acción de Omar y lo que hicieron después.",
+  },
+  fluidez: {
+    title: "Los carteles de la feria",
+    passage: [
+      "Llovió en la feria y los carteles de papel se mojaron. Lara tuvo una idea para protegerlos con fundas.",
+      "Tenían diez fundas. Guardaron dos para los carteles de la entrada y repartieron el resto por igual entre dos mesas.",
+    ],
+    questions: [
+      {
+        skill: "Explicar una causa",
+        prompt: "¿Por qué hizo falta proteger los carteles?",
+        choices: [
+          "Porque solo tenían dos mesas.",
+          "Porque la lluvia los mojó.",
+          "Porque la entrada ya tenía fundas.",
+        ],
+        correct: 1,
+        hint: "Busca en el primer párrafo qué pasó antes de que Lara propusiera usar fundas.",
+        explanation:
+          "El primer párrafo relaciona la lluvia con los carteles mojados.",
+      },
+      {
+        skill: "Distinguir palabras",
+        prompt:
+          "Completa la frase. «Lara ___ una idea para proteger los carteles».",
+        choices: ["tuvo", "tubo"],
+        correct: 0,
+        hint: "Prueba leer la frase en presente. ¿Qué palabra ocuparía el espacio si ocurriera ahora?",
+        explanation:
+          "Tuvo pertenece al verbo tener. En presente, diríamos «Lara tiene una idea». Un tubo es un objeto.",
+      },
+      {
+        skill: "Ordenar los pasos",
+        prompt: "¿Cuántas fundas recibe cada mesa?",
+        choices: ["Cinco fundas.", "Ocho fundas.", "Cuatro fundas."],
+        correct: 2,
+        hint: "Aparta primero las fundas de la entrada. Reparte entre las mesas solo las que queden.",
+        explanation:
+          "Al guardar dos fundas quedan ocho. Las dos mesas reciben cuatro cada una.",
+      },
+    ],
+    writing: {
+      prompt:
+        "Explica por qué usaron fundas y cómo las repartieron. Usa «tuvo una idea» y un conector, como «porque» o «después».",
+      starter: "Lara tuvo una idea porque… Después…",
+      checklist: [
+        "Expliqué qué pasó con los carteles.",
+        "Describí el orden del reparto.",
+        "Revisé cómo escribí «tuvo».",
+      ],
+      example:
+        "Lara tuvo una idea porque la lluvia mojó los carteles. Primero guardaron dos fundas para la entrada. Después dieron cuatro a cada mesa.",
+    },
+    observation:
+      "Pide que justifique la causa con el primer párrafo y que explique por qué apartó dos fundas antes del reparto.",
+  },
+  interpretacion: {
+    title: "Dos caminos hacia la escuela",
+    passage: [
+      "El grupo quiere saber qué camino le toma menos tiempo a paso tranquilo. Ivo tardó 12 minutos por el parque cuando el piso estaba seco.",
+      "Elena tardó 17 minutos por la plaza después de llover. Luz propuso que la misma persona probara ambos caminos, a paso tranquilo y en condiciones parecidas.",
+    ],
+    questions: [
+      {
+        skill: "Contrastar la evidencia",
+        prompt: "¿Por qué conviene probar los dos caminos otra vez?",
+        choices: [
+          "Porque caminaron personas distintas y en condiciones diferentes.",
+          "Porque tardaron exactamente lo mismo.",
+          "Porque los minutos sirven solo para medir un camino.",
+        ],
+        correct: 0,
+        hint: "Compara quién caminó y cómo estaba el piso en cada prueba.",
+        explanation:
+          "La persona y el estado del piso pueden afectar el tiempo. Mantener parecidas esas condiciones hace más útil la comparación.",
+      },
+      {
+        skill: "Escribir una razón",
+        prompt:
+          "Completa la explicación. «Luz quiere repetir la prueba ___ las condiciones fueron distintas».",
+        choices: ["porqué", "porque", "por qué"],
+        correct: 1,
+        hint: "En esta oración, lo que sigue al espacio explica una causa.",
+        explanation:
+          "Porque introduce la causa. Por qué se usa para preguntar y el porqué es un sustantivo.",
+      },
+      {
+        skill: "Decidir con datos",
+        prompt:
+          "En la prueba nueva, la misma persona tarda 13 minutos por el parque y 9 por la plaza. ¿Qué camino toma menos tiempo en esa prueba?",
+        choices: [
+          "El del parque, por cuatro minutos.",
+          "Ambos tardan lo mismo.",
+          "El de la plaza, por cuatro minutos.",
+        ],
+        correct: 2,
+        hint: "Localiza los tiempos de la prueba nueva. Resta el menor del mayor para hallar la diferencia.",
+        explanation:
+          "Nueve minutos son menos que trece. En esta prueba, el camino de la plaza tarda cuatro minutos menos.",
+      },
+    ],
+    writing: {
+      prompt:
+        "En la prueba nueva, el parque tomó 13 minutos y la plaza, 9. Recomienda un camino, apóyate en esos tiempos y di cuándo lo comprobarías otra vez.",
+      starter: "Recomiendo… porque… Volvería a comprobarlo si…",
+      checklist: [
+        "Dije qué camino recomiendo.",
+        "Usé los tiempos de la prueba nueva para justificarlo.",
+        "Expliqué en qué condiciones volvería a medir.",
+      ],
+      example:
+        "Recomiendo la plaza porque en la nueva prueba tomó 9 minutos y el parque, 13. Volvería a medir si cambia el estado del piso.",
+    },
+    observation:
+      "Comprueba si usa la segunda medición para justificar la recomendación y si reconoce qué condición podría cambiar el resultado.",
   },
 };

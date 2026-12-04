@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowLeft, BookOpen, ClipboardList } from "lucide-react";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { stages, type Stage } from "@/lib/learning";
-import { literacyWorkshop } from "@/lib/literacy-workshop";
+import { literacyWorkshop, workshopTransfer } from "@/lib/literacy-workshop";
 import { requireReadingAccess } from "@/lib/reading-access";
 import { Workshop } from "./workshop";
 import styles from "./workshop.module.css";
@@ -17,13 +17,15 @@ export const metadata = {
 export default async function WorkshopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ etapa?: string }>;
+  searchParams: Promise<{ etapa?: string; texto?: string }>;
 }) {
   const { scope, kind } = await requireReadingAccess();
-  const { etapa } = await searchParams;
+  const { etapa, texto } = await searchParams;
   const stage =
     etapa && Object.hasOwn(stages, etapa) ? (etapa as Stage) : "inicial";
-  const lesson = literacyWorkshop[stage];
+  const newText = texto === "nuevo";
+  const lesson = (newText ? workshopTransfer : literacyWorkshop)[stage];
+  const workshopUrl = "/taller-lectura?etapa=" + stage;
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       <div className={styles.page}>
@@ -41,14 +43,27 @@ export default async function WorkshopPage({
           {(Object.keys(stages) as Stage[]).map((key) => (
             <Link
               key={key}
-              href={"/taller-lectura?etapa=" + key}
+              href={
+                "/taller-lectura?etapa=" + key + (newText ? "&texto=nuevo" : "")
+              }
               aria-current={stage === key ? "page" : undefined}
             >
               {stages[key].name}
             </Link>
           ))}
         </nav>
-        <Workshop key={stage} lesson={lesson} />
+        <nav className={styles.texts} aria-label="Textos de la etapa">
+          <Link href={workshopUrl} aria-current={!newText ? "page" : undefined}>
+            Primera práctica
+          </Link>
+          <Link
+            href={workshopUrl + "&texto=nuevo"}
+            aria-current={newText ? "page" : undefined}
+          >
+            Prueba con otro texto
+          </Link>
+        </nav>
+        <Workshop key={lesson.title} lesson={lesson} />
         {kind === "adult" && (
           <section
             id="guia-taller"
@@ -65,9 +80,9 @@ export default async function WorkshopPage({
                 prueben después otro texto.
               </p>
               <p>
-                Usa las observaciones semanales del aula para registrar lo que
-                viste. Este taller no envía borradores ni actualiza el informe
-                del lector.
+                Registra en el aula qué pudo hacer por su cuenta, con ayuda o
+                qué sigue practicando. Los borradores del taller se quedan en la
+                página.
               </p>
             </div>
           </section>

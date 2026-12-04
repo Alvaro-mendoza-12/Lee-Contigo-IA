@@ -84,6 +84,20 @@ test("relee una pista, distingue palabras, resuelve y escribe un borrador privad
   await expect(
     page.getByRole("heading", { name: "Explicar una causa" }),
   ).toBeVisible();
+  const other = page.getByRole("link", { name: "Prueba con otro texto" });
+  await other.click();
+  await expect(other).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("heading", { name: "Los carteles de la feria" }),
+  ).toBeVisible();
+  await page.getByRole("radio", { name: "Porque la lluvia los mojó." }).check();
+  await check.click();
+  await next.click();
+  await page.getByRole("radio", { name: "tuvo", exact: true }).check();
+  await check.click();
+  await expect(page.getByRole("status")).toContainText(
+    "Tuvo pertenece al verbo tener",
+  );
 });
 
 test("un visitante necesita acceder a su cuenta para abrir el taller", async ({

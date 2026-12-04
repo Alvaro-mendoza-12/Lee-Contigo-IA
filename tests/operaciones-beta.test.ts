@@ -32,6 +32,67 @@ import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 import { identityServer } from "../servidor-cuentas/server.mjs";
 
+test("la migración de v11 conserva las observaciones y admite los nuevos apoyos", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-observaciones-v11-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "cuentas.sqlite");
+  openAccounts(path).close();
+  const previous = new DatabaseSync(path);
+  try {
+    previous.exec(`
+      PRAGMA foreign_keys=ON;
+      DROP TABLE reading_week_observations;
+      CREATE TABLE reading_week_observations (
+        profile_id TEXT NOT NULL REFERENCES learning_profiles(id) ON DELETE CASCADE,
+        week_id TEXT NOT NULL,
+        skill TEXT NOT NULL CHECK (skill IN ('sonidos','vocabulario','evidencia')),
+        support TEXT NOT NULL CHECK (support IN ('juntos','independiente')),
+        PRIMARY KEY(profile_id,week_id,skill)
+      ) STRICT;
+      INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
+      INSERT INTO learning_profiles(id,workspace_id,alias,level) VALUES('p','familia','Ceibo','fluidez');
+      INSERT INTO reading_week_observations VALUES
+        ('p','2026-11-23','vocabulario','juntos'),
+        ('p','2026-11-30','evidencia','independiente');
+      PRAGMA user_version=11;
+    `);
+  } finally {
+    previous.close();
+  }
+  const migrated = join(dir, "migrada.sqlite");
+  await copyFile(path, migrated);
+  openAccounts(migrated).close();
+  openAccounts(migrated).close();
+  const latest = new DatabaseSync(migrated);
+  try {
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 12);
+    const rows = () => latest
+      .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
+      .all().map(({ skill, support }) => ({ skill, support }));
+    assert.deepEqual(rows(), [
+      { skill: "vocabulario", support: "juntos" },
+      { skill: "evidencia", support: "independiente" },
+    ]);
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    if (spawnSync(python, ["--version"], { windowsHide: true }).status === 0) {
+      const script = fileURLToPath(new URL("../operaciones/comparar-bases.py", import.meta.url));
+      const check = () => execFileSync(python, [script, path, migrated, "migracion"], {
+        windowsHide: true, stdio: "pipe", timeout: 10000,
+      });
+      assert.doesNotThrow(check);
+      latest.exec("UPDATE reading_week_observations SET support='en_proceso' WHERE skill='vocabulario'");
+      assert.throws(check);
+      latest.exec("UPDATE reading_week_observations SET support='juntos' WHERE skill='vocabulario'");
+    }
+    latest.exec("PRAGMA foreign_keys=ON; INSERT INTO reading_week_observations VALUES ('p','2026-12-07','escritura','en_proceso')");
+    assert.deepEqual(rows()[2], { skill: "escritura", support: "en_proceso" });
+    latest.exec("DELETE FROM learning_profiles WHERE id='p'");
+    assert.deepEqual(rows(), []);
+  } finally {
+    latest.close();
+  }
+});
+
 test("el comparador exige la revocación exacta de las credenciales estudiantiles de v3", async (t) => {
   const python =
     process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");

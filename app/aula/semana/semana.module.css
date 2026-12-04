@@ -35,8 +35,36 @@
 .week ul {
   padding-left: 1.25rem;
 }
+
+.observations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.observation {
+  min-width: 0;
+  padding: 0.9rem;
+  border: 1px solid #c8dacf;
+  border-radius: 0.9rem;
+  background: var(--sage);
+}
+
+.observation dl {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+}
+
+.observation dd {
+  margin: 0.16rem 0 0;
+  font-weight: 800;
+}
+
 @media print {
-  .week {
+  .week,
+  .observation {
     break-inside: avoid;
   }
 }

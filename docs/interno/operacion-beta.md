@@ -83,6 +83,8 @@ Usa `solo-web` cuando el servicio de cuentas, su esquema y el contrato de identi
 
 En GitHub Actions, la compilación aplica las exclusiones de `.vercelignore` antes de construir y restituye los archivos de prueba antes de ejecutar Playwright. Así se comprueban el paquete que recibe Vercel y los recorridos de navegador con bases de ensayo. [Exclusiones de Vercel](https://vercel.com/docs/deployments/vercel-ignore)
 
+El esquema v12 amplía las habilidades y los grados de ayuda de la observación semanal. La migración reconstruye la tabla con la misma clave y el mismo vínculo al perfil. La comparación debe conservar todas las observaciones anteriores antes del corte. El despliegue completo conserva la copia cifrada previa. Si ya hay observaciones nuevas tras el corte, conserva la base v12 y concilia las escrituras antes de cualquier reversión.
+
 Si falla el ensayo, los procesos previos siguen atendiendo. Si falla el corte, el script intenta restaurar los contenedores anteriores. Si la nueva base recibió escrituras, conserva ambas y deja los servicios afectados detenidos para conciliarlas. Código de salida 22 indica ese caso. Tras una salida fallida, conserva primero las evidencias y extrae el motivo del registro operativo. El siguiente intento debe usar una ruta de release nueva; preserva bajo otro nombre la versión fallida y cualquier directorio de ensayo. No reutilices la ruta de una base anterior como destino de extracción.
 
 ## Secretos y migración a alojamiento comercial

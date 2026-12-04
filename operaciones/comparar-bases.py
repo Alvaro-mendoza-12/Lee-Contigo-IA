@@ -24,33 +24,35 @@ def compare(previous, current, migration):
             raise ValueError("tablas_incompatibles")
         old_version = db.execute("PRAGMA main.user_version").fetchone()[0]
         new_version = db.execute("PRAGMA candidate.user_version").fetchone()[0]
-        to_v4 = migration and old_version in (2, 3) and new_version in range(4, 12)
-        if migration and old_version < 5 and new_version in range(5, 12):
+        if not (1 <= old_version <= new_version <= 12) or (not migration and old_version != new_version):
+            raise ValueError("version_incompatible")
+        to_v4 = migration and old_version in (2, 3) and new_version >= 4
+        if migration and old_version < 5 <= new_version:
             if db.execute("SELECT 1 FROM candidate.platform_operators LIMIT 1").fetchone():
                 raise ValueError("designacion_inesperada")
-        if migration and old_version < 6 and new_version in range(6, 12):
+        if migration and old_version < 6 <= new_version:
             for table in ("adult_registrations", "workspace_starter_terms", "weekly_workspace_usage", "weekly_account_usage"):
                 if db.execute("SELECT 1 FROM candidate." + table + " LIMIT 1").fetchone():
                     raise ValueError("altas_o_cuotas_inesperadas")
-        if migration and old_version < 7 and new_version in range(7, 12):
+        if migration and old_version < 7 <= new_version:
             if db.execute("SELECT 1 FROM candidate.workspaces WHERE personal IS NOT 0 LIMIT 1").fetchone():
                 raise ValueError("espacio_personal_inesperado")
-        if migration and old_version < 8 and new_version in range(8, 12):
+        if migration and old_version < 8 <= new_version:
             if db.execute("SELECT 1 FROM candidate.account_policy_acceptances LIMIT 1").fetchone():
                 raise ValueError("aceptacion_previa_inesperada")
-        if migration and old_version < 9 and new_version in range(9, 12):
+        if migration and old_version < 9 <= new_version:
             if db.execute("SELECT 1 FROM candidate.account_welcomes LIMIT 1").fetchone():
                 raise ValueError("bienvenida_previa_inesperada")
-        if migration and old_version < 10 and new_version in (10, 11):
+        if migration and old_version < 10 <= new_version:
             for table in ("parent_consent_codes", "parent_consents"):
                 if db.execute("SELECT 1 FROM candidate." + table + " LIMIT 1").fetchone():
                     raise ValueError("consentimiento_previo_inesperado")
-        if migration and old_version < 11 and new_version == 11:
+        if migration and old_version < 11 <= new_version:
             for table in ("school_consent_approvals", "school_consent_codes", "school_consents"):
                 if db.execute("SELECT 1 FROM candidate." + table + " LIMIT 1").fetchone():
                     raise ValueError("consentimiento_escolar_previo_inesperado")
-        if new_version < old_version or (not migration and old_version != new_version):
-            raise ValueError("version_incompatible")
+        if new_version >= 12 and "reading_week_observations" not in after:
+            raise ValueError("observaciones_ausentes")
         for table in before:
             if not re.fullmatch("[a-z_][a-z0-9_]*", table):
                 raise ValueError("tabla_inesperada")
