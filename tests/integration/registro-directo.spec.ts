@@ -67,11 +67,8 @@ test("el alta académica directa crea una prueba propia; la familiar abre su aul
   await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
   const family = await browser.newPage({ baseURL });
   try {
-    await signup(
-      family,
-      "familia",
-      "hogar-" + randomUUID() + "@example.invalid",
-    );
+    const familyEmail = "hogar-" + randomUUID() + "@example.invalid";
+    await signup(family, "familia", familyEmail);
     await expect(family).toHaveURL(/\/aula\?espacio=/);
     await family.goto("/biblioteca");
     await expect(family.locator("[data-reading-workspace]")).toHaveAttribute(
@@ -79,6 +76,16 @@ test("el alta académica directa crea una prueba propia; la familiar abre su aul
       /^[0-9a-f]{64}$/,
     );
     expect((await family.request.get("/operacion/informe")).status()).toBe(403);
+    await family.goto("/panel");
+    await expect(family.getByRole("button", { name: "Preparar invitación" })).toHaveCount(0);
+    await expect(family.getByLabel("Código de espacio")).toHaveCount(0);
+    await family.getByRole("link", { name: "Verificar correo para unirme" }).click();
+    await family.getByLabel("Código de verificación de correo").fill(operator("admin", "verify-mailbox", familyEmail + "\n"));
+    await family.getByRole("button", { name: "Confirmar mi correo" }).click();
+    await expect(family.getByText("Tu correo ya está verificado.")).toBeVisible();
+    await family.goto("/panel");
+    await expect(family.getByRole("button", { name: "Preparar invitación" })).toBeVisible();
+    await expect(family.getByLabel("Código de espacio")).toBeVisible();
   } finally {
     await family.close();
   }

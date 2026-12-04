@@ -135,7 +135,7 @@ function Membership({
       </p>
       {data.license.active && mailboxPending && (
         <p className={styles.mailboxNotice}>
-          Confirma tu correo para invitar a otras personas al colegio.{" "}
+          Confirma tu correo para enviar invitaciones.{" "}
           <Link href="/cuenta">Verificar mi correo</Link>
         </p>
       )}
@@ -360,9 +360,7 @@ export default async function Panel({
           input: { workspaceId: data.workspace.id },
         })
       : null,
-    institutional && data?.license.active
-      ? workspaceRequest("account-settings")
-      : null,
+    workspaceRequest("account-settings"),
     deliveryConfig
       ? callIdentity(deliveryConfig, "enroll", { operation: "delivery-mode" })
       : null,
@@ -370,7 +368,7 @@ export default async function Panel({
   const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
   const dashboard: Dashboard | null = report?.ok ? await report.json() : null;
   const mailboxPending =
-    account?.ok === true &&
+    account.ok &&
     (await account.json().catch(() => null))?.mailboxVerified === 0;
   const sendsInvitations =
     delivery?.ok === true &&
@@ -623,12 +621,26 @@ export default async function Panel({
             Usa el correo al que enviaron la invitación. El titular del espacio
             puede revocar el acceso.
           </p>
-          <PanelForm operation="accept" label="Aceptar invitación">
-            <label>
-              Código de espacio
-              <input name="code" maxLength={100} autoComplete="off" required />
-            </label>
-          </PanelForm>
+          {mailboxPending ? (
+            <p className={styles.mailboxNotice}>
+              Primero confirma el correo de tu cuenta.{" "}
+              <Link href="/cuenta?destino=verificar">
+                Verificar correo para unirme
+              </Link>
+            </p>
+          ) : (
+            <PanelForm operation="accept" label="Aceptar invitación">
+              <label>
+                Código de espacio
+                <input
+                  name="code"
+                  maxLength={100}
+                  autoComplete="off"
+                  required
+                />
+              </label>
+            </PanelForm>
+          )}
         </div>
       </section>
     </article>
