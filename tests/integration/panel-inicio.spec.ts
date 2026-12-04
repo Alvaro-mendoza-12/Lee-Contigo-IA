@@ -1,0 +1,110 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { operator } from "./helpers/comercial";
+
+test("la dirección avanza de su primer grupo a una lectura y verifica el correo antes de invitar", async ({
+  page,
+}, info) => {
+  const email = "inicio-colegio-" + randomUUID() + "@example.invalid";
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() =>
+    localStorage.setItem("tutorial-visto", "true"),
+  );
+  await page.goto("/cuenta?accion=alta&tipo=institucion");
+  await page.getByLabel("Nombre de la institución").fill("Colegio Nube");
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Nueva contraseña").fill("Una clave de ensayo local");
+  await page.getByRole("checkbox", { name: /Soy mayor de edad/ }).check();
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(page).toHaveURL(/\/panel\?espacio=/);
+  await expect(
+    page.getByRole("heading", { name: "Colegio Nube" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("inicio-390.png"),
+    fullPage: true,
+  });
+  const start = page.getByRole("region", {
+    name: "Prepara la primera lectura",
+  });
+  await expect(
+    start.getByRole("link", { name: "Crear primer grupo" }),
+  ).toBeVisible();
+  await expect(start.locator('[aria-current="step"]')).toHaveText("Grupo");
+  const panel = page.url();
+
+  await expect(
+    page.getByRole("button", { name: "Preparar invitación" }),
+  ).toHaveCount(0);
+  const team = page.locator("#equipo");
+  await team.getByRole("link", { name: "Verificar mi correo" }).click();
+  await expect(page).toHaveURL(/\/cuenta/);
+  await page
+    .getByText("Verificar mi correo para recibir o enviar invitaciones", {
+      exact: true,
+    })
+    .click();
+  await page
+    .getByLabel("Código de verificación de correo")
+    .fill(operator("admin", "verify-mailbox", email + "\n"));
+  await page.getByRole("button", { name: "Confirmar mi correo" }).click();
+  await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
+
+  await page.goto(panel);
+  await expect(
+    team.getByRole("button", { name: "Preparar invitación" }),
+  ).toBeVisible();
+  await start.getByRole("link", { name: "Crear primer grupo" }).click();
+  await expect(page).toHaveURL(/\/aula\?.*#crear-grupo$/);
+  await expect(
+    page.getByLabel("Nombre del grupo", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByLabel("Nombre del grupo", { exact: true })
+    .fill("Grupo Colibrí");
+  await page.getByLabel("Curso", { exact: true }).fill("Lectura inicial");
+  await page.getByRole("button", { name: "Guardar grupo" }).click();
+  await expect(
+    page.getByText("Cambio guardado.", { exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Mi panel", exact: true }).click();
+  await expect(page).toHaveURL(panel);
+  await expect(start.locator('[aria-current="step"]')).toHaveText(
+    "Lector ficticio",
+  );
+  await start.getByRole("link", { name: "Añadir lector ficticio" }).click();
+  await expect(page).toHaveURL(/\/aula\?.*#crear-lector$/);
+  await page.getByLabel("Alias del lector").fill("Nube");
+  await page.getByRole("checkbox", { name: /Este lector es ficticio/ }).check();
+  await page.getByRole("button", { name: "Guardar lector" }).click();
+  await expect(
+    page.getByText("Cambio guardado.", { exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("link", { name: "Mi panel", exact: true }).click();
+  await expect(page).toHaveURL(panel);
+  await expect(start.locator('[aria-current="step"]')).toHaveText(
+    "Primera lectura",
+  );
+  await start.getByRole("link", { name: "Preparar primera lectura" }).click();
+  await expect(page).toHaveURL(/\/aula\?.*#preparar$/);
+  const preparation = page.locator("#preparar");
+  await preparation.getByLabel("Material de partida").selectOption("inicial");
+  await preparation
+    .getByRole("checkbox", { name: /Es material de LeeContigo/ })
+    .check();
+  await preparation.getByRole("button", { name: "Asignar lectura" }).click();
+  await expect(
+    preparation.getByText("Lectura asignada.", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Mi panel", exact: true }).click();
+  await expect(page).toHaveURL(panel);
+  await expect(start).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Actividad del colegio" }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

@@ -3,7 +3,7 @@ import Image from "next/image";
 import { ReadingTools } from "./reading-tools";
 import readerStyles from "./lector.module.css";
 import { learnerRequest } from "./session";
-import { StudentForm } from "./student-form";
+import { StudentCodeForm, StudentForm } from "./student-form";
 import { LiveLibrary } from "./live-library";
 import { ReaderTrail } from "./trail";
 import { stages, type ChildWork } from "@/lib/learning";
@@ -25,6 +25,41 @@ export default async function LearningRoom({
   );
   const work: ChildWork | null = response.ok ? await response.json() : null;
   const current = work?.activity;
+  const unavailable = response.status === 403 || response.status >= 500;
+  const missingActivity = response.status === 404;
+
+  if (!work && !unavailable && !missingActivity) {
+    return (
+      <div className={styles.shell}>
+        <section
+          className={readerStyles.entry}
+          aria-labelledby="student-entry-title"
+        >
+          <header className={readerStyles.entryHero}>
+            <div>
+              <h1 id="student-entry-title">Mi espacio de lectura</h1>
+              <p>Entra con el código de tu acompañante.</p>
+            </div>
+            <Image
+              src="/characters/luma/poster-v3.webp"
+              width={112}
+              height={112}
+              alt=""
+              loading="eager"
+            />
+          </header>
+          <StudentCodeForm />
+          <footer className={readerStyles.entryFooter}>
+            <p>
+              Si comparten el dispositivo, entrar aquí cierra la sesión adulta.
+            </p>
+            <Link href="/">Volver a LeeContigo</Link>
+          </footer>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div
       className={styles.shell}
@@ -35,11 +70,7 @@ export default async function LearningRoom({
           <h1>
             {work ? "Las lecturas de " + work.alias : "Mi espacio de lectura"}
           </h1>
-          <p>
-            {work
-              ? stages[work.level].name
-              : "Escribe el código que te dio tu acompañante para abrir tu lectura."}
-          </p>
+          {work && <p>{stages[work.level].name}</p>}
         </div>
         <Image
           src="/characters/luma/poster-v3.webp"
@@ -50,42 +81,22 @@ export default async function LearningRoom({
       </header>
       {!work ? (
         <section className={styles.card}>
-          {response.status === 403 || response.status >= 500 ? (
+          {unavailable ? (
             <>
-              <h2>Tu aula está en pausa</h2>
+              <h2>
+                {response.status === 403
+                  ? "Tu aula está en pausa"
+                  : "Tus lecturas no cargaron"}
+              </h2>
               <p>
-                Pide ayuda a tu acompañante. Mientras tanto, puedes elegir un
-                cuento de la biblioteca.
+                Pide ayuda a tu acompañante o vuelve a intentarlo en un momento.
               </p>
               <Link href="/">Volver a LeeContigo</Link>
-            </>
-          ) : response.status === 404 ? (
-            <>
-              <h2>Esta lectura no está disponible</h2>
-              <Link href="/aprender">Volver a mis lecturas</Link>
             </>
           ) : (
             <>
-              <h2>Entrar con mi código</h2>
-              <StudentForm action="enter" button="Abrir mis lecturas">
-                <label>
-                  Código de estudiante
-                  <input
-                    name="code"
-                    required
-                    maxLength={24}
-                    autoCapitalize="characters"
-                    autoComplete="one-time-code"
-                    spellCheck={false}
-                    placeholder="Cuatro grupos de cuatro"
-                  />
-                </label>
-              </StudentForm>
-              <p>
-                Si comparten el dispositivo, entrar aquí cierra la sesión
-                adulta.
-              </p>
-              <Link href="/">Volver a LeeContigo</Link>
+              <h2>Esta lectura no está disponible</h2>
+              <Link href="/aprender">Volver a mis lecturas</Link>
             </>
           )}
         </section>

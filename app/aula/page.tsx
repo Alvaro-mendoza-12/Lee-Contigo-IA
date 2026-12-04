@@ -53,14 +53,20 @@ function FamilyTools({
 }
 function ReaderForm({
   family,
+  initiallyOpen,
   children,
 }: {
   family: boolean;
+  initiallyOpen: boolean;
   children: ReactNode;
 }) {
   if (family) return children;
   return (
-    <details className={styles.disclosure}>
+    <details
+      className={styles.disclosure}
+      id="crear-lector"
+      open={initiallyOpen || undefined}
+    >
       <summary>Añadir lector</summary>
       {children}
     </details>
@@ -127,6 +133,10 @@ export default async function Classroom({
     data.active &&
     query.accion === "lector" &&
     (!personal || active.length === 0);
+  const schoolSetup =
+    data?.kind === "school" && data.active && data.role === "owner";
+  const openingGroup = schoolSetup && query.accion === "grupo";
+  const openingReader = schoolSetup && query.accion === "lector";
   const finished = data?.profiles.reduce((sum, p) => sum + p.finished, 0) ?? 0;
   const workspaceTools = space && (
     <nav aria-label="Espacios de lectura" className={styles.nav}>
@@ -351,7 +361,11 @@ export default async function Classroom({
                 />
               )}
               {data.active && !family && (
-                <details className={styles.disclosure}>
+                <details
+                  className={styles.disclosure}
+                  id="crear-grupo"
+                  open={openingGroup || undefined}
+                >
                   <summary>Crear grupo o curso</summary>
                   <SchoolForm
                     space={space.id}
@@ -388,7 +402,7 @@ export default async function Classroom({
                 </details>
               )}
               {data.active && (family || data.groups.length > 0) && (
-                <ReaderForm family={family}>
+                <ReaderForm family={family} initiallyOpen={openingReader}>
                   <SchoolForm
                     space={space.id}
                     operation="profile"
@@ -411,7 +425,9 @@ export default async function Classroom({
                     />
                     <label>
                       Alias del lector
-                      <ReaderAliasInput focusOnOpen={creating} />
+                      <ReaderAliasInput
+                        focusOnOpen={creating || openingReader}
+                      />
                     </label>
                     <label className={styles.check}>
                       <input required type="checkbox" name="synthetic" />

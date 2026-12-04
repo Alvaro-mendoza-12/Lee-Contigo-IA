@@ -1,6 +1,84 @@
 import Link from "next/link";
+import { ArrowRight, Check } from "lucide-react";
 import { type Dashboard } from "@/lib/learning";
 import styles from "./panel.module.css";
+
+const setupSteps = ["Grupo", "Lector ficticio", "Primera lectura"];
+
+export function InstitutionSetup({
+  data,
+  space,
+  hasSeats,
+}: {
+  data: Dashboard;
+  space: string;
+  hasSeats: boolean;
+}) {
+  const readers = data.profiles.filter(
+    (profile) => !profile.archived && profile.syntheticDeclaredAt != null,
+  );
+  if (readers.some((profile) => profile.assigned > 0)) return null;
+
+  const classroom = "/aula?" + new URLSearchParams({ espacio: space });
+  const next = !data.groups.length ? 0 : !readers.length ? 1 : 2;
+  const actions = [
+    {
+      href: classroom + "&accion=grupo#crear-grupo",
+      label: "Crear primer grupo",
+      description:
+        "Dale al grupo un nombre y un curso. Puedes incorporar al equipo docente más adelante.",
+    },
+    hasSeats
+      ? {
+          href: classroom + "&accion=lector#crear-lector",
+          label: "Añadir lector ficticio",
+          description:
+            "Agrega un alias de ejemplo al grupo y elige su etapa de lectura.",
+        }
+      : {
+          href: classroom + "#lectores",
+          label: "Revisar lectores del grupo",
+          description:
+            "Revisa los perfiles del grupo para usar un lector ficticio o liberar una plaza.",
+        },
+    {
+      href: classroom + "#preparar",
+      label: "Preparar primera lectura",
+      description:
+        "Escoge una lectura de ejemplo o prepara un fragmento para el grupo.",
+    },
+  ];
+  const action = actions[next];
+
+  return (
+    <section className={styles.setup} aria-labelledby="school-setup-title">
+      <div>
+        <h2 id="school-setup-title">Prepara la primera lectura</h2>
+        <p>{action.description}</p>
+      </div>
+      <ol
+        className={styles.setupSteps}
+        role="list"
+        aria-label="Pasos para comenzar"
+      >
+        {setupSteps.map((step, index) => (
+          <li key={step} aria-current={index === next ? "step" : undefined}>
+            {index < next ? (
+              <>
+                <Check size={16} aria-hidden="true" />
+                <span className="sr-only">Completado </span>
+              </>
+            ) : null}
+            {step}
+          </li>
+        ))}
+      </ol>
+      <Link className={styles.primary} href={action.href}>
+        {action.label} <ArrowRight size={18} aria-hidden="true" />
+      </Link>
+    </section>
+  );
+}
 
 export function InstitutionOverview({
   data,

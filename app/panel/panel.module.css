@@ -80,6 +80,58 @@
   flex-wrap: wrap;
   gap: 0.65rem;
 }
+.setup {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  padding: clamp(1rem, 3vw, 1.6rem);
+  margin-block: 1rem;
+  border: 1px solid #c3d8c9;
+  border-radius: 1.2rem;
+  background: #fffdf4;
+}
+.setup h2 {
+  line-height: 1.2;
+  margin: 0;
+}
+.setup p {
+  margin: 0.35rem 0 0;
+}
+.setupSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setupSteps li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 0.5rem;
+  color: #2e4e37;
+  background: #eaf1e7;
+  font-size: 0.83rem;
+}
+.setupSteps li[aria-current] {
+  outline: 1px solid #4d7658;
+  font-weight: 800;
+}
+.setup a {
+  gap: 0.4rem;
+}
+.card .mailboxNotice {
+  padding: 0.75rem;
+  background: #edf4ec;
+  border-radius: 0.55rem;
+}
+.mailboxNotice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .form,
 .form label {
   display: grid;

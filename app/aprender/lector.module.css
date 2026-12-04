@@ -21,6 +21,107 @@
   width: 100%;
   height: auto;
 }
+.entry {
+  max-width: 34rem;
+  margin-inline: auto;
+  border: 1px solid #bfcebc;
+  border-radius: 1.6rem;
+  background: #fffdf8;
+}
+.entryHero {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) clamp(3rem, 15vw, 5.75rem);
+  gap: 0.6rem;
+  padding: clamp(0.9rem, 4vw, 1.65rem);
+  background: linear-gradient(125deg, #e0f1e1, #f9eecf);
+  border-radius: calc(1.6rem - 1px) calc(1.6rem - 1px) 0 0;
+  color: #254d3a;
+}
+.entryHero h1 {
+  margin: 0;
+  font-size: clamp(1.55rem, 5.5vw, 2.45rem);
+  line-height: 1.06;
+}
+.entryHero p {
+  margin: 0.38rem 0 0;
+  line-height: 1.35;
+}
+.entryHero img {
+  width: 100%;
+  height: auto;
+}
+.codeForm {
+  display: grid;
+  gap: 0.48rem;
+  padding: clamp(0.9rem, 4vw, 1.65rem);
+}
+.codeForm label {
+  font-weight: 800;
+}
+.codeForm p,
+.entryFooter p {
+  margin: 0;
+  line-height: 1.4;
+}
+.codeExample {
+  color: #365446;
+  font-size: 0.87rem;
+}
+.codeExample code {
+  display: inline-block;
+  margin-inline-start: 0.25rem;
+  padding: 0.12rem 0.42rem;
+  border-radius: 0.4rem;
+  background: #eaf1e4;
+  color: #143e2e;
+  white-space: nowrap;
+}
+.codeForm input:not([type="hidden"]) {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #75897c;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #143e2e;
+  font:
+    700 clamp(1rem, 4.2vw, 1.2rem) / 1.3 ui-monospace,
+    monospace;
+  text-transform: uppercase;
+}
+.codeForm input[aria-invalid="true"] {
+  border-color: #9f3128;
+}
+.codeForm input:focus-visible {
+  outline: 2px solid #245b48;
+  outline-offset: 2px;
+}
+.codeForm button {
+  min-height: 3rem;
+  margin-top: 0.23rem;
+}
+.codeError {
+  color: #90291f;
+}
+.entryFooter {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.75rem clamp(0.9rem, 4vw, 1.65rem);
+  border-top: 1px solid #dce5d9;
+  color: #40594b;
+  font-size: 0.9rem;
+}
+.entryFooter a {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  min-height: 2.75rem;
+  color: #254d3a;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .meter {
   display: block;
   width: min(100%, 20rem);

@@ -141,6 +141,22 @@ export async function updateLearning(
   }
   revalidatePath("/aula");
   if (
+    [
+      "group",
+      "update-group",
+      "profile",
+      "transfer",
+      "archive",
+      "restore",
+      "delete-profile",
+      "confirm-synthetic",
+      "assign",
+      "reuse-material",
+      "withdraw-material",
+    ].includes(operation)
+  )
+    revalidatePath("/panel");
+  if (
     operation === "profile" &&
     value("showReaderCard") === "yes" &&
     typeof result?.id === "string"

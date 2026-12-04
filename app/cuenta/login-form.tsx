@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BookOpen, Eye, EyeOff, School, UsersRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { AccountMode } from "@/lib/adult-auth";
 import { submitAdultAccount } from "./actions";
@@ -11,7 +12,27 @@ const label = {
   register: "Crear mi cuenta",
   recover: "Cambiar mi contraseña",
 };
-type AccountKind = "personal" | "family" | "school";
+const accountKinds = [
+  {
+    value: "personal",
+    name: "Personal",
+    description: "Un perfil lector",
+    Icon: BookOpen,
+  },
+  {
+    value: "family",
+    name: "Familia",
+    description: "Lecturas en casa",
+    Icon: UsersRound,
+  },
+  {
+    value: "school",
+    name: "Institución educativa",
+    description: "Aulas y docentes",
+    Icon: School,
+  },
+] as const;
+type AccountKind = (typeof accountKinds)[number]["value"];
 
 export function AccountForm({
   mode,
@@ -26,11 +47,16 @@ export function AccountForm({
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const direct = mode === "register" && !invited;
   const libraryQuery = libraryEntry ? "&destino=biblioteca" : "";
   return (
     <>
-      <form action={submit} className={styles.form}>
+      <form
+        action={submit}
+        className={styles.form}
+        onSubmit={() => setPasswordVisible(false)}
+      >
         <input type="hidden" name="mode" value={mode} />
         {libraryEntry && mode !== "register" && (
           <input type="hidden" name="destino" value="biblioteca" />
@@ -44,28 +70,31 @@ export function AccountForm({
         )}
         {direct && (
           <>
-            <label>
-              Tipo de cuenta
-              <select
-                name="kind"
-                value={kind}
-                aria-describedby={
-                  kind !== "family" ? "account-kind-hint" : undefined
-                }
-                onChange={(event) => setKind(event.target.value as AccountKind)}
-              >
-                <option value="personal">Personal</option>
-                <option value="family">Familia</option>
-                <option value="school">Institución educativa</option>
-              </select>
-            </label>
-            {kind !== "family" && (
-              <small className={styles.kindHint} id="account-kind-hint">
-                {kind === "personal"
-                  ? "Empieza gratis con un perfil lector."
-                  : "Organiza grupos, invita docentes y da códigos a tus estudiantes."}
-              </small>
-            )}
+            <fieldset className={styles.kindField}>
+              <legend>Tipo de cuenta</legend>
+              <div className={styles.kindOptions}>
+                {accountKinds.map(({ value, name, description, Icon }) => (
+                  <label className={styles.kindChoice} key={value}>
+                    <input
+                      type="radio"
+                      name="kind"
+                      value={value}
+                      checked={kind === value}
+                      aria-labelledby={`account-kind-${value}`}
+                      aria-describedby={`account-kind-hint-${value}`}
+                      onChange={() => setKind(value)}
+                    />
+                    <Icon size={21} aria-hidden="true" />
+                    <span>
+                      <strong id={`account-kind-${value}`}>{name}</strong>
+                      <small id={`account-kind-hint-${value}`}>
+                        {description}
+                      </small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             {kind === "school" && (
               <label>
                 Tipo de institución
@@ -133,18 +162,40 @@ export function AccountForm({
               </Link>
             )}
           </div>
-          <input
-            id="account-password"
-            name="password"
-            type="password"
-            autoComplete={
-              mode === "login" ? "current-password" : "new-password"
-            }
-            aria-describedby={mode !== "login" ? "password-length" : undefined}
-            minLength={mode === "login" ? undefined : 8}
-            maxLength={256}
-            required
-          />
+          <div className={styles.passwordInput}>
+            <input
+              id="account-password"
+              name="password"
+              type={passwordVisible ? "text" : "password"}
+              autoComplete={
+                mode === "login" ? "current-password" : "new-password"
+              }
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-describedby={
+                mode !== "login" ? "password-length" : undefined
+              }
+              minLength={mode === "login" ? undefined : 8}
+              maxLength={256}
+              required
+            />
+            <button
+              type="button"
+              aria-controls="account-password"
+              aria-label={
+                passwordVisible ? "Ocultar contraseña" : "Mostrar contraseña"
+              }
+              className={styles.passwordToggle}
+              onClick={() => setPasswordVisible((visible) => !visible)}
+            >
+              {passwordVisible ? (
+                <EyeOff size={17} aria-hidden="true" />
+              ) : (
+                <Eye size={17} aria-hidden="true" />
+              )}
+              {passwordVisible ? "Ocultar" : "Mostrar"}
+            </button>
+          </div>
           {mode !== "login" && (
             <small id="password-length">Usa entre 8 y 128 caracteres.</small>
           )}

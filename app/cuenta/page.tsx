@@ -38,6 +38,15 @@ export default async function AdultAccountPage({
       : accion === "recuperar"
         ? "recover"
         : "login";
+  const showReaderEntry = access.status === "signed-out" && mode === "login";
+  const heading =
+    access.status === "active"
+      ? "Perfil y sesiones"
+      : access.status === "signed-out" && mode === "register"
+        ? "Crear mi cuenta de LeeContigo"
+        : access.status === "signed-out" && mode === "recover"
+          ? "Recuperar el acceso"
+          : "Cuenta de acompañante";
   const config =
     (invited || mode === "recover") && access.status === "signed-out"
       ? adultAuthConfig()
@@ -63,14 +72,12 @@ export default async function AdultAccountPage({
     institutionType: "school" | "academy" | "organization" | null;
   } | null = settingsResponse?.ok ? await settingsResponse.json() : null;
   return (
-    <div className={styles.accountPage}>
+    <div
+      className={`${styles.accountPage}${showReaderEntry ? "" : " " + styles.accountPageSingle}`}
+    >
       <div className={styles.accountLayout}>
         <section className={styles.card}>
-          <h1>
-            {access.status === "active"
-              ? "Perfil y sesiones"
-              : "Cuenta de acompañante"}
-          </h1>
+          <h1>{heading}</h1>
           {aviso === "recuperada" && (
             <p role="status">
               Ya puedes entrar con tu nueva contraseña. Las sesiones anteriores
@@ -263,14 +270,13 @@ export default async function AdultAccountPage({
                 </p>
               ) : mode === "register" ? (
                 <>
-                  <h2>Crear mi cuenta de LeeContigo</h2>
                   <p>
                     {invited
                       ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
-                      : "Elige un espacio personal, familiar o para tu institución."}
+                      : "Selecciona el espacio que quieres preparar."}
                   </p>
                   {!invited && (
-                    <p>
+                    <p className={styles.legalNote}>
                       Consulta el{" "}
                       <Link href="/privacidad">aviso de privacidad</Link> y las{" "}
                       <Link href="/condiciones">condiciones de la beta</Link>.
@@ -279,7 +285,6 @@ export default async function AdultAccountPage({
                 </>
               ) : (
                 <>
-                  <h2>Recuperar el acceso</h2>
                   <p>
                     {automatic
                       ? "Pide un código para tu correo verificado y luego cambia tu contraseña. El código vence en 15 minutos."
@@ -361,22 +366,24 @@ export default async function AdultAccountPage({
             </Link>
           )}
         </section>
-        <aside
-          className={styles.studentOption}
-          aria-labelledby="entrada-lector"
-        >
-          <div className={styles.studentArt}>
-            <ReaderCompanion />
-          </div>
-          <div className={styles.studentCopy}>
-            <h2 id="entrada-lector">¿Tienes un código de lector?</h2>
-            <p>Usa el código que te dio tu acompañante.</p>
-          </div>
-          <Link href="/aprender" className={styles.childLink}>
-            Entrar con un código de lector{" "}
-            <ArrowRight size={17} aria-hidden="true" />
-          </Link>
-        </aside>
+        {showReaderEntry && (
+          <aside
+            className={styles.studentOption}
+            aria-labelledby="entrada-lector"
+          >
+            <div className={styles.studentArt}>
+              <ReaderCompanion />
+            </div>
+            <div className={styles.studentCopy}>
+              <h2 id="entrada-lector">¿Tienes un código de lector?</h2>
+              <p>Usa el código que te dio tu acompañante.</p>
+            </div>
+            <Link href="/aprender" className={styles.childLink}>
+              Entrar con un código de lector{" "}
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </aside>
+        )}
       </div>
       <nav
         className={styles.accountUtility}

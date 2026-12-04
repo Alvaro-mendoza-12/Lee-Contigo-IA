@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { PaymentPreview } from "@/components/payment-preview";
 import { redirect } from "next/navigation";
-import { InstitutionOverview } from "./institution-overview";
+import { InstitutionOverview, InstitutionSetup } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
 import { supportLink } from "@/lib/support";
@@ -94,7 +94,13 @@ function WorkspaceField({ id }: { id: string }) {
   return <input type="hidden" name="workspaceId" value={id} />;
 }
 
-function Membership({ data }: { data: Summary }) {
+function Membership({
+  data,
+  mailboxPending,
+}: {
+  data: Summary;
+  mailboxPending: boolean;
+}) {
   const { workspace, members } = data;
   const school = workspace.kind === "school";
   return (
@@ -104,7 +110,13 @@ function Membership({ data }: { data: Summary }) {
         Invita a una persona adulta por su correo. Podrá trabajar con los
         perfiles y materiales de este espacio.
       </p>
-      {data.license.active && (
+      {data.license.active && mailboxPending && (
+        <p className={styles.mailboxNotice}>
+          Confirma tu correo para invitar a otras personas al colegio.{" "}
+          <Link href="/cuenta">Verificar mi correo</Link>
+        </p>
+      )}
+      {data.license.active && !mailboxPending && (
         <PanelForm operation="invite" label="Preparar invitación">
           <WorkspaceField id={workspace.id} />
           <input
@@ -228,16 +240,23 @@ export default async function Panel({
     data && !data.license.active && !data.license.suspended
       ? data.license.endsAt
       : null;
-  const storyReply = await workspaceRequest("story-usage");
-  const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
-  const report =
+  const [storyReply, report, account] = await Promise.all([
+    workspaceRequest("story-usage"),
     institutional && data && (data.license.active || data.license.endsAt)
-      ? await adultServiceRequest("learning", {
+      ? adultServiceRequest("learning", {
           operation: "dashboard",
           input: { workspaceId: data.workspace.id },
         })
-      : null;
+      : null,
+    institutional && data?.license.active
+      ? workspaceRequest("account-settings")
+      : null,
+  ]);
+  const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
   const dashboard: Dashboard | null = report?.ok ? await report.json() : null;
+  const mailboxPending =
+    account?.ok === true &&
+    (await account.json().catch(() => null))?.mailboxVerified === 0;
   return (
     <article className={styles.page}>
       <Link className={styles.back} href="/cuenta">
@@ -258,7 +277,7 @@ export default async function Panel({
           {feedback[query.hecho]}
         </p>
       )}
-      {workspaces.length > 0 && (
+      {workspaces.length > (institutional ? 1 : 0) && (
         <nav className={styles.spaces} aria-label="Elegir espacio">
           {workspaces.map((w) => (
             <Link
@@ -356,6 +375,13 @@ export default async function Panel({
               </div>
             )}
           </section>
+          {institutional && data.license.active && dashboard?.active && (
+            <InstitutionSetup
+              data={dashboard}
+              space={data.workspace.id}
+              hasSeats={data.license.used < data.license.capacity}
+            />
+          )}
           {institutional &&
             (data.license.active || data.license.endsAt != null) && (
               <InstitutionOverview
@@ -371,7 +397,11 @@ export default async function Panel({
             )}
           {data.workspace.role === "owner" && (
             <div className={styles.grid}>
-              <Membership key={"miembros-" + data.workspace.id} data={data} />
+              <Membership
+                key={"miembros-" + data.workspace.id}
+                data={data}
+                mailboxPending={mailboxPending}
+              />
               <div>
                 <PaymentPreview
                   key={data.workspace.id}

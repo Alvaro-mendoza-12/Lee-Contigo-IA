@@ -13,7 +13,7 @@ import {
   initializeWorkspaces,
 } from "../servidor-cuentas/workspaces.mjs";
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, initialTime = Date.now()) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(
@@ -28,7 +28,7 @@ function fixture(t: TestContext) {
       user,
       user + "@example.test",
     );
-  let time = Date.now();
+  let time = initialTime;
   const clock = () => time;
   const commercial = createWorkspaces(db, clock, (fn: () => unknown) => fn());
   const learning = createLearning(db, clock, commercial);
@@ -597,6 +597,70 @@ test("al volver después de recibir otra lectura se retoma la que tenía un inte
   assert.equal(work.activity.hint, material.hint);
   child(resumed, "submit", { taskId, choice: 0, revision: 1 });
   assert.notEqual(child(resumed, "student-work").activity.id, taskId);
+});
+
+test("la sonda del lector cambia con el avance y las metas visibles, y conserva la revisión cuando solo avanza el reloj", (t) => {
+  const { adult, child, advance } = fixture(
+    t,
+    Date.parse("2026-12-14T04:55:00Z"),
+  );
+  const enterReader = () => {
+    const profileId = adult("titular", "casa", "profile", {
+      alias: "Río",
+      level: "fluidez",
+    }).id;
+    const code = adult("titular", "casa", "entry", { profileId }).code;
+    return { profileId, token: child(code, "enter").studentToken };
+  };
+  const { profileId, token } = enterReader();
+  const secondReader = enterReader();
+  const observe = (): string => {
+    const revision = child(token, "student-work").revision;
+    assert.deepEqual(child(token, "student-work", { checkOnly: true }), {
+      revision,
+    });
+    return revision;
+  };
+
+  let previous = observe();
+  assert.notEqual(
+    previous,
+    child(secondReader.token, "student-work", { checkOnly: true }).revision,
+  );
+  advance(60_000);
+  assert.equal(observe(), previous);
+
+  const expectChange = () => {
+    const revision = observe();
+    assert.notEqual(revision, previous);
+    previous = revision;
+  };
+  adult("titular", "casa", "rectify-alias", { profileId, alias: "Lago" });
+  expectChange();
+  adult("titular", "casa", "level", { profileId, level: "interpretacion" });
+  expectChange();
+  adult("titular", "casa", "weekly-save", {
+    profileId,
+    weekId: "2026-12-07",
+    part: "target",
+    target: 2,
+  });
+  expectChange();
+  adult("titular", "casa", "assign", { ...material, profileId });
+  expectChange();
+
+  const taskId = child(token, "student-work").activity.id;
+  const firstTry = { taskId, choice: 1, revision: 0 };
+  child(token, "submit", firstTry);
+  expectChange();
+  child(token, "submit", firstTry);
+  assert.equal(observe(), previous);
+  child(token, "submit", { taskId, choice: 0, revision: 1 });
+  expectChange();
+  advance(60_000);
+  assert.equal(observe(), previous);
+  advance(3 * 60_000);
+  expectChange();
 });
 
 test("la biblioteca prepara una vez, reutiliza por destinatario y mantiene privadas las colecciones de adultos", (t) => {

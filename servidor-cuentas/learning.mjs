@@ -110,6 +110,26 @@ function atomic(db, action) {
 }
 
 export function createLearning(db, now, commercial) {
+  const taskProgressColumns =
+    "t.id,t.attempts,t.understood,t.completed_at AS completedAt";
+  const taskMaterialJoin =
+    "FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id";
+  const visibleTasks =
+    "WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC";
+  const studentProgress = db.prepare(
+    `SELECT ${taskProgressColumns} ${taskMaterialJoin} ${visibleTasks}`,
+  );
+  const studentTasks = db.prepare(
+    `SELECT ${taskProgressColumns},m.title,m.level,c.activity_key AS editorialKey
+    ${taskMaterialJoin} LEFT JOIN reading_path_materials c ON c.material_id=m.id
+    ${visibleTasks}`,
+  );
+  const studentWeekGoal = db.prepare(
+    `SELECT target,(SELECT count(*) FROM learning_tasks t
+      WHERE t.profile_id=g.profile_id AND t.completed_at BETWEEN ? AND ?) AS finished
+    FROM reading_week_targets g WHERE g.profile_id=? AND g.week_id=?`,
+  );
+
   function adult(subject, operation, input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input))
       fail(400, "invalid_input");
@@ -661,45 +681,35 @@ export function createLearning(db, now, commercial) {
         return { ok: true };
       }
       if (operation !== "student-work") fail(400, "invalid_input");
-      if (input.checkOnly === true) {
-        const visible = db
-          .prepare(
-            `SELECT t.id FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
-          WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC`,
-          )
-          .all(profile.id, profile.workspace_id);
-        return { revision: hash(visible.map((t) => t.id).join(",")) };
-      }
-      const tasks = db
-        .prepare(
-          `SELECT t.id,m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS editorialKey
-        FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
-        LEFT JOIN reading_path_materials c ON c.material_id=m.id
-        WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC`,
-        )
-        .all(profile.id, profile.workspace_id)
-        .map(({ editorialKey, ...task }) => {
-          const entry = pathwayCatalog.find(
-            (item) => item.key === editorialKey,
-          );
-          return entry ? { ...task, skill: skillNames[entry.skill] } : task;
-        });
-      const week = readingWeek(now());
-      const weeklyTarget = db
-        .prepare(
-          "SELECT target FROM reading_week_targets WHERE profile_id=? AND week_id=?",
-        )
-        .get(profile.id, week.id)?.target;
-      const weekGoal = weeklyTarget
-        ? {
-            target: weeklyTarget,
-            finished: db
-              .prepare(
-                "SELECT count(*) AS total FROM learning_tasks WHERE profile_id=? AND completed_at BETWEEN ? AND ?",
-              )
-              .get(profile.id, week.start, now()).total,
-          }
-        : null;
+      const checkOnly = input.checkOnly === true;
+      const rows = (checkOnly ? studentProgress : studentTasks).all(
+        profile.id,
+        profile.workspace_id,
+      );
+      const at = now();
+      const week = readingWeek(at);
+      const weekGoal =
+        studentWeekGoal.get(week.start, at, profile.id, week.id) ?? null;
+      const revision = hash(
+        JSON.stringify([
+          profile.id,
+          profile.alias,
+          profile.level,
+          weekGoal,
+          rows.map(({ id, attempts, understood, completedAt }) => [
+            id,
+            attempts,
+            understood,
+            completedAt,
+          ]),
+        ]),
+      );
+      if (checkOnly) return { revision };
+
+      const tasks = rows.map(({ editorialKey, ...task }) => {
+        const entry = pathwayCatalog.find((item) => item.key === editorialKey);
+        return entry ? { ...task, skill: skillNames[entry.skill] } : task;
+      });
       const selected = input.taskId
         ? tasks.find((t) => t.id === input.taskId)
         : (tasks.find((t) => t.completedAt === null && t.attempts > 0) ??
@@ -721,7 +731,7 @@ export function createLearning(db, now, commercial) {
         scope: hash("leecontigo/library/" + profile.id),
         weekGoal,
         tasks,
-        revision: hash(tasks.map((t) => t.id).join(",")),
+        revision,
         activity: detail
           ? {
               ...selected,

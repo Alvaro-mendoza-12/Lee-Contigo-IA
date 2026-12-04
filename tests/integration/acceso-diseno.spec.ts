@@ -60,6 +60,19 @@ test("en móvil el teclado permite entrar, recuperar la contraseña y abrir la i
   });
   expect(focus).toEqual({ input: true, labels: false });
   await tabTo(page, password);
+  await password.fill("Clave ficticia");
+  const revealPassword = main.getByRole("button", {
+    name: "Mostrar contraseña",
+  });
+  await tabTo(page, revealPassword);
+  await page.keyboard.press("Space");
+  await expect(password).toHaveAttribute("type", "text");
+  await expect(password).toHaveValue("Clave ficticia");
+  await expect(
+    main.getByRole("button", { name: "Ocultar contraseña" }),
+  ).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(password).toHaveAttribute("type", "password");
   await tabTo(page, submit);
   await page.keyboard.press("Enter");
   await expect(email).toBeFocused(); // El navegador dirige al primer campo obligatorio.
@@ -80,4 +93,36 @@ test("en móvil el teclado permite entrar, recuperar la contraseña y abrir la i
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/cuenta\?accion=invitacion$/);
   await expect(main.getByLabel("Código de invitación")).toBeVisible();
+});
+
+test("el registro muestra las tres cuentas y pide solo los datos de la opción elegida", async ({
+  page,
+}) => {
+  await page.goto("/cuenta?accion=alta&tipo=personal");
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Crear mi cuenta de LeeContigo",
+    }),
+  ).toBeVisible();
+  const kinds = page.getByRole("group", { name: "Tipo de cuenta" });
+  const personal = kinds.getByRole("radio", { name: "Personal", exact: true });
+  const family = kinds.getByRole("radio", { name: "Familia", exact: true });
+  const school = kinds.getByRole("radio", {
+    name: "Institución educativa",
+    exact: true,
+  });
+  await expect(personal).toBeChecked();
+  await expect(page.locator("[name=workspaceName]")).toHaveCount(0);
+  await tabTo(page, personal);
+  await page.keyboard.press("ArrowDown");
+  await expect(family).toBeChecked();
+  await expect(page.getByLabel("Nombre de tu espacio familiar")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(school).toBeChecked();
+  await expect(page.getByLabel("Nombre de la institución")).toBeVisible();
+  await expect(page.getByLabel("Tipo de institución")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
 });

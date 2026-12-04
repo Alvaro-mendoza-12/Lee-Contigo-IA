@@ -15,6 +15,8 @@ Una cuenta adulta o un código de lector dan acceso a la biblioteca. La página 
 
 ## Cómo avanza un lector del aula
 
+En la entrada de estudiantes puedes escribir o pegar el código con espacios o guiones. El formulario muestra un ejemplo permanente de los cuatro grupos y conserva lo escrito si debes corregirlo.
+
 El lector entra con su código y ve su alias, el avatar elegido y una lectura para continuar. Una actividad que ya tiene un intento se ofrece primero. El mapa muestra cuatro estaciones por página y permite escoger pendientes o terminadas. Cada estación abre la actividad real e indica si se resolvió al primer intento, con una pista o si queda para conversar. Cuando el adulto indica una meta semanal, el lector ve el número de actividades completadas esa semana. Para los textos de la colección editorial, las habilidades practicadas se cuentan a partir de lecturas terminadas. Terminar uno de estos textos abre su palabra explicada y una actividad de creación o conversación. La puntuación de la biblioteca no decide la etapa escolar ni determina una evaluación clínica.
 
 Los marcadores y los libros locales se guardan con un identificador opaco distinto por cuenta o lector. El cambio de perfil en un dispositivo compartido abre otra estantería. Los datos del navegador anteriores a esta separación carecen de un titular verificable y se mantienen fuera de las nuevas estanterías. La voz y el tamaño de letra conservan sus ajustes de dispositivo.

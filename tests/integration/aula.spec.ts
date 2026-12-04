@@ -87,12 +87,34 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
     .locator("strong")
     .filter({ hasText: /^[0-9A-F]{4}( [0-9A-F]{4}){3}$/ })
     .innerText();
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/aprender");
-  await page.getByLabel("Código de estudiante").fill(code);
-  await page.getByRole("button", { name: "Abrir mis lecturas" }).click();
+  const input = page.getByLabel("Código de estudiante");
+  const start = page.getByRole("button", { name: "Abrir mis lecturas" });
+  await expect(input).toHaveAccessibleDescription(/cuatro grupos completos/);
+  await expect(start).toBeInViewport();
+  const error = page.getByRole("main").getByRole("alert");
+  await input.fill("ab-12");
+  await start.click();
+  await expect(error).toHaveText(
+    "Revisa que tu código tenga cuatro grupos de cuatro letras o números.",
+  );
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(input).toHaveAccessibleDescription(/Revisa que tu código/);
+  await expect(input).toHaveValue("AB12");
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "leecontigo-adulto",
+    ),
+  ).toBe(true);
+  await input.fill(code.toLowerCase().replaceAll(" ", "–"));
+  await expect(error).toHaveCount(0);
+  await start.click();
   await expect(
     page.getByRole("heading", { name: "Las lecturas de Colibrí" }),
   ).toBeVisible();
+  if (viewport) await page.setViewportSize(viewport);
   expect(
     (await page.context().cookies()).find(
       (c) => c.name === "leecontigo-adulto",
