@@ -91,9 +91,10 @@ export function Workshop({
             {question.representation && !outcome && (
               <details className={styles.example}>
                 <summary>Dibujar los datos</summary>
-                <p>{question.representation}</p>
-                {question.problemModel && (
+                {question.problemModel ? (
                   <ProblemBoard model={question.problemModel} />
+                ) : (
+                  <p>{question.representation}</p>
                 )}
                 <a className={styles.textLink} href="#opciones-taller">
                   Volver a las opciones

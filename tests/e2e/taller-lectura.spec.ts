@@ -37,7 +37,7 @@ test("relee una pista, distingue palabras, resuelve y escribe un borrador privad
   await expect(page.getByText(/Di una frase con «tubo»/)).toBeVisible();
   await next.click();
   await page.getByText("Dibujar los datos", { exact: true }).click();
-  await expect(page.getByText(/Marca los ocho litros/)).toBeVisible();
+  await expect(page.getByText(/Usa una ficha por cada unidad/)).toBeVisible();
   const reserve = page.getByLabel("Brotes nuevos");
   const first = page.getByLabel("Primera jardinera");
   const second = page.getByLabel("Segunda jardinera");
