@@ -89,6 +89,9 @@ export default async function GroupReadingPage({
         <Link href={directory + "#directorio-lectores"}>
           Ver perfiles del grupo
         </Link>
+        <Link href={"/aula/piloto?" + new URLSearchParams({ espacio, grupo })}>
+          Fichas para observar el aprendizaje
+        </Link>
       </nav>
       <header className={routeStyles.header}>
         <h1>Habilidades de {report.group.name}</h1>

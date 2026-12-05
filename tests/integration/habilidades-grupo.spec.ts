@@ -353,6 +353,18 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       (await new AxeBuilder({ page }).include("#refuerzo-taller").analyze())
         .violations,
     ).toEqual([]);
+    await page
+      .getByRole("link", { name: "Fichas para observar el aprendizaje" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Observar el aprendizaje lector" }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Volver al aula" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Habilidades de Bosque" }),
+    ).toBeVisible();
+    await child.goto("/aula/piloto");
+    await expect(child).toHaveURL(/\/aprender$/);
   } finally {
     await learner.close();
   }

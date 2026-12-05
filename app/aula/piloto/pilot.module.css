@@ -1,0 +1,210 @@
+.page {
+  width: min(100% - 2rem, 63rem);
+  margin-inline: auto;
+  padding: clamp(0.8rem, 3vw, 2rem) 0 3rem;
+  color: var(--forest-dark);
+}
+
+.toolbar,
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+.toolbar {
+  justify-content: space-between;
+  margin-bottom: 0.7rem;
+}
+
+.toolbar a,
+.choices a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 750;
+}
+
+.choices a {
+  padding-inline: 0.75rem;
+  border: 1px solid #aebeb6;
+  border-radius: 0.8rem;
+}
+
+.choices [aria-current="page"] {
+  color: var(--white);
+  background: var(--forest-dark);
+}
+
+.hero,
+.panel,
+.sheet {
+  padding: clamp(1rem, 3vw, 1.8rem);
+  border: 1px solid #cbd9d0;
+  border-radius: 1.15rem;
+  background: var(--white);
+}
+
+.hero {
+  display: flex;
+  align-items: start;
+  gap: 0.65rem;
+  margin-bottom: 0.9rem;
+  background: var(--mint);
+}
+
+.hero svg {
+  flex: none;
+}
+
+.hero h1,
+.sheet h1 {
+  font-size: clamp(1.7rem, 4vw, 2.9rem);
+  line-height: 1.14;
+}
+
+.hero h1,
+.panel h2,
+.sheet h1 {
+  margin: 0;
+}
+
+.panel {
+  margin-block: 0.85rem;
+}
+
+.panel > h2:not(:first-child) {
+  margin-top: 0.9rem;
+}
+
+.panel p,
+.sheet p {
+  line-height: 1.6;
+}
+
+.prompts {
+  display: grid;
+  gap: 0.6rem;
+  padding-inline-start: 1.4rem;
+  line-height: 1.55;
+}
+
+.passage {
+  padding: 0.75rem 1rem;
+  border-radius: 0.85rem;
+  background: var(--sage);
+  font-size: 1.15rem;
+}
+
+.passage p {
+  margin: 0.4rem 0;
+}
+
+.folio {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.rubric,
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 0.65rem;
+  margin-top: 1rem;
+}
+
+.criterion {
+  min-width: 0;
+  margin: 0;
+  padding: 0.8rem;
+  border: 1px solid #c8dacf;
+  border-radius: 0.75rem;
+  background: var(--sage);
+}
+
+.criterion summary,
+.criterion legend {
+  font-weight: 800;
+}
+
+.criterion summary {
+  min-height: 30px;
+  cursor: pointer;
+}
+
+.criterion label {
+  display: grid;
+  gap: 0.3rem;
+  margin-bottom: 0.55rem;
+}
+
+.criterion select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.35rem;
+  color: inherit;
+  font: inherit;
+  background: var(--white);
+  border: 1px solid #788c80;
+  border-radius: 0.5rem;
+}
+
+.criterion p:last-child {
+  margin-bottom: 0;
+}
+
+.compareStatus {
+  font-weight: 750;
+}
+
+.note {
+  font-size: 0.95rem;
+}
+
+@media print {
+  :global(body):has(.page[data-pilot-sheet]) {
+    color: #000;
+    background: #fff;
+  }
+
+  :global(body):has(.page[data-pilot-sheet]) > :not(:global(main)),
+  .page[data-pilot-sheet] .toolbar {
+    display: none !important;
+  }
+
+  :global(body):has(.page[data-pilot-sheet])::before,
+  :global(body):has(.page[data-pilot-sheet])::after {
+    display: none;
+  }
+
+  .page[data-pilot-sheet],
+  .sheet {
+    width: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: #000;
+    background: #fff;
+  }
+
+  .passage {
+    padding: 0;
+    background: #fff;
+  }
+
+  .sheet .passage {
+    font-size: 15pt;
+  }
+
+  .sheet .prompts {
+    gap: 0.75rem;
+    font-size: 13pt;
+  }
+
+  .sheet li {
+    break-inside: avoid;
+  }
+}
