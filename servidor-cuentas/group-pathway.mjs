@@ -10,11 +10,21 @@ import { workshopGroupProgress } from "./workshop-assignments.mjs";
 const workshops = ["escritura", "ortografia", "problemas"];
 
 // The caller authorizes the group and provides the current, eligible profiles.
-export function groupPathway(db, group, profiles, workspaceId, at, editable) {
+export function groupPathway(
+  db,
+  group,
+  profiles,
+  workspaceId,
+  at,
+  editable,
+  focus,
+) {
+  const focusedReaders = focus ? [] : null;
   const readers = new Map(
-    profiles.map(({ id }) => [
-      id,
+    profiles.map((member) => [
+      member.id,
       {
+        member,
         activities: new Map(),
         observations: new Map(),
       },
@@ -74,7 +84,7 @@ export function groupPathway(db, group, profiles, workspaceId, at, editable) {
           .map((skill) => {
             const items = catalog.filter((item) => item.skill === skill);
             const counts = { modelo: 0, practica: 0, reto: 0, insufficient: 0 };
-            for (const { activities } of stageReaders) {
+            for (const { activities, member } of stageReaders) {
               const evidence = items
                 .map(({ key }) => activities.get(key))
                 .filter(
@@ -87,9 +97,18 @@ export function groupPathway(db, group, profiles, workspaceId, at, editable) {
                   (a, b) =>
                     b.completedAt - a.completedAt || b.sortOrder - a.sortOrder,
                 );
-              counts[
-                evidence.length >= 2 ? practiceMode(evidence) : "insufficient"
-              ]++;
+              const outcome =
+                evidence.length >= 2 ? practiceMode(evidence) : "insufficient";
+              counts[outcome]++;
+              if (stage === focus?.stage && skill === focus.skill)
+                focusedReaders.push({
+                  id: member.id,
+                  alias: member.alias,
+                  outcome,
+                  assigned: items
+                    .filter(({ key }) => activities.has(key))
+                    .map(({ key }) => key),
+                });
             }
             return {
               skill,
@@ -125,5 +144,8 @@ export function groupPathway(db, group, profiles, workspaceId, at, editable) {
     editable,
     days: pathwayEvidenceDays,
     stages,
+    ...(focus && {
+      focus: { stage: focus.stage, skill: focus.skill, readers: focusedReaders },
+    }),
   };
 }

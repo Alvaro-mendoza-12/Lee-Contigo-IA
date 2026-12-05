@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { Stage } from "@/lib/learning";
 import { assignToGroup } from "./actions";
 import styles from "../learning.module.css";
+import groupStyles from "./grupo.module.css";
 
 export function GroupAssignmentForm({
   workspaceId,
@@ -12,6 +13,7 @@ export function GroupAssignmentForm({
   kind,
   choice,
   remaining,
+  recipients,
 }: {
   workspaceId: string;
   groupId: string;
@@ -19,6 +21,7 @@ export function GroupAssignmentForm({
   kind: "reading" | "workshop";
   choice: string;
   remaining: number;
+  recipients?: { id: string; alias: string; description: string }[];
 }) {
   const [message, action, pending] = useActionState(assignToGroup, "");
   return (
@@ -28,13 +31,33 @@ export function GroupAssignmentForm({
       <input type="hidden" name="stage" value={stage} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="choice" value={choice} />
+      <input
+        type="hidden"
+        name="audience"
+        value={recipients ? "selected" : "group"}
+      />
       {remaining > 0 ? (
         <>
-          <p>
-            {remaining === 1
-              ? "1 lector de esta etapa recibirá el ejercicio."
-              : `${remaining} lectores de esta etapa recibirán el ejercicio.`}
-          </p>
+          {recipients ? (
+            <fieldset className={groupStyles.recipients}>
+              <legend>¿Quiénes recibirán esta lectura?</legend>
+              {recipients.map(({ id, alias, description }) => (
+                <label key={id} className={styles.choice}>
+                  <input type="checkbox" name="readerIds" value={id} />
+                  <span>
+                    {alias}
+                    <small className={groupStyles.outcome}>{description}</small>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          ) : (
+            <p>
+              {remaining === 1
+                ? "1 lector de esta etapa recibirá el ejercicio."
+                : `${remaining} lectores de esta etapa recibirán el ejercicio.`}
+            </p>
+          )}
           <label>
             <span>
               <input type="checkbox" name="reviewed" required /> Revisé el
@@ -42,7 +65,11 @@ export function GroupAssignmentForm({
             </span>
           </label>
           <button type="submit" className="button" disabled={pending}>
-            {pending ? "Asignando…" : "Asignar al grupo"}
+            {pending
+              ? "Asignando…"
+              : recipients
+                ? "Asignar a la selección"
+                : "Asignar al grupo"}
           </button>
         </>
       ) : (

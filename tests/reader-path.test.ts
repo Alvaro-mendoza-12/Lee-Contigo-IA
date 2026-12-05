@@ -284,6 +284,49 @@ test("el resumen de grupo cuenta lectores por habilidad y permite asignar solo a
   assert.equal(fluency().skills[0].modelo, 1);
   assert.equal(fluency().skills[0].insufficient, 1);
   assert.equal(fluency().observations.find(({ skill }) => skill === "escritura")?.juntos, 1);
+  const focus = { stage: "fluidez", skill: "vocabulario" };
+  assert.throws(
+    () => call("teacher", "group-path-report", { groupId: hidden, focus }),
+    { status: 404 },
+  );
+  assert.throws(
+    () => call("teacher", "group-path-report", {
+      groupId, focus: { stage: "inicial", skill: "vocabulario" },
+    }),
+    /invalid_input/,
+  );
+  const detail = call("teacher", "group-path-report", { groupId, focus }) as unknown as GroupReadingReport;
+  assert.deepEqual(detail.focus?.readers, [
+    {
+      id: profileId, alias: "Nube", outcome: "modelo",
+      assigned: ["tinta-grabado", "papel-con-tiza"],
+    },
+    { id: profile2, alias: "Pino", outcome: "insufficient", assigned: [] },
+  ]);
+  const sendSelected = (readerIds: string[]) =>
+    call("teacher", "group-path-assign-selected", {
+      groupId, activityKey: "papel-con-tiza", rights: true, readerIds,
+    });
+  assert.throws(
+    () => call("teacher", "group-path-assign", {
+      groupId, activityKey: "papel-con-tiza", rights: true, readerIds: [profile2],
+    }),
+    /invalid_input/,
+  );
+  assert.throws(() => sendSelected([]), /invalid_input/);
+  assert.throws(() => sendSelected([profile2, otherStage]), /group_selection_changed/);
+  assert.throws(() => sendSelected([profile2, archived]), /group_selection_changed/);
+  const outside = call("owner", "profile", {
+    groupId: hidden, alias: "Fuera del grupo", level: "fluidez", synthetic: true,
+  }).id;
+  assert.throws(() => sendSelected([profile2, outside]), /group_selection_changed/);
+  const countForPino = () =>
+    db.prepare("SELECT COUNT(*) AS n FROM learning_tasks WHERE profile_id=?")
+      .get(profile2)?.n;
+  assert.equal(countForPino(), 0);
+  assert.equal(sendSelected([profile2, profile2]).assigned, 1);
+  assert.equal(sendSelected([profile2]).assigned, 0);
+  assert.equal(countForPino(), 1);
   const assignGroup = (rights: boolean) => call("teacher", "group-path-assign", {
     groupId, activityKey: "tinta-grabado", rights, profileId: otherStage, correct: 99,
   });
@@ -293,7 +336,7 @@ test("el resumen de grupo cuenta lectores por habilidad y permite asignar solo a
   assert.equal(fluency().skills[0].activities.find(({ key }) => key === "tinta-grabado")?.assigned, 2);
   const tasks = db.prepare("SELECT profile_id FROM learning_tasks WHERE profile_id IN (?,?)").all(otherStage, archived);
   assert.deepEqual(tasks, []);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM learning_tasks WHERE profile_id=?").get(profile2)?.n, 1);
+  assert.equal(countForPino(), 2);
   const sendWorkshop = () => call("teacher", "group-workshop-assign", { groupId, stage: "fluidez", variant: "nuevo", rights: true });
   db.exec("UPDATE weekly_workspace_usage SET assigned=149 WHERE workspace_id='club'");
   assert.throws(sendWorkshop, /assignment_quota/);

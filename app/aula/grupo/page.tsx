@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { adultServiceRequest } from "@/lib/workspace-client";
-import { stages } from "@/lib/learning";
+import { stages, type Stage } from "@/lib/learning";
 import { skillTitle, teaching } from "@/lib/reader-path";
 import { workshopLesson } from "@/lib/literacy-workshop";
 import { weeklySkills } from "@/lib/weekly-plan";
@@ -9,9 +9,11 @@ import type { GroupReadingReport } from "@/lib/group-pathway";
 import {
   modeNames,
   pathwayCatalog,
+  stageSkills,
 } from "@/servidor-cuentas/pathway-catalog.mjs";
 import { ActivityPreview } from "../ruta/overview";
 import { GroupAssignmentForm } from "./form";
+import { FocusedPractice } from "./focused-practice";
 import routeStyles from "../ruta/ruta.module.css";
 import styles from "./grupo.module.css";
 
@@ -24,14 +26,29 @@ export const dynamic = "force-dynamic";
 export default async function GroupReadingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ espacio?: string; grupo?: string }>;
+  searchParams: Promise<{
+    espacio?: string;
+    grupo?: string;
+    etapa?: string;
+    habilidad?: string;
+    lectura?: string;
+  }>;
 }) {
-  const { espacio, grupo } = await searchParams;
+  const { espacio, grupo, etapa, habilidad, lectura } = await searchParams;
   if (typeof espacio !== "string" || typeof grupo !== "string")
     redirect("/aula");
   const response = await adultServiceRequest("learning", {
     operation: "group-path-report",
-    input: { workspaceId: espacio, groupId: grupo },
+    input: {
+      workspaceId: espacio,
+      groupId: grupo,
+      ...(typeof etapa === "string" &&
+        typeof habilidad === "string" &&
+        Object.hasOwn(stageSkills, etapa) &&
+        stageSkills[etapa as Stage].some((skill) => skill === habilidad) && {
+          focus: { stage: etapa, skill: habilidad },
+        }),
+    },
   });
   if (response.status === 401) redirect("/cuenta");
   if (!response.ok)
@@ -68,6 +85,20 @@ export default async function GroupReadingPage({
       </header>
       {!report.editable && (
         <p>El plan está en pausa. Puedes consultar el resumen guardado.</p>
+      )}
+      {report.focus && (
+        <FocusedPractice
+          {...formScope}
+          focus={report.focus}
+          choice={lectura}
+          editable={report.editable}
+          activityKeys={
+            report.stages
+              .find(({ stage }) => stage === report.focus?.stage)
+              ?.skills.find(({ skill }) => skill === report.focus?.skill)
+              ?.activities.map(({ key }) => key) ?? []
+          }
+        />
       )}
       {readers === 0 ? (
         <section className={routeStyles.panel}>
@@ -141,6 +172,29 @@ export default async function GroupReadingPage({
                               ? teaching[skill].cue
                               : teaching[skill].check}
                           </p>
+                          <Link
+                            prefetch={false}
+                            href={
+                              "/aula/grupo?" +
+                              new URLSearchParams({
+                                espacio,
+                                grupo,
+                                etapa: stage,
+                                habilidad: skill,
+                                ...(available[0] && {
+                                  lectura: available[0].item.key,
+                                }),
+                              }) +
+                              "#refuerzo"
+                            }
+                            className={styles.focusLink}
+                          >
+                            Preparar un refuerzo
+                            <span className="sr-only">
+                              {" "}
+                              de {skillTitle(skill).toLowerCase()}
+                            </span>
+                          </Link>
                           {!!available.length && (
                             <details className={routeStyles.preview}>
                               <summary>

@@ -32,6 +32,7 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
   await expect(
     page.getByRole("heading", { name: "Habilidades de Bosque" }),
   ).toBeVisible();
+  const groupPage = page.url();
   const stage = page.getByRole("region", { name: "Leer con fluidez" });
   const vocab = stage.getByRole("article", { name: "Vocabulario en contexto" });
   await expect(
@@ -155,6 +156,77 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       row.getByText("Después de la pista", { exact: true }),
     ).toBeVisible();
     await expect(row.getByText(/¿Cuáles se veían en el papel\?/)).toBeVisible();
+
+    await page.goto(groupPage);
+    await page.getByRole("link", { name: /Volver al aula/ }).click();
+    await addReader(page, "Viento ejemplo", "fluidez");
+    const secondCode = await getEntry(page, "Viento ejemplo");
+    await group.click();
+    await vocab
+      .getByRole("link", {
+        name: "Preparar un refuerzo de vocabulario en contexto",
+      })
+      .click();
+    const focus = page.getByRole("region", {
+      name: "Refuerzo de vocabulario en contexto",
+    });
+    await focus.getByText("Ver lectores y su evidencia").click();
+    await expect(
+      focus.getByRole("listitem").filter({ hasText: "Ruta de Nube ejemplo" }),
+    ).toContainText("Necesitó apoyo en dos lecturas");
+    await expect(
+      focus.getByRole("listitem").filter({ hasText: "Ruta de Viento ejemplo" }),
+    ).toContainText("Por observar");
+    await expect(
+      focus.getByRole("link", { name: "Ruta de Pino ejemplo" }),
+    ).toHaveCount(0);
+    await focus.getByRole("link", { name: /Una línea en la tierra/ }).click();
+    await focus.getByText("Revisar «Una línea en la tierra»").click();
+    const send = focus.getByRole("button", { name: "Asignar a la selección" });
+    const confirmed = focus.getByRole("checkbox", {
+      name: /Revisé el ejercicio/,
+    });
+    await confirmed.check();
+    await send.click();
+    await expect(focus.getByRole("status")).toHaveText(
+      "Marca al menos un lector para enviar la lectura.",
+    );
+    await focus.getByRole("checkbox", { name: /Nube ejemplo/ }).check();
+    await confirmed.check();
+    await send.click();
+    await expect(focus.getByRole("status")).toHaveText(
+      "Ejercicio asignado a un lector.",
+    );
+    await expect(
+      focus.getByRole("checkbox", { name: /Nube ejemplo/ }),
+    ).toHaveCount(0);
+    await expect(
+      focus.getByRole("checkbox", { name: /Viento ejemplo/ }),
+    ).not.toBeChecked();
+    await child.reload();
+    await expect(
+      child.getByRole("heading", { name: "Una línea en la tierra" }),
+    ).toBeVisible();
+
+    const second = await browser.newPage({ baseURL });
+    try {
+      await second.goto("/aprender");
+      await second.getByLabel("Código de estudiante").fill(secondCode);
+      await second.getByRole("button", { name: "Abrir mis lecturas" }).click();
+      await expect(
+        second.getByRole("heading", { name: "Las lecturas de Viento ejemplo" }),
+      ).toBeVisible();
+      await expect(second.getByText("Una línea en la tierra")).toHaveCount(0);
+    } finally {
+      await second.close();
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+    const focusedA11y = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(focusedA11y.violations.map(({ id }) => id)).toEqual([]);
   } finally {
     await learner.close();
   }

@@ -14,21 +14,36 @@ export async function assignToGroup(
     return "Vuelve a abrir el resumen desde el aula.";
   const kind = form.get("kind");
   const choice = form.get("choice");
+  const audience = form.get("audience");
+  const selected = audience === "selected";
+  const readerIds = form.getAll("readerIds");
   if (
     (kind !== "reading" && kind !== "workshop") ||
     typeof choice !== "string" ||
+    (audience !== "group" && !selected) ||
     form.get("reviewed") !== "on"
   )
     return "Revisa el ejercicio y confirma la asignación.";
+  if (
+    selected &&
+    (kind !== "reading" ||
+      !readerIds.length ||
+      readerIds.some((id) => typeof id !== "string"))
+  )
+    return "Marca al menos un lector para enviar la lectura.";
   const reply = await adultServiceRequest("learning", {
     operation:
-      kind === "reading" ? "group-path-assign" : "group-workshop-assign",
+      kind === "workshop"
+        ? "group-workshop-assign"
+        : selected
+          ? "group-path-assign-selected"
+          : "group-path-assign",
     input: {
       workspaceId: form.get("workspaceId"),
       groupId: form.get("groupId"),
       rights: true,
       ...(kind === "reading"
-        ? { activityKey: choice }
+        ? { activityKey: choice, ...(selected && { readerIds }) }
         : { stage: form.get("stage"), variant: choice }),
     },
   });
@@ -41,6 +56,10 @@ export async function assignToGroup(
     return "Tu espacio llegó al límite semanal de asignaciones.";
   if (result?.error === "empty_target")
     return "El grupo ya no tiene lectores habilitados en esta etapa.";
+  if (result?.error === "group_selection_changed") {
+    revalidatePath("/aula/grupo");
+    return "La lista de lectores cambió. Revisa la selección y vuelve a intentarlo.";
+  }
   if (!reply.ok || !Number.isSafeInteger(result?.assigned))
     return "No pudimos asignar el ejercicio. Inténtalo de nuevo.";
 
@@ -53,7 +72,9 @@ export async function assignToGroup(
   ])
     revalidatePath(path);
   if (result.assigned === 0)
-    return "Los lectores de esta etapa ya tenían el ejercicio.";
+    return selected
+      ? "Los lectores seleccionados ya tenían la lectura."
+      : "Los lectores de esta etapa ya tenían el ejercicio.";
   return result.assigned === 1
     ? "Ejercicio asignado a un lector."
     : `Ejercicio asignado a ${result.assigned} lectores.`;

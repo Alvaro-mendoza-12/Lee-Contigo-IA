@@ -8,7 +8,7 @@ import {
 } from "./weekly-reading.mjs";
 import { exportProfile, initializeProfilePrivacy } from "./profile-privacy.mjs";
 import { initializePathway, pathwayReport, savePathway } from "./pathway.mjs";
-import { pathwayCatalog, skillNames } from "./pathway-catalog.mjs";
+import { pathwayCatalog, skillNames, stageSkills } from "./pathway-catalog.mjs";
 import {
   createParentConsent,
   initializeParentConsent,
@@ -393,6 +393,15 @@ export function createLearning(
         );
       if (operation === "group-path-report") {
         const group = groupFromInput();
+        const focus = input.focus;
+        if (
+          focus !== undefined &&
+          (!focus ||
+            typeof focus.stage !== "string" ||
+            !Object.hasOwn(stageSkills, focus.stage) ||
+            !stageSkills[focus.stage].includes(focus.skill))
+        )
+          fail(400, "invalid_input");
         return groupPathway(
           db,
           group,
@@ -400,6 +409,7 @@ export function createLearning(
           ws,
           now(),
           access.active,
+          focus,
         );
       }
       const catalogForAssignment = (key) => {
@@ -417,12 +427,21 @@ export function createLearning(
       };
       let catalogEntry;
       let followUp;
-      const fromGroupPath = operation === "group-path-assign";
+      let selectedReaders;
+      const assignToSelection = operation === "group-path-assign-selected";
+      const fromGroupPath = operation === "group-path-assign" || assignToSelection;
       if (fromGroupPath) {
         const group = groupFromInput();
         if (!access.active) fail(403, "license_inactive");
         if (input.rights !== true) fail(400, "rights_required");
         catalogEntry = catalogForAssignment(input.activityKey);
+        if (assignToSelection) {
+          if (!Array.isArray(input.readerIds) || !input.readerIds.length)
+            fail(400, "invalid_input");
+          selectedReaders = new Set(
+            input.readerIds.map((id) => text(id, 64)),
+          );
+        } else if (input.readerIds !== undefined) fail(400, "invalid_input");
         input = { ...catalogEntry, groupId: group.id, rights: true };
         operation = "assign";
       }
@@ -905,6 +924,11 @@ export function createLearning(
           (reader) =>
             reader.level === catalogEntry.level && allowsProcessing(reader),
         );
+      if (selectedReaders) {
+        targets = targets.filter((reader) => selectedReaders.has(reader.id));
+        if (targets.length !== selectedReaders.size)
+          fail(409, "group_selection_changed");
+      }
       if (!targets.length && operation !== "save-material")
         fail(409, "empty_target");
       for (const profile of targets) requireProcessing(profile);
