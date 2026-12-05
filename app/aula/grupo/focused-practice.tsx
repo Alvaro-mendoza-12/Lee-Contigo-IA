@@ -179,7 +179,9 @@ export function FocusedPractice({
                       >
                         Ruta de {alias}
                       </Link>
-                      <span>{outcomes[outcome]}</span>
+                      <span className={styles.outcome}>
+                        Respuestas en ejercicios · {outcomes[outcome]}
+                      </span>
                       {observation && (
                         <div className={styles.readerEvidence}>
                           <p>

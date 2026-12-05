@@ -352,6 +352,9 @@ test("el docente filtra el apoyo observado y envía una lectura a su selección"
     await expect(explanation).toHaveAttribute("aria-current", "true");
     await focus.getByText("Ver lectores y su evidencia").click();
     await expect(
+      focus.getByText("Respuestas en ejercicios · Por observar"),
+    ).toBeVisible();
+    await expect(
       focus.getByRole("link", { name: "Ruta de Brisa ejemplo" }),
     ).toHaveAttribute("href", /#lecturas-seguimiento$/);
     await expect(
