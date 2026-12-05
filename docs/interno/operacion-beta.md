@@ -140,6 +140,8 @@ LEECONTIGO_LOAD_SCHOOLS=24 LEECONTIGO_LOAD_SECONDS=720 node --experimental-strip
 
 Para medir el servicio con su propio límite de un núcleo y 256 MiB, ejecuta `bash operaciones/ensayar-carga.sh 24 720` en el host de ensayos con la imagen fijada ya instalada. Docker aísla la red del laboratorio y reserva otros recursos al generador de peticiones.
 
+El laboratorio registra el máximo de conexiones activas y los rechazos por saturación del listener. El servicio interno de cuentas limita el total a 192 conexiones. La medición directa del servicio no incluye el puente de Vercel ni el navegador.
+
 Los accesos correctos consumen su código una vez. Los intentos fallidos tienen su propio límite de espera. La regresión comprueba el acceso con un código vigente cuando ese límite ya se alcanzó y comprueba que un código consumido siga rechazándose.
 
 Las respuestas y el cierre de talleres pueden compartir una transacción de hasta 24 solicitudes y una espera de agrupación de 8 ms. Cada acción conserva el control de permisos, intentos y duplicados. El servidor responde después de confirmar la transacción. Un error de validación solo rechaza la solicitud correspondiente. Un fallo de SQLite cancela todo el lote para que ninguna respuesta confirme un guardado incompleto.

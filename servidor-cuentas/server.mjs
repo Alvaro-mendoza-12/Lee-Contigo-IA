@@ -127,7 +127,8 @@ export function identityServer(accounts, secret) {
       }
     },
   );
-  server.maxConnections = 64;
+  // This listener is private. Keep a bounded allowance for overlapping classroom requests.
+  server.maxConnections = 192;
   return server;
 }
 

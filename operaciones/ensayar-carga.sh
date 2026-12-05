@@ -12,6 +12,7 @@ lab=$(mktemp -d /tmp/leecontigo-carga-XXXXXXXX)
 name="leecontigo-lab-${lab##*-}"
 cleanup() {
   docker stop --time 5 "$name" >/dev/null 2>&1 || true
+  docker logs "$name" 2>&1 | sed -n '/^Métricas de conexiones: /p' || true
   docker rm -f "$name" >/dev/null 2>&1 || true
   rm -r -- "$lab"
 }
@@ -41,9 +42,21 @@ const store = openAccounts(manifest.filename, () => Date.now() + manifest.clockO
 });
 store.prune();
 const server = identityServer(store, manifest.secret);
+let activeConnections = 0;
+let peakConnections = 0;
+let droppedConnections = 0;
+server.on("connection", (socket) => {
+  activeConnections++;
+  peakConnections = Math.max(peakConnections, activeConnections);
+  socket.on("close", () => { activeConnections--; });
+});
+server.on("drop", () => { droppedConnections++; });
 const maintenance = setInterval(() => store.prune(), 60_000).unref();
 server.on("close", () => { clearInterval(maintenance); store.close(); });
-process.once("SIGTERM", () => server.close());
+process.once("SIGTERM", () => {
+  console.log(`Métricas de conexiones: ${JSON.stringify({ peakConnections, droppedConnections })}`);
+  server.close();
+});
 server.listen(4782, "127.0.0.1");
 JS
 shared=(--read-only --cap-drop ALL --security-opt no-new-privileges --user "$(id -u):$(id -g)" --pids-limit 64
