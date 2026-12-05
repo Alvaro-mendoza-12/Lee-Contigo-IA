@@ -5,6 +5,10 @@ import {
   type FollowUpReading,
 } from "@/lib/reader-path";
 import type { Support } from "@/lib/weekly-plan";
+import {
+  compareObservedSupport,
+  nextFollowUpPractice,
+} from "@/lib/follow-up-observation";
 import { pathwayCatalog } from "@/servidor-cuentas/pathway-catalog.mjs";
 import { PathForm } from "./form";
 import styles from "./ruta.module.css";
@@ -15,6 +19,12 @@ const explanations = {
   en_proceso: "La explicación quedó pendiente",
   juntos: "Explicó la pista con ayuda",
   independiente: "Explicó la pista por su cuenta",
+} satisfies Record<Support, string>;
+
+const locations = {
+  en_proceso: "Sigue practicando cómo encontrar la pista",
+  juntos: "Encontró la pista con ayuda",
+  independiente: "Encontró la pista por su cuenta",
 } satisfies Record<Support, string>;
 
 export function FollowUpComparisons({
@@ -54,6 +64,7 @@ export function FollowUpComparisons({
                 followUpId={row.id}
                 moment="baseline"
                 support={row.baselineSupport}
+                locationSupport={row.baselineLocationSupport}
                 scope={observationScope}
               />
               <ObservedReading
@@ -63,15 +74,66 @@ export function FollowUpComparisons({
                 followUpId={row.id}
                 moment="follow_up"
                 support={row.followUpSupport}
+                locationSupport={row.followUpLocationSupport}
                 scope={observationScope}
                 opensAt={row.opensAt}
                 available={Boolean(row.available)}
               />
+              <ObservationComparison row={row} />
             </li>
           );
         })}
       </ul>
     </section>
+  );
+}
+
+function ObservationComparison({ row }: { row: FollowUpReading }) {
+  const location = compareObservedSupport(
+    row.baselineLocationSupport,
+    row.followUpLocationSupport,
+  );
+  const explanation = compareObservedSupport(
+    row.baselineSupport,
+    row.followUpSupport,
+  );
+  const hasLaterObservation =
+    row.followUpLocationSupport || row.followUpSupport;
+  const nextPractice = nextFollowUpPractice(
+    hasLaterObservation
+      ? row.followUpLocationSupport
+      : row.baselineLocationSupport,
+    hasLaterObservation ? row.followUpSupport : row.baselineSupport,
+  );
+  if (!location && !explanation && !nextPractice) return null;
+  return (
+    <div className={styles.followUpPractice}>
+      {(location || explanation) && (
+        <>
+          <h3>Entre las dos lecturas</h3>
+          <dl>
+            {location && (
+              <div>
+                <dt>Al localizar la pista</dt>
+                <dd>{location}</dd>
+              </div>
+            )}
+            {explanation && (
+              <div>
+                <dt>Al explicar la relación</dt>
+                <dd>{explanation}</dd>
+              </div>
+            )}
+          </dl>
+        </>
+      )}
+      {nextPractice && (
+        <>
+          <h3>Qué practicar después</h3>
+          <p>{nextPractice}</p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -82,6 +144,7 @@ function ObservedReading({
   followUpId,
   moment,
   support,
+  locationSupport,
   scope,
   opensAt,
   available,
@@ -92,6 +155,7 @@ function ObservedReading({
   followUpId: string;
   moment: "baseline" | "follow_up";
   support?: Support | null;
+  locationSupport?: Support | null;
   scope?: ObservationScope;
   opensAt?: number;
   available?: boolean;
@@ -117,15 +181,26 @@ function ObservedReading({
           <p>
             {readingDate(completedAt)} · {result}
           </p>
+          {locationSupport !== undefined && (
+            <p>
+              <b>
+                {locationSupport
+                  ? locations[locationSupport]
+                  : "Localización de la pista sin observar"}
+              </b>
+            </p>
+          )}
           <p>
             <b>
-              {support ? explanations[support] : "Sin observación del adulto"}
+              {support ? explanations[support] : "Explicación sin observar"}
             </b>
           </p>
           {scope && support !== undefined && (
             <details className={styles.preview}>
               <summary>
-                {support ? "Cambiar observación" : "Registrar observación"}
+                {support || locationSupport
+                  ? "Cambiar observación"
+                  : "Registrar observación"}
               </summary>
               <PathForm
                 {...scope}
@@ -134,6 +209,34 @@ function ObservedReading({
               >
                 <input type="hidden" name="followUpId" value={followUpId} />
                 <input type="hidden" name="moment" value={moment} />
+                {locationSupport !== undefined && (
+                  <>
+                    <input
+                      type="hidden"
+                      name="previousLocationSupport"
+                      value={locationSupport ?? ""}
+                    />
+                    <label>
+                      Cómo encontró la pista
+                      <select
+                        name="locationSupport"
+                        defaultValue={locationSupport ?? ""}
+                      >
+                        <option value="">Sin observación</option>
+                        {Object.entries(locations).map(([value, text]) => (
+                          <option key={value} value={value}>
+                            {text}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+                <input
+                  type="hidden"
+                  name="previousSupport"
+                  value={support ?? ""}
+                />
                 <label>
                   Cómo explicó su respuesta
                   <select name="support" defaultValue={support ?? ""}>

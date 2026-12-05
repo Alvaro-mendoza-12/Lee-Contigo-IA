@@ -42,6 +42,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       DROP TABLE reading_follow_ups;
@@ -71,7 +72,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   openAccounts(migrated).close();
   const latest = new DatabaseSync(migrated);
   try {
-    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 17);
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 18);
     assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
     const rows = () => latest
       .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
@@ -114,6 +115,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       DROP TABLE reading_follow_ups;
@@ -132,7 +134,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   openAccounts(migrated).close();
   const current = new DatabaseSync(migrated);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 17);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 18);
     assert.deepEqual({...current.prepare("SELECT attempts,understood,completed_at FROM learning_tasks WHERE id='t'").get()}, {
       attempts: 2, understood: 1, completed_at: 20,
     });
@@ -161,6 +163,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       DROP TABLE reading_follow_ups;
@@ -179,7 +182,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   openAccounts(next).close();
   const current = new DatabaseSync(next);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 17);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 18);
     assert.equal(current.prepare("SELECT choice FROM reading_task_answers WHERE task_id='t'").get()?.choice, 0);
     assert.deepEqual(current.prepare("SELECT * FROM reading_follow_ups").all(), []);
     const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -205,6 +208,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
@@ -223,7 +227,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 17);
+  assert.equal(verifyDatabase(after), 18);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_ups").get() }, {
@@ -257,6 +261,7 @@ test("la migración de v16 conserva las prácticas y el respaldo exige sus obser
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
       INSERT INTO learning_profiles(id,workspace_id,alias,level) VALUES('p','familia','Ceibo','fluidez');
@@ -271,7 +276,7 @@ test("la migración de v16 conserva las prácticas y el respaldo exige sus obser
   openAccounts(after).close();
   openAccounts(after).close();
   assert.equal(verifyDatabase(before), 16);
-  assert.equal(verifyDatabase(after), 17);
+  assert.equal(verifyDatabase(after), 18);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual(
@@ -290,6 +295,59 @@ test("la migración de v16 conserva las prácticas y el respaldo exige sus obser
       assert.throws(check);
     }
     migrated.exec("DROP TABLE workshop_observations");
+    assert.throws(() => verifyDatabase(after), /base_invalida/);
+  } finally {
+    migrated.close();
+  }
+});
+
+test("la migración de v17 conserva las explicaciones y el respaldo exige las localizaciones", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-localizacion-v17-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const before = join(dir, "anterior.sqlite");
+  const after = join(dir, "migrada.sqlite");
+  openAccounts(before).close();
+  const previous = new DatabaseSync(before);
+  try {
+    previous.exec(`
+      PRAGMA foreign_keys=ON;
+      DROP TABLE reading_follow_up_locations;
+      INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
+      INSERT INTO learning_profiles(id,workspace_id,alias,level) VALUES('p','familia','Ceibo','fluidez');
+      INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at) VALUES
+        ('a','familia','La planta','Hay una flor.','¿Qué hay?','["Una flor","Un árbol","Una nube"]',0,'Relee.','fluidez',1),
+        ('b','familia','La sombra','Hay un árbol.','¿Qué hay?','["Una flor","Un árbol","Una nube"]',1,'Relee.','fluidez',1);
+      INSERT INTO learning_tasks(id,profile_id,material_id,attempts,understood,completed_at) VALUES
+        ('first','p','a',1,1,20),('later','p','b',1,1,1200);
+      INSERT INTO reading_follow_ups VALUES('later','first',1000);
+      INSERT INTO reading_follow_up_observations VALUES('later','baseline','juntos',30);
+      PRAGMA user_version=17;
+    `);
+  } finally {
+    previous.close();
+  }
+  assert.equal(verifyDatabase(before), 17);
+  await copyFile(before, after);
+  openAccounts(after).close();
+  openAccounts(after).close();
+  assert.equal(verifyDatabase(after), 18);
+  const migrated = new DatabaseSync(after);
+  try {
+    assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_up_observations").get() }, {
+      follow_up_id: "later", moment: "baseline", support: "juntos", observed_at: 30,
+    });
+    assert.deepEqual(migrated.prepare("SELECT * FROM reading_follow_up_locations").all(), []);
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    if (spawnSync(python, ["--version"], { windowsHide: true }).status === 0) {
+      const script = fileURLToPath(new URL("../operaciones/comparar-bases.py", import.meta.url));
+      const check = () => execFileSync(python, [script, before, after, "migracion"], {
+        windowsHide: true, stdio: "pipe", timeout: 10000,
+      });
+      assert.doesNotThrow(check);
+      migrated.exec("INSERT INTO reading_follow_up_locations VALUES('later','baseline','independiente',35)");
+      assert.throws(check);
+    }
+    migrated.exec("DROP TABLE reading_follow_up_locations");
     assert.throws(() => verifyDatabase(after), /base_invalida/);
   } finally {
     migrated.close();

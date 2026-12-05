@@ -67,6 +67,8 @@ export type FollowUpReading = Evidence & {
   baselineUnderstood: number;
   baselineSupport?: Support | null;
   followUpSupport?: Support | null;
+  baselineLocationSupport?: Support | null;
+  followUpLocationSupport?: Support | null;
 };
 const readingDay = new Intl.DateTimeFormat("es-PE", {
   weekday: "long",

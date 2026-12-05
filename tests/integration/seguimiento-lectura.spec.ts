@@ -86,6 +86,7 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
       name: "El dibujo debajo del papel",
     });
     await first.getByText("Registrar observación", { exact: true }).click();
+    await first.getByLabel("Cómo encontró la pista").selectOption("juntos");
     await first.getByLabel("Cómo explicó su respuesta").selectOption("juntos");
     await first.getByRole("button", { name: "Guardar observación" }).click();
     await expect(first.getByRole("status")).toHaveText(
@@ -94,6 +95,10 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     await expect(
       first.locator("p").filter({ hasText: "Explicó la pista con ayuda" }),
     ).toBeVisible();
+    await expect(
+      first.locator("p").filter({ hasText: "Encontró la pista con ayuda" }),
+    ).toBeVisible();
+    await expect(comparison.getByText(/Relean un párrafo corto/)).toBeVisible();
     await child.reload();
     const upcoming = child.getByRole("region", { name: "Próximas lecturas" });
     await expect(
@@ -153,8 +158,9 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     await expect(comparison.getByText(/Al primer intento/)).toBeVisible();
     await later.getByText("Registrar observación", { exact: true }).click();
     await later
-      .getByLabel("Cómo explicó su respuesta")
+      .getByLabel("Cómo encontró la pista")
       .selectOption("independiente");
+    await later.getByLabel("Cómo explicó su respuesta").selectOption("juntos");
     await later.getByRole("button", { name: "Guardar observación" }).click();
     await expect(later.getByRole("status")).toHaveText(
       "Observación actualizada.",
@@ -164,7 +170,37 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
       first.locator("p").filter({ hasText: "Explicó la pista con ayuda" }),
     ).toBeVisible();
     await expect(
-      later.locator("p").filter({ hasText: "Explicó la pista por su cuenta" }),
+      later.locator("p").filter({ hasText: "Explicó la pista con ayuda" }),
+    ).toBeVisible();
+    await expect(
+      later.locator("p").filter({ hasText: "Encontró la pista por su cuenta" }),
+    ).toBeVisible();
+    await expect(
+      comparison
+        .getByText("Al localizar la pista", { exact: true })
+        .locator(".."),
+    ).toContainText("Necesitó menos apoyo");
+    await expect(
+      comparison
+        .getByText("Al explicar la relación", { exact: true })
+        .locator(".."),
+    ).toContainText("Mismo nivel de apoyo");
+    await expect(
+      comparison.getByText(/Esta parte apoya mi respuesta porque/),
+    ).toBeVisible();
+    await later.getByText("Cambiar observación", { exact: true }).click();
+    await later
+      .getByLabel("Cómo explicó su respuesta")
+      .selectOption("independiente");
+    await later.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(later.getByRole("status")).toHaveText(
+      "Observación actualizada.",
+    );
+    await expect(
+      later.locator("p").filter({ hasText: "Encontró la pista por su cuenta" }),
+    ).toBeVisible();
+    await expect(
+      comparison.getByText(/Prueben con otro texto de dificultad parecida/),
     ).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

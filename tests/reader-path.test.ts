@@ -176,6 +176,8 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   const taskId = followUp!.id;
   const observe = (moment: string, support: string | null) =>
     run("path-follow-up-observe", { followUpId: taskId, moment, support });
+  const observeEvidence = (moment: string, input: Record<string, unknown>) =>
+    run("path-follow-up-observe", { followUpId: taskId, moment, ...input });
   assert.throws(
     () => observe("follow_up", "independiente"),
     /follow_up_unfinished/,
@@ -189,6 +191,31 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   );
   observe("baseline", "juntos");
   assert.equal(report().followUps?.[0].baselineSupport, "juntos");
+  assert.equal(report().followUps?.[0].baselineLocationSupport, null);
+  assert.throws(
+    () => observeEvidence("follow_up", { locationSupport: "juntos" }),
+    /follow_up_unfinished/,
+  );
+  observeEvidence("baseline", {
+    locationSupport: "en_proceso",
+    expectedLocationSupport: null,
+  });
+  assert.equal(report().followUps?.[0].baselineLocationSupport, "en_proceso");
+  assert.equal(report().followUps?.[0].baselineSupport, "juntos");
+  assert.throws(
+    () => observeEvidence("baseline", {
+      support: "independiente",
+      expectedSupport: "en_proceso",
+      locationSupport: "juntos",
+      expectedLocationSupport: "en_proceso",
+    }),
+    /follow_up_changed/,
+  );
+  assert.equal(report().followUps?.[0].baselineLocationSupport, "en_proceso");
+  assert.throws(
+    () => observeEvidence("baseline", { locationSupport: "diagnóstico" }),
+    /invalid_input/,
+  );
   assert.equal(report().followUps?.[0].followUpSupport, null);
   const initialObservation = clock();
   const checkUpcoming = (childToken: string) => student(childToken, "student-work").upcoming.map(row => ({ ...row }));
@@ -211,10 +238,14 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   assert.equal(finished?.understood, 1);
   observe("baseline", "juntos");
   observe("follow_up", "independiente");
+  observeEvidence("follow_up", { locationSupport: "independiente", expectedLocationSupport: null });
+  observeEvidence("follow_up", { locationSupport: "independiente", expectedLocationSupport: null });
   assert.equal(report().followUps?.[0].followUpSupport, "independiente");
+  assert.equal(report().followUps?.[0].followUpLocationSupport, "independiente");
   const exported = run("export-profile", {}, "owner") as unknown as {
     activities: { title: string; opensAt: number | null }[];
     followUpObservations: { moment: string; support: string; observedAt: number }[];
+    followUpLocationObservations: { moment: string; support: string; observedAt: number }[];
   };
   assert.equal(exported.activities.find(({ title }) => title === "El dibujo debajo del papel")?.opensAt, open);
   assert.deepEqual(exported.followUpObservations.map(({ moment, support, observedAt }) => ({
@@ -223,13 +254,21 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
     { moment: "baseline", support: "juntos", observedAt: initialObservation },
     { moment: "follow_up", support: "independiente", observedAt: open },
   ]);
+  assert.deepEqual(exported.followUpLocationObservations.map(({ moment, support, observedAt }) => ({
+    moment, support, observedAt,
+  })), [
+    { moment: "baseline", support: "en_proceso", observedAt: initialObservation },
+    { moment: "follow_up", support: "independiente", observedAt: open },
+  ]);
   observe("baseline", null);
   assert.equal(report().followUps?.[0].baselineSupport, null);
+  assert.equal(report().followUps?.[0].baselineLocationSupport, "en_proceso");
   run("archive", {}, "owner");
   assert.throws(() => observe("follow_up", "juntos"), /read_only/);
   run("delete-profile", { confirm: true }, "owner");
   assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_ups").get()?.amount, 0);
   assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_up_observations").get()?.amount, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_up_locations").get()?.amount, 0);
 });
 
 test("la programación respeta textos ya asignados y empareja la misma habilidad y modalidad", (t) => {

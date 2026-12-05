@@ -19,13 +19,29 @@ export async function updatePath(
   };
   const part = value("part");
   if (part === "follow-up-observation") {
+    const support = value("support");
+    const locationSupport = value("locationSupport");
+    const changeExplanation =
+      form.has("support") && support !== value("previousSupport");
+    const changeLocation =
+      form.has("locationSupport") &&
+      locationSupport !== value("previousLocationSupport");
+    if (!changeExplanation && !changeLocation)
+      return "Las marcas ya están al día.";
     const response = await adultServiceRequest("learning", {
       operation: "path-follow-up-observe",
       input: {
         ...scope,
         followUpId: value("followUpId"),
         moment: value("moment"),
-        support: value("support") || null,
+        ...(changeExplanation && {
+          support: support || null,
+          expectedSupport: value("previousSupport") || null,
+        }),
+        ...(changeLocation && {
+          locationSupport: locationSupport || null,
+          expectedLocationSupport: value("previousLocationSupport") || null,
+        }),
       },
     });
     if (response.ok) {
@@ -35,8 +51,12 @@ export async function updatePath(
     if (response.status === 401) return "Vuelve a entrar con tu cuenta adulta.";
     if (response.status === 403 || response.status === 404)
       return "El perfil o la lectura ya no está disponible para esta cuenta.";
-    if (response.status === 409)
-      return "La lectura debe estar terminada para registrar la observación.";
+    if (response.status === 409) {
+      const error = await response.json().catch(() => null);
+      return error?.error === "follow_up_changed"
+        ? "Otra persona cambió esta observación. Recarga la página para ver las marcas guardadas."
+        : "La lectura debe estar terminada para registrar la observación.";
+    }
     return "No pudimos guardar la observación. Revisa la opción e inténtalo otra vez.";
   }
   const input =

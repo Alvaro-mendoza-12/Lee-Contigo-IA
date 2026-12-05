@@ -35,6 +35,7 @@ import { migrateWeeklyObservations } from "./weekly-reading.mjs";
 import { initializeWorkshopAssignments, initializeWorkshopObservations } from "./workshop-assignments.mjs";
 import { initializeReadingAnswers } from "./reading-answers.mjs";
 import {
+  initializeFollowUpLocations,
   initializeFollowUpObservations,
   initializeReadingFollowUps,
 } from "./reading-follow-up.mjs";
@@ -111,10 +112,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 17) return;
+    if (marker === appId && version === 18) return;
+    function upgradeFollowUpLocations() {
+      initializeFollowUpLocations(db);
+      db.exec("PRAGMA user_version = 18");
+    }
+    if (marker === appId && version === 17) return upgradeFollowUpLocations();
     function upgradeWorkshopObservations() {
       initializeWorkshopObservations(db);
-      db.exec("PRAGMA user_version = 17");
+      upgradeFollowUpLocations();
     }
     if (marker === appId && version === 16) return upgradeWorkshopObservations();
     function upgradeFollowUpObservations() {

@@ -23,6 +23,7 @@ import {
   companionText,
   followUpBaseline,
   followUpDays,
+  initializeFollowUpLocations,
   initializeFollowUpObservations,
   initializeReadingFollowUps,
   readingOpensAt,
@@ -99,6 +100,7 @@ export function initializeLearning(db) {
   initializeReadingAnswers(db);
   initializeReadingFollowUps(db);
   initializeFollowUpObservations(db);
+  initializeFollowUpLocations(db);
 }
 
 function fail(status, key) {

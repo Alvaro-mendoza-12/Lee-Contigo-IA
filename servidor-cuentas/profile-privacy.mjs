@@ -64,6 +64,7 @@ export function exportProfile(db, profile, workspaceId) {
       )
       .all(profileId),
     followUpObservations: exportFollowUpObservations(db, profileId, workspaceId),
+    followUpLocationObservations: exportFollowUpObservations(db, profileId, workspaceId, "location"),
     workshopAssignments: workshopAssignments(db, profileId).map(
       ({ stage, variant, assignedAt, completedAt }) => ({ stage, variant, assignedAt, completedAt }),
     ),

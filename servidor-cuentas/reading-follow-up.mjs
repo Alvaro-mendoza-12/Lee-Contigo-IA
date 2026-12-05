@@ -43,6 +43,16 @@ export function initializeFollowUpObservations(db) {
   ) STRICT`);
 }
 
+export function initializeFollowUpLocations(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS reading_follow_up_locations (
+    follow_up_id TEXT NOT NULL REFERENCES reading_follow_ups(task_id) ON DELETE CASCADE,
+    moment TEXT NOT NULL CHECK(moment IN ('baseline','follow_up')),
+    support TEXT NOT NULL CHECK(support IN ('en_proceso','juntos','independiente')),
+    observed_at INTEGER NOT NULL CHECK(observed_at>0),
+    PRIMARY KEY(follow_up_id,moment)
+  ) STRICT`);
+}
+
 const pairLinks = `FROM reading_follow_ups f
   JOIN learning_tasks t ON t.id=f.task_id
   JOIN learning_materials m ON m.id=t.material_id
@@ -84,11 +94,14 @@ export function followUpReport(db, profileId, workspaceId, at) {
       bm.title AS baselineTitle,b.completed_at AS baselineCompletedAt,
       b.attempts AS baselineAttempts,b.understood AS baselineUnderstood,
       m.title,t.completed_at AS completedAt,t.attempts,t.understood,c.activity_key AS key,
-      first.support AS baselineSupport,later.support AS followUpSupport
+      first.support AS baselineSupport,later.support AS followUpSupport,
+      first_location.support AS baselineLocationSupport,later_location.support AS followUpLocationSupport
     ${pairLinks}
     LEFT JOIN reading_path_materials c ON c.material_id=m.id
     LEFT JOIN reading_follow_up_observations first ON first.follow_up_id=f.task_id AND first.moment='baseline'
     LEFT JOIN reading_follow_up_observations later ON later.follow_up_id=f.task_id AND later.moment='follow_up'
+    LEFT JOIN reading_follow_up_locations first_location ON first_location.follow_up_id=f.task_id AND first_location.moment='baseline'
+    LEFT JOIN reading_follow_up_locations later_location ON later_location.follow_up_id=f.task_id AND later_location.moment='follow_up'
     ${pairScope} ${activePair}
     ORDER BY f.opens_at DESC,t.id
   `,
@@ -96,17 +109,31 @@ export function followUpReport(db, profileId, workspaceId, at) {
     .all(at, profileId, workspaceId);
 }
 
-// The caller checks the adult's access, consent, and edit permissions in the same transaction.
-export function saveFollowUpObservation(db, profileId, workspaceId, at, id, { moment, support }) {
+function validSupport(value) {
+  return value === undefined || value === null || ["en_proceso", "juntos", "independiente"].includes(value);
+}
+
+// Missing fields leave that criterion untouched. The caller checks access and
+// consent in the same transaction as both criterion updates.
+export function saveFollowUpObservation(db, profileId, workspaceId, at, id, {
+  moment, support, locationSupport, expectedSupport, expectedLocationSupport,
+}) {
   if (
     !["baseline", "follow_up"].includes(moment) ||
-    (support !== null && !["en_proceso", "juntos", "independiente"].includes(support))
+    ![support, locationSupport, expectedSupport, expectedLocationSupport].every(validSupport) ||
+    (support === undefined && locationSupport === undefined) ||
+    (expectedSupport !== undefined && support === undefined) ||
+    (expectedLocationSupport !== undefined && locationSupport === undefined)
   )
     throw new IdentityError(400, "invalid_input");
   const pair = db.prepare(
-    `SELECT b.completed_at AS baseline,t.completed_at AS follow_up,f.opens_at AS opensAt
-     ${pairLinks} ${pairScope} ${activePair} AND f.task_id=?`,
-  ).get(profileId, workspaceId, id);
+    `SELECT b.completed_at AS baseline,t.completed_at AS follow_up,f.opens_at AS opensAt,
+            explanation.support AS observedSupport,location.support AS observedLocationSupport
+     ${pairLinks}
+     LEFT JOIN reading_follow_up_observations explanation ON explanation.follow_up_id=f.task_id AND explanation.moment=?
+     LEFT JOIN reading_follow_up_locations location ON location.follow_up_id=f.task_id AND location.moment=?
+     ${pairScope} ${activePair} AND f.task_id=?`,
+  ).get(moment, moment, profileId, workspaceId, id);
   if (!pair) throw new IdentityError(404, "not_found");
   const completedAt = pair[moment];
   if (
@@ -115,26 +142,36 @@ export function saveFollowUpObservation(db, profileId, workspaceId, at, id, { mo
     (moment === "follow_up" && completedAt < pair.opensAt)
   )
     throw new IdentityError(409, "follow_up_unfinished");
-  if (support === null) {
-    db.prepare(
-      "DELETE FROM reading_follow_up_observations WHERE follow_up_id=? AND moment=?",
-    ).run(id, moment);
-  } else {
-    db.prepare(
-      `INSERT INTO reading_follow_up_observations(follow_up_id,moment,support,observed_at)
-       VALUES(?,?,?,?) ON CONFLICT(follow_up_id,moment) DO UPDATE
-       SET support=excluded.support,observed_at=excluded.observed_at
-       WHERE reading_follow_up_observations.support<>excluded.support`,
-    ).run(id, moment, support, at);
+  if (
+    (expectedSupport !== undefined && pair.observedSupport !== expectedSupport && pair.observedSupport !== support) ||
+    (expectedLocationSupport !== undefined && pair.observedLocationSupport !== expectedLocationSupport && pair.observedLocationSupport !== locationSupport)
+  )
+    throw new IdentityError(409, "follow_up_changed");
+
+  function saveCriterion(table, value) {
+    if (value === undefined) return;
+    if (value === null) {
+      db.prepare(`DELETE FROM ${table} WHERE follow_up_id=? AND moment=?`).run(id, moment);
+    } else {
+      db.prepare(
+        `INSERT INTO ${table}(follow_up_id,moment,support,observed_at)
+         VALUES(?,?,?,?) ON CONFLICT(follow_up_id,moment) DO UPDATE
+         SET support=excluded.support,observed_at=excluded.observed_at
+         WHERE ${table}.support<>excluded.support`,
+      ).run(id, moment, value, at);
+    }
   }
+  saveCriterion("reading_follow_up_observations", support);
+  saveCriterion("reading_follow_up_locations", locationSupport);
   return { ok: true };
 }
 
-export function exportFollowUpObservations(db, profileId, workspaceId) {
+export function exportFollowUpObservations(db, profileId, workspaceId, kind = "explanation") {
+  const table = kind === "location" ? "reading_follow_up_locations" : "reading_follow_up_observations";
   return db.prepare(
     `SELECT bm.title AS baselineTitle,m.title AS followUpTitle,
        o.moment,o.support,o.observed_at AS observedAt
-     ${pairLinks} JOIN reading_follow_up_observations o ON o.follow_up_id=f.task_id
+     ${pairLinks} JOIN ${table} o ON o.follow_up_id=f.task_id
      ${pairScope} ORDER BY f.opens_at,t.id,o.moment`,
   ).all(profileId, workspaceId);
 }
