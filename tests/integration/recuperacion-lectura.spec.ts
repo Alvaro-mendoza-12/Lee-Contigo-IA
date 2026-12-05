@@ -31,7 +31,11 @@ test("el lector vuelve a enviar su respuesta después de un corte breve", async 
     const submit = child.getByRole("button", {
       name: "Comprobar mi respuesta",
     });
-    await answer.check();
+    // A radio can already be selected before React receives a change event.
+    await answer.evaluate((input: HTMLInputElement) => {
+      input.checked = true;
+    });
+    await expect(answer).toBeChecked();
 
     let interrupted = false;
     await child.route("**/aprender", (route) => {

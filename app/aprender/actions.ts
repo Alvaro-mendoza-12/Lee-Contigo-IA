@@ -56,3 +56,7 @@ export async function studentAction(
   revalidatePath("/aprender");
   return "";
 }
+
+export async function saveStudentAnswer(form: FormData) {
+  if (form.get("action") === "submit") await studentAction("", form);
+}

@@ -1,6 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
-import { studentAction } from "./actions";
+import { startTransition, useActionState, useState } from "react";
+import { saveStudentAnswer, studentAction } from "./actions";
 import { formatStudentCode } from "./student-code";
 import styles from "../aula/learning.module.css";
 import readerStyles from "./lector.module.css";
@@ -81,10 +81,18 @@ export function StudentAnswerForm({
   choices: string[];
 }) {
   const [error, submit, pending] = useActionState(submitAnswer, "");
-  const [choice, setChoice] = useState<number | null>(null);
 
   return (
-    <form action={submit} className={styles.form}>
+    <form
+      action={saveStudentAnswer}
+      className={styles.form}
+      onSubmit={(event) => {
+        // Let the server refresh the activity after a save. A failed send leaves the native form intact.
+        event.preventDefault();
+        const answer = new FormData(event.currentTarget);
+        startTransition(() => submit(answer));
+      }}
+    >
       <input type="hidden" name="action" value="submit" />
       <input type="hidden" name="taskId" value={taskId} />
       <input type="hidden" name="revision" value={revision} />
@@ -92,14 +100,7 @@ export function StudentAnswerForm({
         <legend>{question}</legend>
         {choices.map((label, i) => (
           <label className={styles.choice} key={i}>
-            <input
-              name="choice"
-              type="radio"
-              value={i}
-              checked={choice === i}
-              onChange={() => setChoice(i)}
-              required
-            />
+            <input name="choice" type="radio" value={i} required />
             {label}
           </label>
         ))}
