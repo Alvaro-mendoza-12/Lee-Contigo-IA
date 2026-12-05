@@ -131,6 +131,7 @@ export type ChildWork = {
           extension: string;
         } | null;
         question: string;
+        isFollowUp?: boolean;
         choices: string[];
         hint: string | null;
         retryPrompt?: string | null;

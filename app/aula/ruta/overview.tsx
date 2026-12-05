@@ -16,6 +16,7 @@ import {
   pathwayCatalog,
 } from "@/servidor-cuentas/pathway-catalog.mjs";
 import type { ReactNode } from "react";
+import { FollowUpComparisons } from "./follow-up";
 import styles from "./ruta.module.css";
 
 export function ActivityPreview({
@@ -54,10 +55,12 @@ export function PathOverview({
   report,
   assign,
   schedule,
+  observationScope,
 }: {
   report: PathReport;
   assign?: (item: CatalogItem) => ReactNode;
   schedule?: (row: PathHistoryRow) => ReactNode;
+  observationScope?: { space: string; profile: string };
 }) {
   const { signal, signals, next, basis, support, teaching } =
     individualPath(report);
@@ -210,42 +213,10 @@ export function PathOverview({
         )}
       </section>
       {!!report.followUps?.length && (
-        <section
-          className={styles.panel}
-          aria-labelledby="lecturas-seguimiento"
-        >
-          <h2 id="lecturas-seguimiento">Lecturas de seguimiento</h2>
-          <p>
-            Compara cómo respondió el lector al practicar la misma habilidad con
-            un texto distinto. Puedes pedirle que señale la frase que le ayudó.
-          </p>
-          <ul className={styles.followUps}>
-            {report.followUps.map((row) => (
-              <li key={row.id}>
-                <div>
-                  <strong>{row.baselineTitle}</strong>
-                  <span>
-                    {readingDate(row.baselineCompletedAt)} ·{" "}
-                    {outcome({
-                      key: null,
-                      completedAt: row.baselineCompletedAt,
-                      attempts: row.baselineAttempts,
-                      understood: row.baselineUnderstood,
-                    })}
-                  </span>
-                </div>
-                <div>
-                  <strong>{row.title}</strong>
-                  <span>
-                    {row.completedAt !== null
-                      ? `${readingDate(row.completedAt)} · ${outcome(row)}`
-                      : `${row.available ? "Disponible desde el" : "Programada para el"} ${readingDate(row.opensAt)}`}
-                  </span>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <FollowUpComparisons
+          rows={report.followUps}
+          observationScope={observationScope}
+        />
       )}
       <section className={styles.panel}>
         <h2>Historial del lector</h2>

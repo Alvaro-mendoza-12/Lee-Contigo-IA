@@ -174,6 +174,23 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   assert.equal(followUp?.available, 0);
   assert.equal(followUp?.baselineAttempts, 2);
   const taskId = followUp!.id;
+  const observe = (moment: string, support: string | null) =>
+    run("path-follow-up-observe", { followUpId: taskId, moment, support });
+  assert.throws(
+    () => observe("follow_up", "independiente"),
+    /follow_up_unfinished/,
+  );
+  assert.throws(() => observe("baseline", "calificación"), /invalid_input/);
+  assert.throws(
+    () => run("path-follow-up-observe", {
+      profileId: profile2, followUpId: taskId, moment: "baseline", support: "juntos",
+    }),
+    { status: 404 },
+  );
+  observe("baseline", "juntos");
+  assert.equal(report().followUps?.[0].baselineSupport, "juntos");
+  assert.equal(report().followUps?.[0].followUpSupport, null);
+  const initialObservation = clock();
   const checkUpcoming = (childToken: string) => student(childToken, "student-work").upcoming.map(row => ({ ...row }));
   assert.deepEqual(checkUpcoming(token), [{ title: "El dibujo debajo del papel", opensAt: open }]);
   assert.throws(() => student(token, "student-work", { taskId }), {status: 404});
@@ -192,11 +209,27 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   assert.equal(finished?.baselineUnderstood, 1);
   assert.equal(finished?.attempts, 1);
   assert.equal(finished?.understood, 1);
-  const exported = run("export-profile", {}, "owner") as unknown as { activities: { title: string; opensAt: number | null }[] };
+  observe("baseline", "juntos");
+  observe("follow_up", "independiente");
+  assert.equal(report().followUps?.[0].followUpSupport, "independiente");
+  const exported = run("export-profile", {}, "owner") as unknown as {
+    activities: { title: string; opensAt: number | null }[];
+    followUpObservations: { moment: string; support: string; observedAt: number }[];
+  };
   assert.equal(exported.activities.find(({ title }) => title === "El dibujo debajo del papel")?.opensAt, open);
+  assert.deepEqual(exported.followUpObservations.map(({ moment, support, observedAt }) => ({
+    moment, support, observedAt,
+  })), [
+    { moment: "baseline", support: "juntos", observedAt: initialObservation },
+    { moment: "follow_up", support: "independiente", observedAt: open },
+  ]);
+  observe("baseline", null);
+  assert.equal(report().followUps?.[0].baselineSupport, null);
   run("archive", {}, "owner");
+  assert.throws(() => observe("follow_up", "juntos"), /read_only/);
   run("delete-profile", { confirm: true }, "owner");
   assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_ups").get()?.amount, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_up_observations").get()?.amount, 0);
 });
 
 test("la programación respeta textos ya asignados y empareja la misma habilidad y modalidad", (t) => {
@@ -216,6 +249,7 @@ test("la programación respeta textos ya asignados y empareja la misma habilidad
     assert.equal(other?.skill, item.skill);
     assert.equal(other?.level, item.level);
     assert.equal(other?.mode, item.mode);
+    assert.equal(other?.genre, item.genre);
   }
   assert.equal(pairs, 8);
 });

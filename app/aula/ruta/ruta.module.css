@@ -226,7 +226,22 @@
   background: var(--sage);
 }
 
-.followUps span {
-  display: block;
-  margin-top: 0.2rem;
+.followUpSkill {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.followUpReading {
+  display: grid;
+  align-content: start;
+  gap: 0.45rem;
+  min-width: 0;
+  padding: 0.8rem;
+  border-radius: 0.6rem;
+  background: #fff;
+}
+
+.followUpReading h3,
+.followUpReading p {
+  margin: 0;
 }

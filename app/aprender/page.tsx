@@ -229,6 +229,12 @@ export default async function LearningRoom({
                   </>
                 ) : (
                   <>
+                    {current.isFollowUp && (
+                      <p>
+                        Antes de comprobar tu respuesta, señala qué parte del
+                        texto te ayudó y cuenta por qué.
+                      </p>
+                    )}
                     {current.hint && (
                       <div className={styles.notice} role="status">
                         <p>

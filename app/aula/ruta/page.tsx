@@ -168,7 +168,12 @@ export default async function PathPage({
           Guía del taller de lectura y escritura
         </Link>
       </nav>
-      <PathOverview report={report} assign={assign} schedule={schedule} />
+      <PathOverview
+        report={report}
+        assign={assign}
+        schedule={schedule}
+        observationScope={report.editable ? scope : undefined}
+      />
       {report.editable && (
         <section className={styles.panel}>
           <h2>Lo que acuerdan al leer juntos</h2>

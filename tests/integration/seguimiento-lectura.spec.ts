@@ -33,11 +33,9 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     .getByRole("checkbox", { name: /He revisado la lectura original/ })
     .check();
   await next.getByRole("button", { name: "Confirmar asignación" }).click();
-  const history = page
-    .locator("section")
-    .filter({
-      has: page.getByRole("heading", { name: "Historial del lector" }),
-    });
+  const history = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "Historial del lector" }),
+  });
   await expect(
     history.getByText("La huella de la hoja", { exact: true }),
   ).toBeVisible();
@@ -75,6 +73,27 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
       name: "Lecturas de seguimiento",
     });
     await expect(comparison.getByText(/Programada para el/)).toBeVisible();
+    await expect(
+      comparison.getByText(/Vocabulario en contexto · Crónica/),
+    ).toBeVisible();
+    await expect(
+      comparison.getByText("Registrar observación", { exact: true }),
+    ).toHaveCount(1);
+    const first = comparison.getByRole("region", {
+      name: "La huella de la hoja",
+    });
+    const later = comparison.getByRole("region", {
+      name: "El dibujo debajo del papel",
+    });
+    await first.getByText("Registrar observación", { exact: true }).click();
+    await first.getByLabel("Cómo explicó su respuesta").selectOption("juntos");
+    await first.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(first.getByRole("status")).toHaveText(
+      "Observación actualizada.",
+    );
+    await expect(
+      first.locator("p").filter({ hasText: "Explicó la pista con ayuda" }),
+    ).toBeVisible();
     await child.reload();
     const upcoming = child.getByRole("region", { name: "Próximas lecturas" });
     await expect(
@@ -118,11 +137,29 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
         exact: true,
       }),
     ).toBeVisible();
+    await expect(
+      child.getByText(/Antes de comprobar tu respuesta/),
+    ).toBeVisible();
     await answer(child, "Las partes que sobresalen");
     await expect(child.getByText("¡Lo descubriste!")).toBeVisible();
     await page.reload();
     await expect(comparison.getByText(/Con pista/)).toBeVisible();
     await expect(comparison.getByText(/Al primer intento/)).toBeVisible();
+    await later.getByText("Registrar observación", { exact: true }).click();
+    await later
+      .getByLabel("Cómo explicó su respuesta")
+      .selectOption("independiente");
+    await later.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(later.getByRole("status")).toHaveText(
+      "Observación actualizada.",
+    );
+    await page.reload();
+    await expect(
+      first.locator("p").filter({ hasText: "Explicó la pista con ayuda" }),
+    ).toBeVisible();
+    await expect(
+      later.locator("p").filter({ hasText: "Explicó la pista por su cuenta" }),
+    ).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);

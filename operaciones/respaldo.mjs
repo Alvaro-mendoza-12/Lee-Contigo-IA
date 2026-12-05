@@ -46,6 +46,7 @@ export function verifyDatabase(file) {
     if (version >= 13) required.push("workshop_assignments");
     if (version >= 14) required.push("reading_task_answers");
     if (version >= 15) required.push("reading_follow_ups");
+    if (version >= 16) required.push("reading_follow_up_observations");
     if (
       db.prepare("PRAGMA application_id").get().application_id !==
         applicationId ||

@@ -348,7 +348,7 @@ test("la migración desde v7 conserva las cuentas y sesiones sin asignarles una 
   assert.equal(Object.hasOwn(data, "policyAcceptance"), false);
   const check = new DatabaseSync(file.path, { readOnly: true });
   try {
-    assert.equal(check.prepare("PRAGMA user_version").get()?.user_version, 15);
+    assert.equal(check.prepare("PRAGMA user_version").get()?.user_version, 16);
     assert.equal(check.prepare("SELECT COUNT(*) AS count FROM account_policy_acceptances").get()?.count, 0);
     assert.equal(check.prepare("SELECT COUNT(*) AS count FROM account_welcomes").get()?.count, 0);
   } finally {

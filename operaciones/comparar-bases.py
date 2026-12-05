@@ -24,7 +24,7 @@ def compare(previous, current, migration):
             raise ValueError("tablas_incompatibles")
         old_version = db.execute("PRAGMA main.user_version").fetchone()[0]
         new_version = db.execute("PRAGMA candidate.user_version").fetchone()[0]
-        if not (1 <= old_version <= new_version <= 15) or (not migration and old_version != new_version):
+        if not (1 <= old_version <= new_version <= 16) or (not migration and old_version != new_version):
             raise ValueError("version_incompatible")
         to_v4 = migration and old_version in (2, 3) and new_version >= 4
         if migration and old_version < 5 <= new_version:
@@ -68,6 +68,11 @@ def compare(previous, current, migration):
         if migration and old_version < 15 <= new_version:
             if db.execute("SELECT 1 FROM candidate.reading_follow_ups LIMIT 1").fetchone():
                 raise ValueError("seguimientos_previos_inesperados")
+        if new_version >= 16 and "reading_follow_up_observations" not in after:
+            raise ValueError("observaciones_de_seguimiento_ausentes")
+        if migration and old_version < 16 <= new_version:
+            if db.execute("SELECT 1 FROM candidate.reading_follow_up_observations LIMIT 1").fetchone():
+                raise ValueError("observaciones_de_seguimiento_previas_inesperadas")
         for table in before:
             if not re.fullmatch("[a-z_][a-z0-9_]*", table):
                 raise ValueError("tabla_inesperada")

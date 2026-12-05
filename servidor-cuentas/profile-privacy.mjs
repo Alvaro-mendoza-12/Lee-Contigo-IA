@@ -1,5 +1,6 @@
 import { workshopAssignments } from "./workshop-assignments.mjs";
 import { answerFields, answerJoins, readingAnswerRecord } from "./reading-answers.mjs";
+import { exportFollowUpObservations } from "./reading-follow-up.mjs";
 
 // Existing profiles require an explicit review by the workspace owner.
 export function initializeProfilePrivacy(db) {
@@ -62,6 +63,7 @@ export function exportProfile(db, profile, workspaceId) {
         "SELECT week_id AS week,skill,support FROM reading_week_observations WHERE profile_id=? ORDER BY week_id,skill",
       )
       .all(profileId),
+    followUpObservations: exportFollowUpObservations(db, profileId, workspaceId),
     workshopAssignments: workshopAssignments(db, profileId).map(
       ({ stage, variant, assignedAt, completedAt }) => ({ stage, variant, assignedAt, completedAt }),
     ),

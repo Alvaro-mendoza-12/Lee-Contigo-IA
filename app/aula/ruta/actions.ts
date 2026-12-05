@@ -18,6 +18,27 @@ export async function updatePath(
     profileId: value("profileId"),
   };
   const part = value("part");
+  if (part === "follow-up-observation") {
+    const response = await adultServiceRequest("learning", {
+      operation: "path-follow-up-observe",
+      input: {
+        ...scope,
+        followUpId: value("followUpId"),
+        moment: value("moment"),
+        support: value("support") || null,
+      },
+    });
+    if (response.ok) {
+      revalidatePath("/aula/ruta");
+      return "Observación actualizada.";
+    }
+    if (response.status === 401) return "Vuelve a entrar con tu cuenta adulta.";
+    if (response.status === 403 || response.status === 404)
+      return "El perfil o la lectura ya no está disponible para esta cuenta.";
+    if (response.status === 409)
+      return "La lectura debe estar terminada para registrar la observación.";
+    return "No pudimos guardar la observación. Revisa la opción e inténtalo otra vez.";
+  }
   const input =
     part === "follow-up"
       ? {

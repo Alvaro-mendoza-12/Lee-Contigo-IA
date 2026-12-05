@@ -56,7 +56,7 @@ export type PathHistoryRow = Evidence & {
   title: string;
   opensAt?: number | null;
 };
-type FollowUpReading = Evidence & {
+export type FollowUpReading = Evidence & {
   id: string;
   title: string;
   opensAt: number;
@@ -65,6 +65,8 @@ type FollowUpReading = Evidence & {
   baselineCompletedAt: number;
   baselineAttempts: number;
   baselineUnderstood: number;
+  baselineSupport?: Support | null;
+  followUpSupport?: Support | null;
 };
 const readingDay = new Intl.DateTimeFormat("es-PE", {
   weekday: "long",

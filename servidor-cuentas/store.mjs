@@ -34,7 +34,10 @@ import { initializePathway } from "./pathway.mjs";
 import { migrateWeeklyObservations } from "./weekly-reading.mjs";
 import { initializeWorkshopAssignments } from "./workshop-assignments.mjs";
 import { initializeReadingAnswers } from "./reading-answers.mjs";
-import { initializeReadingFollowUps } from "./reading-follow-up.mjs";
+import {
+  initializeFollowUpObservations,
+  initializeReadingFollowUps,
+} from "./reading-follow-up.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
 import { createProviderQuota } from "./provider-quota.mjs";
 import { registrationPolicies } from "./registration-policies.mjs";
@@ -108,10 +111,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 15) return;
+    if (marker === appId && version === 16) return;
+    function upgradeFollowUpObservations() {
+      initializeFollowUpObservations(db);
+      db.exec("PRAGMA user_version = 16");
+    }
+    if (marker === appId && version === 15) return upgradeFollowUpObservations();
     function upgradeReadingFollowUps() {
       initializeReadingFollowUps(db);
-      db.exec("PRAGMA user_version = 15");
+      upgradeFollowUpObservations();
     }
     if (marker === appId && version === 14) return upgradeReadingFollowUps();
     function upgradeReadingAnswers() {

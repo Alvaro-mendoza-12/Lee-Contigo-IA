@@ -23,9 +23,11 @@ import {
   companionText,
   followUpBaseline,
   followUpDays,
+  initializeFollowUpObservations,
   initializeReadingFollowUps,
   readingOpensAt,
   prepareScheduledReadings,
+  saveFollowUpObservation,
 } from "./reading-follow-up.mjs";
 import {
   assignWorkshop,
@@ -91,6 +93,7 @@ export function initializeLearning(db) {
   initializeWorkshopAssignments(db);
   initializeReadingAnswers(db);
   initializeReadingFollowUps(db);
+  initializeFollowUpObservations(db);
 }
 
 function fail(status, key) {
@@ -446,7 +449,7 @@ export function createLearning(
         operation = "assign";
       }
       if (
-        ["path-report", "path-save", "path-assign", "path-follow-up"].includes(
+        ["path-report", "path-save", "path-assign", "path-follow-up", "path-follow-up-observe"].includes(
           operation,
         )
       ) {
@@ -468,6 +471,10 @@ export function createLearning(
         if (!editable) fail(403, "read_only");
         if (operation === "path-save")
           return savePathway(db, profile, now(), input);
+        if (operation === "path-follow-up-observe")
+          return saveFollowUpObservation(
+            db, profile.id, ws, now(), text(input.followUpId, 64), input,
+          );
         if (operation === "path-follow-up") {
           if (input.rights !== true || !followUpDays.includes(input.days))
             fail(400, "invalid_input");
@@ -1174,17 +1181,19 @@ export function createLearning(
         db
           .prepare(
             `SELECT m.passage,m.question,m.choices,c.activity_key AS key,first_answer.choice AS firstChoice,
+        f.task_id IS NOT NULL AS isFollowUp,
         CASE WHEN t.attempts>0 THEN m.hint END AS hint,
         CASE WHEN t.completed_at IS NOT NULL AND c.activity_key IS NOT NULL THEN m.correct END AS reviewChoice
         FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
         LEFT JOIN reading_path_materials c ON c.material_id=m.id
         LEFT JOIN reading_task_answers first_answer ON first_answer.task_id=t.id AND first_answer.revision=0
+        LEFT JOIN reading_follow_ups f ON f.task_id=t.id
         WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL`,
           )
           .get(selected.id, profile.id, profile.workspace_id);
       let activity = null;
       if (detail) {
-        const { passage, question, hint, key, firstChoice, reviewChoice } =
+        const { passage, question, hint, key, firstChoice, reviewChoice, isFollowUp } =
           detail;
         const choices = JSON.parse(detail.choices);
         const feedback = readingFeedback(key);
@@ -1194,6 +1203,7 @@ export function createLearning(
           question,
           hint,
           choices,
+          isFollowUp: Boolean(isFollowUp),
           guide: childGuide(key),
           retryPrompt:
             selected.completedAt === null && hint && firstChoice != null
