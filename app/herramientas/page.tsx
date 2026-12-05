@@ -1,6 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, BookOpenText, PencilLine } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpenText,
+  CaseSensitive,
+  PencilLine,
+} from "lucide-react";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireReadingAccess } from "@/lib/reading-access";
 import art from "@/public/images/portada-lectura-compartida.webp";
@@ -38,6 +44,11 @@ export default async function ReadingToolsPage() {
           <Link className={styles.workshop} href="/herramientas/palabras">
             <BookOpenText aria-hidden="true" size={22} />
             <span>Palabras con pistas</span>
+            <ArrowRight aria-hidden="true" size={18} />
+          </Link>
+          <Link className={styles.workshop} href="/herramientas/ortografia">
+            <CaseSensitive aria-hidden="true" size={22} />
+            <span>Palabras que suenan igual</span>
             <ArrowRight aria-hidden="true" size={18} />
           </Link>
         </nav>

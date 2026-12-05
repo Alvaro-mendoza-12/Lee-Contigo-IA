@@ -9,7 +9,9 @@ test("relee una pista y distingue dos sentidos de la misma palabra", async ({
   await page.getByRole("link", { name: "Leer con fluidez" }).click();
   await page.getByRole("link", { name: "impresión", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Encuentra la pista" }),
+    page.getByRole("group", {
+      name: "¿Qué detalle permite saber qué clase de impresión quedó?",
+    }),
   ).toBeVisible();
   await page.getByText("Ayúdame a encontrarla", { exact: true }).press("Enter");
   await expect(

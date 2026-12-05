@@ -67,6 +67,8 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
   const guide = page.getByRole("region", { name: "Qué observar al acompañar" });
   for (const criterion of Object.values(lesson.criteria))
     await expect(guide.getByText(criterion, { exact: true })).toBeVisible();
+  await guide.getByText("Cómo observar «tubo» y «tuvo»").click();
+  await expect(guide.getByText(/dos frases nuevas/)).toBeVisible();
   await guide.getByRole("link", { name: "Volver al plan semanal" }).click();
   await expect(assignments).toBeVisible();
 
@@ -138,6 +140,21 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
     expect(
       (await new AxeBuilder({ page: child }).analyze()).violations,
     ).toEqual([]);
+    const finishedURL = child.url();
+    await child
+      .getByRole("link", { name: "Practicar «tubo» y «tuvo»" })
+      .click();
+    await expect(
+      child.getByRole("heading", { name: "Palabras que suenan igual" }),
+    ).toBeVisible();
+    await expect(
+      child.getByText("Agua para las plantas · Frase 1 de 2"),
+    ).toBeVisible();
+    await child.getByRole("textbox", { name: "Tu respuesta" }).fill("tubo");
+    await child.getByRole("button", { name: "Comprobar" }).click();
+    await expect(child.getByText("¡Bien escrito!")).toBeVisible();
+    await child.getByRole("link", { name: "Volver a mi taller" }).click();
+    await expect(child).toHaveURL(finishedURL);
     await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
     await expect(
       child.getByRole("link", { name: /Terminada · Volver a practicar/ }),

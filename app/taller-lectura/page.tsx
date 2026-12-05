@@ -76,7 +76,25 @@ export default async function WorkshopPage({
             <div>
               <h1 id="practica-terminada">Práctica terminada</h1>
               <p>Tu acompañante ya puede ver tu avance.</p>
-              <Link href="/aprender">Volver a mis lecturas</Link>
+              <div className={styles.actions}>
+                {assignment.stage === "fluidez" && (
+                  <Link
+                    className={styles.textLink}
+                    href={
+                      "/herramientas/ortografia?" +
+                      new URLSearchParams({
+                        practica: "agua",
+                        taller: assignment.id,
+                      })
+                    }
+                  >
+                    Practicar «tubo» y «tuvo»
+                  </Link>
+                )}
+                <Link className={styles.textLink} href="/aprender">
+                  Volver a mis lecturas
+                </Link>
+              </div>
             </div>
           </section>
         </div>
@@ -178,6 +196,19 @@ export default async function WorkshopPage({
                 Pídele que lo intente antes de mostrarle el ejemplo. Registra en
                 el plan semanal cuánto apoyo necesitó en esta práctica.
               </p>
+              {stage === "fluidez" && (
+                <details>
+                  <summary className={styles.textLink}>
+                    Cómo observar «tubo» y «tuvo»
+                  </summary>
+                  <p>
+                    Después de terminar el taller, la práctica opcional ofrece
+                    dos frases nuevas. Pídele que escriba la palabra que falta y
+                    explique qué parte de la frase le ayudó a elegir. Observa si
+                    distingue un objeto de una forma del verbo tener.
+                  </p>
+                </details>
+              )}
               <Link
                 className={`${styles.textLink} ${styles.guideLink}`}
                 href={weeklyUrl}
