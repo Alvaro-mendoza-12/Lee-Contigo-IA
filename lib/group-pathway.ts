@@ -13,6 +13,12 @@ export type GroupReadingFocus = {
     alias: string;
     outcome: Mode | "insufficient";
     assigned: string[];
+    observation?: {
+      title: string;
+      completedAt: number;
+      location: Support | null;
+      explanation: Support | null;
+    };
   }[];
 };
 

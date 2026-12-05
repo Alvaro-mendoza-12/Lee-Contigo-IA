@@ -8,6 +8,25 @@ const supportOrder: Record<Support, number> = {
   independiente: 2,
 };
 
+export const observationFocusLabels = {
+  localizar: "Encontrar la pista",
+  explicar: "Explicar la relación",
+  aplicar: "Probar con otro texto",
+  observar: "Completar la observación",
+};
+
+export type ObservationFocus = keyof typeof observationFocusLabels;
+
+export function observationFocus(
+  location: Observed,
+  explanation: Observed,
+): ObservationFocus {
+  if (!location) return "observar";
+  if (location !== "independiente") return "localizar";
+  if (!explanation) return "observar";
+  return explanation === "independiente" ? "aplicar" : "explicar";
+}
+
 export function compareObservedSupport(before: Observed, after: Observed) {
   if (!before || !after) return null;
   const difference = supportOrder[after] - supportOrder[before];

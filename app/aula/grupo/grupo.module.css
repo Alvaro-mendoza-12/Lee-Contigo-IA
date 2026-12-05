@@ -47,6 +47,7 @@
 
 .focusLink,
 .readingOptions a,
+.supportFilters a,
 .readerList a {
   display: inline-flex;
   align-items: center;
@@ -54,7 +55,8 @@
 }
 
 .readerList,
-.readingOptions {
+.readingOptions,
+.supportFilters {
   display: grid;
   gap: 0.5rem;
   padding: 0;
@@ -69,6 +71,27 @@
   overflow-wrap: anywhere;
 }
 
+.supportFilters {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.readerEvidence {
+  flex: 1 1 100%;
+  padding: 0 0.65rem;
+  border-inline-start: 2px solid var(--line);
+}
+
+.readerEvidence p {
+  margin: 0.25rem 0;
+}
+
+.supportFilters a {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+}
+
 .readingOptions a {
   display: flex;
   flex-direction: column;
@@ -79,7 +102,8 @@
   padding: 0.5rem 0.75rem;
 }
 
-.readingOptions a[aria-current] {
+.readingOptions a[aria-current],
+.supportFilters a[aria-current] {
   border-color: var(--forest);
   background: var(--sage);
 }

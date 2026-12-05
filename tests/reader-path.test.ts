@@ -144,7 +144,10 @@ function school(t: TestContext) {
   };
 }
 test("una lectura de seguimiento queda reservada hasta la fecha y compara dos resultados del mismo lector", (t) => {
-  const { db, run, report, assign, student, token, profile2, advance, clock } = school(t);
+  const { db, run, report, assign, student, token, groupId, profileId, profile2, advance, clock } = school(t);
+  const groupReport = () => run("group-path-report", {
+    groupId, focus: { stage: "fluidez", skill: "vocabulario" },
+  }) as unknown as GroupReadingReport;
   const day = 86400000;
   assign("tinta-grabado");
   const baselineId = student(token, "student-work").activity.id;
@@ -202,6 +205,10 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   });
   assert.equal(report().followUps?.[0].baselineLocationSupport, "en_proceso");
   assert.equal(report().followUps?.[0].baselineSupport, "juntos");
+  assert.deepEqual(groupReport().focus?.readers.find(({ id }) => id === profileId)?.observation, {
+    title: "La huella de la hoja", completedAt: clock(), location: "en_proceso", explanation: "juntos",
+  });
+  assert.equal(groupReport().focus?.readers.find(({ id }) => id === profile2)?.observation, undefined);
   assert.throws(
     () => observeEvidence("baseline", {
       support: "independiente",
@@ -237,8 +244,11 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   assert.equal(finished?.attempts, 1);
   assert.equal(finished?.understood, 1);
   observe("baseline", "juntos");
-  observe("follow_up", "independiente");
   observeEvidence("follow_up", { locationSupport: "independiente", expectedLocationSupport: null });
+  assert.deepEqual(groupReport().focus?.readers.find(({ id }) => id === profileId)?.observation, {
+    title: "El dibujo debajo del papel", completedAt: open, location: "independiente", explanation: null,
+  });
+  observe("follow_up", "independiente");
   observeEvidence("follow_up", { locationSupport: "independiente", expectedLocationSupport: null });
   assert.equal(report().followUps?.[0].followUpSupport, "independiente");
   assert.equal(report().followUps?.[0].followUpLocationSupport, "independiente");
@@ -263,7 +273,10 @@ test("una lectura de seguimiento queda reservada hasta la fecha y compara dos re
   observe("baseline", null);
   assert.equal(report().followUps?.[0].baselineSupport, null);
   assert.equal(report().followUps?.[0].baselineLocationSupport, "en_proceso");
+  advance(29);
+  assert.equal(groupReport().focus?.readers.find(({ id }) => id === profileId)?.observation, undefined);
   run("archive", {}, "owner");
+  assert.ok(!groupReport().focus?.readers.some(({ id }) => id === profileId));
   assert.throws(() => observe("follow_up", "juntos"), /read_only/);
   run("delete-profile", { confirm: true }, "owner");
   assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_ups").get()?.amount, 0);

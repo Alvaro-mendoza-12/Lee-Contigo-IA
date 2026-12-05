@@ -6,6 +6,7 @@ import {
 } from "./pathway-evidence.mjs";
 import { readingWeek } from "./weekly-reading.mjs";
 import { workshopObservationSkills } from "./workshop-assignments.mjs";
+import { latestGroupObservations } from "./reading-follow-up.mjs";
 
 const workshops = ["escritura", "ortografia", "problemas"];
 
@@ -44,6 +45,13 @@ export function groupPathway(
   );
   const catalog = pathwayCatalog.filter(({ key }) => !withdrawn.has(key));
   const since = at - evidenceWindow;
+  const followUp = focus && latestGroupObservations(
+    db,
+    profiles.filter(({ level }) => level === focus.stage).map(({ id }) => id),
+    workspaceId,
+    at,
+    catalog.filter(({ skill }) => skill === focus.skill).map(({ key }) => key),
+  );
   for (const row of db
     .prepare(
       `
@@ -123,15 +131,18 @@ export function groupPathway(
               const outcome =
                 evidence.length >= 2 ? practiceMode(evidence) : "insufficient";
               counts[outcome]++;
-              if (stage === focus?.stage && skill === focus.skill)
+              if (stage === focus?.stage && skill === focus.skill) {
+                const observation = followUp.get(member.id);
                 focusedReaders.push({
                   id: member.id,
                   alias: member.alias,
                   outcome,
+                  ...(observation && { observation }),
                   assigned: items
                     .filter(({ key }) => activities.has(key))
                     .map(({ key }) => key),
                 });
+              }
             }
             return {
               skill,

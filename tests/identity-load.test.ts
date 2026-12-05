@@ -393,9 +393,22 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
             start +
               (round + (schoolIndex + 0.5) / classrooms.length) * interval,
           );
-          const report = await learn("group-path-report", teacher, scope);
+          const focus =
+            round % 2 ? { stage: "inicial", skill: "literal" } : null;
+          const report = await learn("group-path-report", teacher, {
+            ...scope,
+            ...(focus && { focus }),
+          });
           assert.equal(report.group.id, school.groupId);
           assert.equal(report.stages[0].readers, seats);
+          if (focus) {
+            assert.equal(report.focus.readers.length, seats);
+            assert.ok(
+              report.focus.readers.every(
+                ({ observation }: { observation?: object }) => !observation,
+              ),
+            );
+          }
         }
       };
       return [

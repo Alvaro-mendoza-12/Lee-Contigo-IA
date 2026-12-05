@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { stages } from "@/lib/learning";
 import type { GroupReadingFocus } from "@/lib/group-pathway";
-import { skillTitle, teaching } from "@/lib/reader-path";
+import { readingDate, skillTitle, teaching } from "@/lib/reader-path";
+import { observationLabels } from "@/lib/weekly-plan";
+import {
+  nextFollowUpPractice,
+  observationFocus,
+  observationFocusLabels,
+  type ObservationFocus,
+} from "@/lib/follow-up-observation";
 import {
   modeNames,
   pathwayCatalog,
@@ -23,6 +30,8 @@ export function FocusedPractice({
   groupId,
   focus,
   choice,
+  supportFilter,
+  days,
   editable,
   activityKeys,
 }: {
@@ -30,37 +39,70 @@ export function FocusedPractice({
   groupId: string;
   focus: GroupReadingFocus;
   choice?: string;
+  supportFilter?: string;
+  days: number;
   editable: boolean;
   activityKeys: string[];
 }) {
   const { stage, skill, readers } = focus;
+  const observations = readers.map((reader) => ({
+    ...reader,
+    support: observationFocus(
+      reader.observation?.location,
+      reader.observation?.explanation,
+    ),
+  }));
+  const hasObservations = observations.some(({ observation }) => observation);
+  const filter =
+    typeof supportFilter === "string" &&
+    Object.hasOwn(observationFocusLabels, supportFilter)
+      ? (supportFilter as ObservationFocus)
+      : undefined;
+  const selectedReaders = filter
+    ? observations.filter(({ support }) => support === filter)
+    : observations;
   const available = pathwayCatalog.filter(({ key }) =>
     activityKeys.includes(key),
   );
-  const preferredMode = readers.some(({ outcome }) => outcome === "modelo")
-    ? "modelo"
-    : "practica";
+  const preferredMode =
+    filter === "localizar" ||
+    (!filter && readers.some(({ outcome }) => outcome === "modelo"))
+      ? "modelo"
+      : "practica";
   const item =
     available.find(({ key }) => key === choice) ??
     available.find(
       ({ key, mode }) =>
         mode === preferredMode &&
-        readers.some(({ assigned }) => !assigned.includes(key)),
+        selectedReaders.some(({ assigned }) => !assigned.includes(key)),
     ) ??
     available.find(({ key }) =>
-      readers.some(({ assigned }) => !assigned.includes(key)),
+      selectedReaders.some(({ assigned }) => !assigned.includes(key)),
     ) ??
     available[0];
   const recipients = item
-    ? readers
+    ? selectedReaders
         .filter(({ assigned }) => !assigned.includes(item.key))
-        .map(({ id, alias, outcome }) => ({
+        .map(({ id, alias, outcome, observation, support }) => ({
           id,
           alias,
-          description: outcomes[outcome],
+          description: observation
+            ? observationFocusLabels[support]
+            : outcomes[outcome],
         }))
     : [];
   const context = { espacio: workspaceId, grupo: groupId };
+  const focusUrl = (
+    query: { apoyo?: ObservationFocus; lectura?: string } = {},
+  ) =>
+    "/aula/grupo?" +
+    new URLSearchParams({
+      ...context,
+      etapa: stage,
+      habilidad: skill,
+      ...query,
+    }) +
+    "#refuerzo";
   return (
     <section
       id="refuerzo"
@@ -78,26 +120,108 @@ export function FocusedPractice({
       </p>
       {readers.length ? (
         <>
-          <details className={routeStyles.preview}>
-            <summary>Ver lectores y su evidencia</summary>
-            <ul className={styles.readerList}>
-              {readers.map(({ id, alias, outcome }) => (
-                <li key={id}>
+          {(hasObservations || filter) && (
+            <nav aria-label="Filtrar por apoyo observado">
+              <ul className={styles.supportFilters}>
+                <li>
                   <Link
                     prefetch={false}
-                    href={
-                      "/aula/ruta?" +
-                      new URLSearchParams({ espacio: workspaceId, perfil: id })
-                    }
+                    href={focusUrl()}
+                    aria-current={!filter ? "true" : undefined}
                   >
-                    Ruta de {alias}
+                    Todos · {readers.length}
                   </Link>
-                  <span>{outcomes[outcome]}</span>
                 </li>
-              ))}
-            </ul>
-          </details>
-          {item ? (
+                {(
+                  Object.keys(observationFocusLabels) as ObservationFocus[]
+                ).map((support) => {
+                  const count = observations.filter(
+                    (row) => row.support === support,
+                  ).length;
+                  return (
+                    (count > 0 || support === filter) && (
+                      <li key={support}>
+                        <Link
+                          prefetch={false}
+                          href={focusUrl({ apoyo: support })}
+                          aria-current={support === filter ? "true" : undefined}
+                        >
+                          {observationFocusLabels[support]} · {count}
+                        </Link>
+                      </li>
+                    )
+                  );
+                })}
+              </ul>
+              <p>
+                Se muestra la última lectura con marcas de los últimos {days}{" "}
+                días.
+              </p>
+            </nav>
+          )}
+          {selectedReaders.length > 0 && (
+            <details className={routeStyles.preview}>
+              <summary>Ver lectores y su evidencia</summary>
+              <ul className={styles.readerList}>
+                {selectedReaders.map(
+                  ({ id, alias, outcome, observation, support }) => (
+                    <li key={id}>
+                      <Link
+                        prefetch={false}
+                        href={
+                          "/aula/ruta?" +
+                          new URLSearchParams({
+                            espacio: workspaceId,
+                            perfil: id,
+                          }) +
+                          (observation ? "#lecturas-seguimiento" : "")
+                        }
+                      >
+                        Ruta de {alias}
+                      </Link>
+                      <span>{outcomes[outcome]}</span>
+                      {observation && (
+                        <div className={styles.readerEvidence}>
+                          <p>
+                            <strong>{observationFocusLabels[support]}</strong> ·{" "}
+                            {observation.title} ·{" "}
+                            {readingDate(observation.completedAt)}
+                          </p>
+                          <dl className={styles.counts}>
+                            <div>
+                              <dt>Encontrar la pista</dt>
+                              <dd>
+                                {observation.location
+                                  ? observationLabels[observation.location]
+                                  : "Por observar"}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt>Explicar la relación</dt>
+                              <dd>
+                                {observation.explanation
+                                  ? observationLabels[observation.explanation]
+                                  : "Por observar"}
+                              </dd>
+                            </div>
+                          </dl>
+                          <p>
+                            {nextFollowUpPractice(
+                              observation.location,
+                              observation.explanation,
+                            )}
+                          </p>
+                        </div>
+                      )}
+                    </li>
+                  ),
+                )}
+              </ul>
+            </details>
+          )}
+          {selectedReaders.length === 0 ? (
+            <p>Ningún lector del grupo tiene este apoyo registrado.</p>
+          ) : item ? (
             <>
               <h3>Elegir lectura</h3>
               <ul className={styles.readingOptions}>
@@ -106,16 +230,10 @@ export function FocusedPractice({
                     <Link
                       prefetch={false}
                       aria-current={item.key === key ? "true" : undefined}
-                      href={
-                        "/aula/grupo?" +
-                        new URLSearchParams({
-                          ...context,
-                          etapa: stage,
-                          habilidad: skill,
-                          lectura: key,
-                        }) +
-                        "#refuerzo"
-                      }
+                      href={focusUrl({
+                        lectura: key,
+                        ...(filter && { apoyo: filter }),
+                      })}
                     >
                       {title}
                       <small className={styles.outcome}>
@@ -125,7 +243,10 @@ export function FocusedPractice({
                   </li>
                 ))}
               </ul>
-              <ActivityPreview key={item.key} item={item}>
+              <ActivityPreview
+                key={`${filter ?? "todos"}-${item.key}`}
+                item={item}
+              >
                 {editable && (
                   <GroupAssignmentForm
                     workspaceId={workspaceId}

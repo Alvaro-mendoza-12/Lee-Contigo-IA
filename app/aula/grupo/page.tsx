@@ -33,12 +33,21 @@ export default async function GroupReadingPage({
     etapa?: string;
     habilidad?: string;
     lectura?: string;
+    apoyo?: string;
     practica?: string;
     criterio?: string;
   }>;
 }) {
-  const { espacio, grupo, etapa, habilidad, lectura, practica, criterio } =
-    await searchParams;
+  const {
+    espacio,
+    grupo,
+    etapa,
+    habilidad,
+    lectura,
+    apoyo,
+    practica,
+    criterio,
+  } = await searchParams;
   if (typeof espacio !== "string" || typeof grupo !== "string")
     redirect("/aula");
   const workshopFocus =
@@ -108,6 +117,8 @@ export default async function GroupReadingPage({
           {...formScope}
           focus={report.focus}
           choice={lectura}
+          supportFilter={apoyo}
+          days={report.days}
           editable={report.editable}
           activityKeys={
             report.stages

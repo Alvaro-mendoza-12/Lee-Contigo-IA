@@ -109,6 +109,36 @@ export function followUpReport(db, profileId, workspaceId, at) {
     .all(at, profileId, workspaceId);
 }
 
+export function latestGroupObservations(db, profileIds, workspaceId, at, keys) {
+  const rows = db.prepare(`
+    WITH marked_readings AS (
+      SELECT t.profile_id AS profileId,
+        CASE moments.moment WHEN 'baseline' THEN bm.title ELSE m.title END AS title,
+        CASE moments.moment WHEN 'baseline' THEN b.completed_at ELSE t.completed_at END AS completedAt,
+        f.task_id AS followUpId, location.support AS location, explanation.support AS explanation,
+        MAX(COALESCE(location.observed_at,0),COALESCE(explanation.observed_at,0)) AS observedAt
+      ${pairLinks}
+      JOIN json_each(?) profiles ON profiles.value=t.profile_id
+      JOIN reading_path_materials catalog ON catalog.material_id=m.id
+      JOIN json_each(?) allowed ON allowed.value=catalog.activity_key
+      CROSS JOIN (SELECT 'baseline' AS moment UNION ALL SELECT 'follow_up') moments
+      LEFT JOIN reading_follow_up_locations location ON location.follow_up_id=f.task_id AND location.moment=moments.moment
+      LEFT JOIN reading_follow_up_observations explanation ON explanation.follow_up_id=f.task_id AND explanation.moment=moments.moment
+      WHERE m.workspace_id=? ${activePair}
+        AND (location.support IS NOT NULL OR explanation.support IS NOT NULL)
+        AND (moments.moment='baseline' OR t.completed_at>=f.opens_at)
+    )
+    SELECT profileId,title,completedAt,location,explanation FROM marked_readings
+    WHERE completedAt BETWEEN ? AND ? AND observedAt BETWEEN completedAt AND ?
+    ORDER BY completedAt DESC,observedAt DESC,followUpId
+  `).all(JSON.stringify(profileIds), JSON.stringify(keys), workspaceId, at - evidenceWindow, at, at);
+  const latest = new Map();
+  for (const { profileId, ...observation } of rows) {
+    if (!latest.has(profileId)) latest.set(profileId, observation);
+  }
+  return latest;
+}
+
 function validSupport(value) {
   return value === undefined || value === null || ["en_proceso", "juntos", "independiente"].includes(value);
 }

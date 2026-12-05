@@ -77,7 +77,11 @@ export function GroupAssignmentForm({
           </button>
         </>
       ) : (
-        <p>Todos los lectores de esta etapa ya tienen el ejercicio.</p>
+        <p>
+          {recipients
+            ? "Los lectores de esta selección ya tienen el ejercicio."
+            : "Todos los lectores de esta etapa ya tienen el ejercicio."}
+        </p>
       )}
       <span role="status">{message}</span>
     </form>

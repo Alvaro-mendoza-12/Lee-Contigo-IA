@@ -254,3 +254,146 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     await context.close();
   }
 });
+
+test("el docente filtra el apoyo observado y envía una lectura a su selección", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await openAccount(page, `refuerzo-${randomUUID()}@example.invalid`);
+  await page
+    .getByLabel("Nombre del espacio")
+    .fill("Colegio ficticio de lectura");
+  await page.getByLabel("Tipo de espacio").selectOption("school");
+  await page.getByRole("button", { name: "Crear espacio" }).click();
+  await grantPilot(page, 25);
+  await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
+  await page.getByText("Crear grupo o curso", { exact: true }).click();
+  await page.getByLabel("Nombre del grupo", { exact: true }).fill("Horizonte");
+  await page.getByLabel("Curso", { exact: true }).fill("Primaria");
+  await page.getByRole("button", { name: "Guardar grupo" }).click();
+  await addReader(page, "Brisa ejemplo", "fluidez");
+  await addReader(page, "Jardín ejemplo", "fluidez");
+  const code = await getEntry(page, "Brisa ejemplo");
+  const route = await page
+    .getByRole("link", { name: "Ruta individual y próxima lectura" })
+    .getAttribute("href");
+  const peerCode = await getEntry(page, "Jardín ejemplo");
+  const group = await page
+    .getByRole("link", { name: "Ver habilidades de Horizonte" })
+    .getAttribute("href");
+  expect(route && group).toBeTruthy();
+  await page.goto(route!);
+  const next = page
+    .getByRole("heading", { name: "Próxima práctica" })
+    .locator("..");
+  await next
+    .getByText("Revisar «La huella de la hoja»", { exact: true })
+    .click();
+  await next
+    .getByRole("checkbox", { name: /He revisado la lectura original/ })
+    .check();
+  await next.getByRole("button", { name: "Confirmar asignación" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Historial del lector" }).locator(".."),
+  ).toContainText("La huella de la hoja");
+  const child = await browser.newPage({ baseURL });
+  const peer = await browser.newPage({ baseURL });
+  try {
+    await child.goto("/aprender");
+    await child.getByLabel("Código de estudiante").fill(code);
+    await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
+    await answer(child, "Una huella que queda en el papel");
+    await expect(child.getByText("¡Lo descubriste!")).toBeVisible();
+    await page.reload();
+    const schedule = page.getByText(
+      "Programar seguimiento con «El dibujo debajo del papel»",
+      { exact: true },
+    );
+    await schedule.click();
+    const form = schedule.locator("..");
+    await form.getByLabel("Cuándo podrá abrirla").selectOption("3");
+    await form
+      .getByRole("checkbox", { name: "Revisé el texto y la pregunta." })
+      .check();
+    await form.getByRole("button", { name: "Programar lectura" }).click();
+    const baseline = page.getByRole("region", { name: "La huella de la hoja" });
+    await baseline.getByText("Registrar observación", { exact: true }).click();
+    await baseline
+      .getByLabel("Cómo encontró la pista")
+      .selectOption("independiente");
+    await baseline
+      .getByLabel("Cómo explicó su respuesta")
+      .selectOption("juntos");
+    await baseline.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(baseline.getByRole("status")).toHaveText(
+      "Observación actualizada.",
+    );
+    await page.goto(group!);
+    await page
+      .getByRole("link", {
+        name: "Preparar un refuerzo de vocabulario en contexto",
+      })
+      .click();
+    const focus = page.getByRole("region", {
+      name: "Refuerzo de vocabulario en contexto",
+    });
+    const filters = focus.getByRole("navigation", {
+      name: "Filtrar por apoyo observado",
+    });
+    await expect(
+      filters.getByRole("link", { name: "Completar la observación · 1" }),
+    ).toBeVisible();
+    const explanation = filters.getByRole("link", {
+      name: "Explicar la relación · 1",
+    });
+    await explanation.click();
+    await expect(explanation).toHaveAttribute("aria-current", "true");
+    await focus.getByText("Ver lectores y su evidencia").click();
+    await expect(
+      focus.getByRole("link", { name: "Ruta de Brisa ejemplo" }),
+    ).toHaveAttribute("href", /#lecturas-seguimiento$/);
+    await expect(
+      focus.getByRole("link", { name: "Ruta de Jardín ejemplo" }),
+    ).toHaveCount(0);
+    await expect(
+      focus.getByText(/Esta parte apoya mi respuesta porque/),
+    ).toBeVisible();
+    await focus.getByRole("link", { name: /Una línea en la tierra/ }).click();
+    await expect(explanation).toHaveAttribute("aria-current", "true");
+    await focus.getByText("Revisar «Una línea en la tierra»").click();
+    const recipient = focus.getByRole("checkbox", { name: /Brisa ejemplo/ });
+    await expect(recipient).not.toBeChecked();
+    await expect(
+      focus.getByRole("checkbox", { name: /Jardín ejemplo/ }),
+    ).toHaveCount(0);
+    await recipient.check();
+    await focus.getByRole("checkbox", { name: /Revisé el ejercicio/ }).check();
+    await focus.getByRole("button", { name: "Asignar a la selección" }).click();
+    await expect(focus.getByRole("status")).toHaveText(
+      "Ejercicio asignado a un lector.",
+    );
+    await child.reload();
+    await expect(
+      child.getByRole("link", { name: "Leer «Una línea en la tierra»" }),
+    ).toBeVisible();
+    await peer.goto("/aprender");
+    await peer.getByLabel("Código de estudiante").fill(peerCode);
+    await peer.getByRole("button", { name: "Abrir mis lecturas" }).click();
+    await expect(
+      peer.getByRole("heading", { name: "Las lecturas de Jardín ejemplo" }),
+    ).toBeVisible();
+    await expect(peer.getByText("Una línea en la tierra")).toHaveCount(0);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+    const audit = await new AxeBuilder({ page })
+      .include("#refuerzo")
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+  } finally {
+    await Promise.all([child.close(), peer.close()]);
+  }
+});

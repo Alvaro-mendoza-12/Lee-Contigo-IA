@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   compareObservedSupport,
   nextFollowUpPractice,
+  observationFocus,
 } from "../lib/follow-up-observation.ts";
 
 test("compara únicamente dos observaciones del mismo criterio", () => {
@@ -20,6 +21,16 @@ test("compara únicamente dos observaciones del mismo criterio", () => {
   );
   assert.equal(compareObservedSupport(undefined, "independiente"), null);
   assert.equal(compareObservedSupport("independiente", null), null);
+});
+
+test("orienta por el apoyo observado y reconoce una observación incompleta", () => {
+  assert.equal(observationFocus(null, null), "observar");
+  assert.equal(observationFocus(null, "juntos"), "observar");
+  assert.equal(observationFocus("independiente", null), "observar");
+  assert.equal(observationFocus("juntos", null), "localizar");
+  assert.equal(observationFocus("en_proceso", "independiente"), "localizar");
+  assert.equal(observationFocus("independiente", "juntos"), "explicar");
+  assert.equal(observationFocus("independiente", "independiente"), "aplicar");
 });
 
 test("propone el siguiente apoyo que corresponde a la evidencia observada", () => {
