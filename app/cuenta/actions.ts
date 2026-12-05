@@ -24,36 +24,52 @@ const primaryAddress =
 const policiesUpdated =
   "Los documentos del registro se actualizaron. Recarga la página y confirma las dos casillas.";
 
-export async function requestAccountNotice(
-  purpose: "verify" | "recover",
-  _previous: string,
-  data: FormData,
-) {
+export async function requestAccountNotice(_previous: string, _data: FormData) {
   const config = adultAuthConfig();
   if (!config) return unavailable;
   if ((await headers()).get("origin") !== config.appOrigin)
     return primaryAddress;
-  if (purpose === "verify") {
-    const response = await workspaceRequest("send-mailbox-proof");
-    return response.ok
-      ? "Revisa tu correo. Si ya tienes un código vigente, úsalo en este perfil."
-      : "No pudimos enviar el código. Vuelve a intentarlo más tarde o contacta con soporte.";
-  }
-  if (purpose !== "recover") return unavailable;
+  const response = await workspaceRequest("send-mailbox-proof");
+  return response.ok
+    ? "Revisa tu correo. Si ya tienes un código vigente, úsalo en este perfil."
+    : "No pudimos enviar el código. Vuelve a intentarlo más tarde o contacta con soporte.";
+}
+
+type RecoveryRequest =
+  | { accepted: false; message: string }
+  | { accepted: true; message: string; email: string };
+
+export async function requestRecoveryCode(
+  _previous: RecoveryRequest,
+  data: FormData,
+): Promise<RecoveryRequest> {
+  const config = adultAuthConfig();
+  if (!config) return { accepted: false, message: unavailable };
+  if ((await headers()).get("origin") !== config.appOrigin)
+    return { accepted: false, message: primaryAddress };
   const email = data.get("email");
   if (
     typeof email !== "string" ||
     email.length > 254 ||
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
   )
-    return "Escribe un correo válido.";
+    return { accepted: false, message: "Escribe un correo válido." };
   const response = await callIdentity(config, "enroll", {
     operation: "request-recovery",
     email: email.trim(),
   });
   return response.ok
-    ? "Solicitud recibida. Si la cuenta admite recuperación por correo, busca el código en la bandeja de entrada o en correo no deseado."
-    : "El envío automático no está disponible en este momento. Puedes pedir ayuda a soporte.";
+    ? {
+        accepted: true,
+        email: email.trim(),
+        message:
+          "Solicitud recibida. Revisa tu correo y la carpeta de correo no deseado.",
+      }
+    : {
+        accepted: false,
+        message:
+          "El envío automático no está disponible. Puedes pedir ayuda a soporte.",
+      };
 }
 
 export async function submitAdultAccount(_previous: string, data: FormData) {

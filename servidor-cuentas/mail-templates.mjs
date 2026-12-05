@@ -1,3 +1,5 @@
+import { recoveryLink } from "./account-code-format.mjs";
+
 const htmlCharacters = {
   "&": "&amp;",
   "<": "&lt;",
@@ -20,36 +22,41 @@ function escapeHtml(text) {
 function codeAction(origin, type, code, label, guidance) {
   if (!origin)
     return { label, guidance: `${manualSteps[type]} ${guidance}`, code };
-  const link = new URL("/cuenta/codigo", origin);
-  link.hash = new URLSearchParams({ tipo: type, codigo: code }).toString();
+  const link = new URL(
+    type === "recuperar" ? recoveryLink(code) : "/cuenta/codigo",
+    origin,
+  );
+  if (type !== "recuperar")
+    link.hash = new URLSearchParams({ tipo: type, codigo: code }).toString();
   return { label, guidance, link: link.href, code };
 }
 
 function renderAction({ label, guidance, link, code }) {
-  const control = link
-    ? `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 10px;"><tr><td bgcolor="#194735" style="background-color:#194735;border-radius:10px;"><a href="${escapeHtml(link)}" style="display:inline-block;padding:13px 20px;color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;line-height:1.3;text-decoration:underline;">${escapeHtml(label)}</a></td></tr></table>`
-    : `<p style="margin:0 0 10px;font-size:16px;line-height:1.5;"><strong>${escapeHtml(label)}</strong><br><code style="overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(code)}</code></p>`;
-  const manual =
-    link && code
-      ? `<p style="margin:0 0 10px;font-size:15px;line-height:1.45;">También puedes copiar este código<br><code style="overflow-wrap:anywhere;word-break:break-word;">${escapeHtml(code)}</code></p>`
-      : "";
-  const note = guidance
-    ? `<p style="margin:0;color:#47564d;font-size:15px;line-height:1.55;">${escapeHtml(guidance)}</p>`
+  const compact = code && /^\d{10}$/.test(code);
+  const digits = code
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 12px;"><tr><td bgcolor="#edf5ef" style="padding:12px;background-color:#edf5ef;border:1px solid #d1e0d5;border-radius:10px;"><span style="color:#315545;font-size:13px;">${link ? "Código de un solo uso" : escapeHtml(label)}</span><br><code style="font-family:Arial,sans-serif;font-weight:bold;color:#17372d;font-size:${compact ? 26 : 16}px;line-height:1.4;letter-spacing:${compact ? "0.06em" : "normal"};overflow-wrap:anywhere;word-break:break-all;">${escapeHtml(code)}</code></td></tr></table>`
     : "";
-  return `<tr><td style="padding:0 0 22px;">${control}${manual}${note}</td></tr>`;
+  const control = link
+    ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 8px;"><tr><td bgcolor="#194735" align="center" style="background-color:#194735;border-radius:10px;"><a href="${escapeHtml(link)}" style="display:block;padding:13px 12px;color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;line-height:1.3;text-decoration:none;">${escapeHtml(label)}</a></td></tr></table>`
+    : "";
+  const note = guidance
+    ? `<p style="margin:0;color:#47564d;font-size:14px;line-height:1.45;">${escapeHtml(guidance)}</p>`
+    : "";
+  return `<tr><td style="padding:0 0 16px;">${digits}${control}${note}</td></tr>`;
 }
 
-function renderMail({ subject, description, actions, footer }) {
+function renderMail({
+  subject,
+  heading = subject,
+  description,
+  actions,
+  footer,
+}) {
   const text = [
     subject,
     description,
     ...actions.map(({ label, guidance, link, code }) =>
-      [
-        label,
-        link,
-        link && code ? `También puedes copiar este código\n${code}` : code,
-        guidance,
-      ]
+      [code ? `Código\n${code}` : null, label, link, guidance]
         .filter(Boolean)
         .join("\n"),
     ),
@@ -62,17 +69,17 @@ function renderMail({ subject, description, actions, footer }) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="format-detection" content="telephone=no">
 <title>${escapeHtml(subject)}</title>
-<style>@media screen and (max-width:480px){.mail-padding{padding:22px 16px!important}.mail-content{padding:24px 20px!important}.mail-title{font-size:26px!important}}</style>
 </head>
 <body style="margin:0;background-color:#fbf7eb;color:#17372d;font-family:Arial,sans-serif;">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#fbf7eb">
-<tr><td class="mail-padding" align="center" style="padding:36px 24px;">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:560px;border:1px solid #dedfce;border-top:5px solid #d2aa45;border-radius:16px;">
-<tr><td class="mail-content" style="padding:32px;">
-<p style="margin:0 0 22px;color:#194735;font-size:21px;font-weight:bold;line-height:1.3;">LeeContigo</p>
-<h1 class="mail-title" style="margin:0 0 14px;color:#17372d;font-size:30px;line-height:1.25;">${escapeHtml(subject)}</h1>
-<p style="margin:0 0 24px;font-size:16px;line-height:1.6;">${escapeHtml(description)}</p>
+<tr><td align="center" style="padding:16px 12px;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:450px;border:1px solid #dedfce;border-top:3px solid #d2aa45;border-radius:12px;">
+<tr><td style="padding:18px;">
+<p style="margin:0 0 10px;color:#194735;font-size:15px;font-weight:bold;line-height:1.3;">LeeContigo</p>
+<h1 style="margin:0 0 8px;color:#17372d;font-size:24px;line-height:1.25;">${escapeHtml(heading)}</h1>
+<p style="margin:0 0 14px;font-size:16px;line-height:1.45;">${escapeHtml(description)}</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">${actions.map(renderAction).join("")}</table>
 <p style="margin:0;padding-top:16px;border-top:1px solid #dedfce;color:#47564d;font-size:14px;line-height:1.55;">${escapeHtml(footer)}</p>
 </td></tr>
@@ -94,9 +101,9 @@ const notices = {
     action: "Confirmar mi correo",
   },
   recover: {
-    subject: "Recupera tu acceso a LeeContigo",
-    description:
-      "Usa este código con el correo de tu cuenta y elige una nueva contraseña. Si la página pide una clave de respaldo, usa la que descargaste desde tu perfil. Al guardar, se cerrarán tus sesiones anteriores.",
+    subject: "Cambia tu contraseña de LeeContigo",
+    heading: "Cambia tu contraseña",
+    description: "Abre el formulario con tu código ya escrito.",
     type: "recuperar",
     action: "Cambiar mi contraseña",
   },
@@ -106,18 +113,23 @@ export function noticeMail(origin, purpose, code) {
   const notice = notices[purpose];
   return renderMail({
     subject: notice.subject,
-    description: notice.description,
+    heading: notice.heading,
+    description:
+      purpose === "recover" && !origin
+        ? "Escribe este código en el formulario de recuperación de LeeContigo."
+        : notice.description,
     actions: [
       codeAction(
         origin,
         notice.type,
         code,
         notice.action,
-        "Vence en 15 minutos y se usa una sola vez.",
+        purpose === "recover"
+          ? "Vence en 15 minutos. Para copiarlo en el celular, mantén pulsado el código."
+          : "Vence en 15 minutos y se usa una sola vez.",
       ),
     ],
-    footer:
-      "Si no solicitaste este mensaje, puedes ignorarlo. Mantén en privado el acceso que contiene.",
+    footer: "Si no pediste este código, puedes ignorar el mensaje.",
   });
 }
 

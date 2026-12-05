@@ -10,3 +10,9 @@ export function mailboxCode(value) {
   if (/^[0-9]{5}[ -]?[0-9]{5}$/.test(code)) return code.replace(/[ -]/, "");
   return longAccountCode(code);
 }
+
+export const recoveryPath = "/cuenta?accion=recuperar";
+
+export function recoveryLink(code) {
+  return recoveryPath + "#" + new URLSearchParams({ codigo: code });
+}

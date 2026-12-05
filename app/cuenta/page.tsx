@@ -12,6 +12,7 @@ import {
 } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { MailRequestForm } from "./mail-request-form";
+import { RecoveryForm } from "./recovery-form";
 import { PanelForm } from "@/app/panel/forms";
 import { closeOtherSessions, confirmMailbox, logoutAdult } from "./actions";
 import { workspaceRequest } from "@/lib/workspace-client";
@@ -53,9 +54,17 @@ export default async function AdultAccountPage({
     destino === "consentimiento-escolar"
       ? destino
       : undefined;
-  if (destination === "espacio" && access.status === "active")
+  if (
+    accion !== "recuperar" &&
+    destination === "espacio" &&
+    access.status === "active"
+  )
     redirect("/panel#unirme-a-espacio");
-  if (destination === "consentimiento-escolar" && access.status === "active")
+  if (
+    accion !== "recuperar" &&
+    destination === "consentimiento-escolar" &&
+    access.status === "active"
+  )
     redirect("/cuenta/consentimiento-escolar");
   const invited = accion === "invitacion";
   const mode =
@@ -65,16 +74,18 @@ export default async function AdultAccountPage({
         ? "recover"
         : "login";
   const showReaderEntry = access.status === "signed-out" && mode === "login";
-  const heading =
-    access.status === "active"
-      ? "Perfil y sesiones"
-      : access.status === "signed-out" && mode === "register"
-        ? "Crear mi cuenta de LeeContigo"
-        : access.status === "signed-out" && mode === "recover"
-          ? "Recuperar el acceso"
-          : "Cuenta de acompañante";
+  const showProfile = access.status === "active" && mode !== "recover";
+  const heading = showProfile
+    ? "Perfil y sesiones"
+    : access.status === "signed-out" && mode === "register"
+      ? "Crear mi cuenta de LeeContigo"
+      : mode === "recover"
+        ? "Recuperar el acceso"
+        : "Inicia sesión";
   const config =
-    (invited || mode === "recover") && access.status === "signed-out"
+    (invited && access.status === "signed-out") ||
+    (mode === "recover" &&
+      (access.status === "signed-out" || access.status === "active"))
       ? auth
       : null;
   const delivery = config
@@ -85,10 +96,9 @@ export default async function AdultAccountPage({
   const automatic =
     delivery?.ok &&
     (await delivery.json().catch(() => null))?.automatic === true;
-  const settingsResponse =
-    access.status === "active"
-      ? await workspaceRequest("account-settings")
-      : null;
+  const settingsResponse = showProfile
+    ? await workspaceRequest("account-settings")
+    : null;
   const settings: {
     email: string;
     activeSessions: number;
@@ -126,7 +136,7 @@ export default async function AdultAccountPage({
               entrar.
             </p>
           )}
-          {access.status === "active" ? (
+          {showProfile ? (
             <>
               {aviso === "correo-verificado" && (
                 <p role="status">Tu correo ya está verificado.</p>
@@ -161,9 +171,7 @@ export default async function AdultAccountPage({
                       : "Solicita a soporte un código de verificación para tu correo. Cuando lo recibas, introdúcelo aquí con esta misma cuenta."}{" "}
                     Verificarlo también te permite recuperar tu contraseña.
                   </p>
-                  {settings.accountNotices && (
-                    <MailRequestForm purpose="verify" />
-                  )}
+                  {settings.accountNotices && <MailRequestForm />}
                   <a
                     href={supportLink(
                       "Verificar el correo de mi cuenta de LeeContigo",
@@ -319,7 +327,7 @@ export default async function AdultAccountPage({
             </>
           ) : (
             <>
-              {mode === "login" ? (
+              {mode === "login" && destination ? (
                 <p>
                   {destination === "biblioteca"
                     ? "Inicia sesión para abrir tu biblioteca."
@@ -327,7 +335,7 @@ export default async function AdultAccountPage({
                       ? "Inicia sesión con la cuenta cuyo correo vas a verificar."
                       : destination === "espacio"
                         ? "Inicia sesión con el correo que recibió la invitación al espacio."
-                        : "Entra a tu espacio de lectura."}
+                        : "Entra con el correo de tu cuenta."}
                 </p>
               ) : mode === "register" ? (
                 <p>
@@ -335,31 +343,37 @@ export default async function AdultAccountPage({
                     ? "Escribe el correo y el código de alta que recibiste. Después podrás aceptar tu invitación al espacio desde el panel."
                     : "Selecciona el espacio que quieres preparar."}
                 </p>
-              ) : (
+              ) : mode === "recover" && !automatic ? (
                 <p>
-                  {automatic
-                    ? "Usa el mismo correo con el que creaste la cuenta. Primero pide el código y luego escríbelo junto con tu nueva contraseña. El código vence en 15 minutos."
-                    : "Contacta a soporte desde el correo de tu cuenta. El equipo comprobará tu titularidad y te ayudará a recuperar el acceso. Los códigos de recuperación vencen a los 15 minutos."}
+                  Si ya recibiste un código, úsalo aquí. Para conseguirlo,
+                  escribe a soporte desde el correo de tu cuenta.
                 </p>
+              ) : null}
+              {mode === "recover" ? (
+                <RecoveryForm
+                  automatic={Boolean(automatic)}
+                  destination={destination}
+                />
+              ) : (
+                <AccountForm
+                  mode={mode}
+                  invited={invited}
+                  destination={destination}
+                  initialKind={
+                    tipo === "personal"
+                      ? "personal"
+                      : tipo === "institucion"
+                        ? "school"
+                        : "family"
+                  }
+                  key={
+                    mode + String(invited) + String(tipo) + String(destination)
+                  }
+                />
               )}
-              <AccountForm
-                mode={mode}
-                invited={invited}
-                destination={destination}
-                automaticRecovery={mode === "recover" && Boolean(automatic)}
-                initialKind={
-                  tipo === "personal"
-                    ? "personal"
-                    : tipo === "institucion"
-                      ? "school"
-                      : "family"
-                }
-                key={
-                  mode + String(invited) + String(tipo) + String(destination)
-                }
-              />
               {mode === "recover" && (
                 <a
+                  className={styles.supportAction}
                   href={supportLink(
                     "Recuperar el acceso a mi cuenta de LeeContigo",
                   )}
@@ -412,7 +426,7 @@ export default async function AdultAccountPage({
               )}
             </>
           )}
-          {access.status === "active" && (
+          {showProfile && (
             <Link className="inline-link" href="/biblioteca">
               Ir a la biblioteca
             </Link>

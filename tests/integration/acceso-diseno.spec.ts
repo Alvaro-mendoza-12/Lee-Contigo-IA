@@ -95,6 +95,20 @@ test("en móvil el teclado permite entrar, recuperar la contraseña y abrir la i
   await expect(main.getByLabel("Código de invitación")).toBeVisible();
 });
 
+test("en móvil se puede tocar la recuperación desde el inicio de sesión", async ({
+  page,
+}) => {
+  await page.goto("/cuenta");
+  await expect(
+    page.getByRole("button", { name: "Iniciar sesión", exact: true }),
+  ).toBeInViewport();
+  const recover = page.getByRole("link", { name: "Recuperar mi contraseña" });
+  await expect(recover).toBeInViewport();
+  await recover.click();
+  await expect(page).toHaveURL(/\/cuenta\?accion=recuperar$/);
+  await expect(page.getByLabel("Correo de tu cuenta")).toBeVisible();
+});
+
 test("el registro muestra las tres cuentas y pide solo los datos de la opción elegida", async ({
   page,
 }) => {

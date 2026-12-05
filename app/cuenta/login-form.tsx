@@ -1,18 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Eye, EyeOff, School, UsersRound } from "lucide-react";
+import { BookOpen, School, UsersRound } from "lucide-react";
 import { useActionState, useState } from "react";
 import type { AccountMode } from "@/lib/adult-auth";
 import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
 import { submitAdultAccount } from "./actions";
-import { MailRequestForm } from "./mail-request-form";
+import { PasswordField } from "./password-field";
 import styles from "./cuenta.module.css";
 
 const label = {
   login: "Iniciar sesión",
   register: "Crear mi cuenta",
-  recover: "Cambiar mi contraseña",
 };
 const accountKinds = [
   {
@@ -41,30 +40,20 @@ export function AccountForm({
   invited = false,
   initialKind = "family",
   destination,
-  automaticRecovery = false,
 }: {
-  mode: AccountMode;
+  mode: Exclude<AccountMode, "recover">;
   invited?: boolean;
   initialKind?: AccountKind;
   destination?:
     "biblioteca" | "verificar" | "espacio" | "consentimiento-escolar";
-  automaticRecovery?: boolean;
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [recoveryEmail, setRecoveryEmail] = useState("");
   const direct = mode === "register" && !invited;
-  const sharedRecovery = mode === "recover" && automaticRecovery;
   const destinationQuery = destination ? `&destino=${destination}` : "";
   return (
     <>
-      {sharedRecovery && (
-        <MailRequestForm
-          purpose="recover"
-          recoveryEmail={{ value: recoveryEmail, onChange: setRecoveryEmail }}
-        />
-      )}
       <form
         action={submit}
         className={styles.form}
@@ -72,17 +61,12 @@ export function AccountForm({
         onReset={(event) => {
           // A returned validation error still triggers React's native form reset.
           event.preventDefault();
-          for (const name of mode === "recover"
-            ? ["password", "recoveryKey"]
-            : ["password", "code"]) {
+          for (const name of ["password", "code"]) {
             const field = event.currentTarget.elements.namedItem(name);
             if (field instanceof HTMLInputElement) field.value = "";
           }
         }}
       >
-        {sharedRecovery && (
-          <h2 className={styles.recoveryStep}>Cambia tu contraseña</h2>
-        )}
         <input type="hidden" name="mode" value={mode} />
         {destination &&
           (mode !== "register" || destination === "consentimiento-escolar") && (
@@ -147,29 +131,22 @@ export function AccountForm({
             )}
           </>
         )}
-        {sharedRecovery ? (
-          <input type="hidden" name="email" value={recoveryEmail} />
-        ) : (
-          <label>
-            {mode === "recover"
-              ? "Correo de tu cuenta"
-              : "Correo de la persona adulta"}
-            <input
-              name="email"
-              type="email"
-              autoComplete="username"
-              autoCapitalize="none"
-              spellCheck={false}
-              maxLength={254}
-              required
-            />
-          </label>
-        )}
+        <label>
+          Correo de la persona adulta
+          <input
+            name="email"
+            type="email"
+            autoComplete="username"
+            enterKeyHint="next"
+            autoCapitalize="none"
+            spellCheck={false}
+            maxLength={254}
+            required
+          />
+        </label>
         {mode !== "login" && !direct && (
           <label>
-            {mode === "register"
-              ? "Código de invitación"
-              : "Código de recuperación"}
+            Código de invitación
             <input
               name="code"
               type="text"
@@ -181,80 +158,11 @@ export function AccountForm({
             />
           </label>
         )}
-        {sharedRecovery && (
-          <details
-            className={styles.invitation}
-            open={error.includes("clave de respaldo") || undefined}
-          >
-            <summary>Tengo una clave de respaldo</summary>
-            <p>
-              Úsala si tu cuenta quedó pendiente de confirmar y descargaste la
-              clave desde tu perfil.
-            </p>
-            <label>
-              Clave de respaldo
-              <input
-                name="recoveryKey"
-                type="password"
-                autoComplete="off"
-                maxLength={43}
-                spellCheck={false}
-              />
-            </label>
-          </details>
-        )}
-        <div className={styles.passwordField}>
-          <div className={styles.fieldHeading}>
-            <label htmlFor="account-password">
-              {mode === "login" ? "Contraseña" : "Nueva contraseña"}
-            </label>
-            {mode === "login" && (
-              <Link
-                className={styles.recoveryLink}
-                href={"/cuenta?accion=recuperar" + destinationQuery}
-              >
-                Recuperar mi contraseña
-              </Link>
-            )}
-          </div>
-          <div className={styles.passwordInput}>
-            <input
-              id="account-password"
-              name="password"
-              type={passwordVisible ? "text" : "password"}
-              autoComplete={
-                mode === "login" ? "current-password" : "new-password"
-              }
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-describedby={
-                mode !== "login" ? "password-length" : undefined
-              }
-              minLength={mode === "login" ? undefined : 8}
-              maxLength={256}
-              required
-            />
-            <button
-              type="button"
-              aria-controls="account-password"
-              aria-label={
-                passwordVisible ? "Ocultar contraseña" : "Mostrar contraseña"
-              }
-              className={styles.passwordToggle}
-              onClick={() => setPasswordVisible((visible) => !visible)}
-            >
-              {passwordVisible ? (
-                <EyeOff size={17} aria-hidden="true" />
-              ) : (
-                <Eye size={17} aria-hidden="true" />
-              )}
-              {passwordVisible ? "Ocultar" : "Mostrar"}
-            </button>
-          </div>
-          {mode !== "login" && (
-            <small id="password-length">Usa entre 8 y 128 caracteres.</small>
-          )}
-        </div>
+        <PasswordField
+          current={mode === "login"}
+          visible={passwordVisible}
+          onToggle={() => setPasswordVisible((visible) => !visible)}
+        />
         {mode === "register" && (
           <div className={styles.registrationChecks}>
             <label className={styles.check}>
@@ -302,12 +210,20 @@ export function AccountForm({
         <button
           className={`button ${styles.submit}`}
           type="submit"
-          disabled={pending || (sharedRecovery && !recoveryEmail.trim())}
+          disabled={pending}
         >
           {pending ? "Un momento…" : label[mode]}
         </button>
       </form>
       <div className={styles.accountOptions}>
+        {mode === "login" && (
+          <Link
+            className={styles.accountAction}
+            href={"/cuenta?accion=recuperar" + destinationQuery}
+          >
+            Recuperar mi contraseña
+          </Link>
+        )}
         {mode !== "login" && (
           <Link
             href={destination ? `/cuenta?destino=${destination}` : "/cuenta"}

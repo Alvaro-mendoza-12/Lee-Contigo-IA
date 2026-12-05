@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   longAccountCode,
   mailboxCode,
+  recoveryLink,
 } from "@/servidor-cuentas/account-code-format.mjs";
 import styles from "./codigo.module.css";
 
@@ -18,9 +19,9 @@ const destinations = {
   },
   recuperar: {
     title: "Recupera el acceso",
-    how: "Pega el código junto con tu correo y elige una contraseña nueva. Si ya tienes una sesión abierta, ciérrala primero.",
+    how: "Puedes abrir el formulario con este código ya escrito.",
     href: "/cuenta?accion=recuperar",
-    next: "Ir a recuperar el acceso",
+    next: "Usar este código",
   },
   alta: {
     title: "Crea tu cuenta con la invitación",
@@ -48,7 +49,11 @@ function readCode(hash: string) {
       ? mailboxCode(raw)
       : longAccountCode(raw);
   return code
-    ? { code, destination: destinations[type as keyof typeof destinations] }
+    ? {
+        code,
+        type,
+        destination: destinations[type as keyof typeof destinations],
+      }
     : null;
 }
 
@@ -104,7 +109,7 @@ export function MailCode() {
       </>
     );
 
-  const { code, destination } = result;
+  const { code, destination, type } = result;
   const short = code.length === 10;
   return (
     <>
@@ -126,7 +131,11 @@ export function MailCode() {
         <button className="button" type="button" onClick={() => copyCode(code)}>
           <Copy aria-hidden="true" size={18} /> Copiar código
         </button>
-        <Link className="button button-outline" href={destination.href}>
+        <Link
+          className="button button-outline"
+          prefetch={false}
+          href={type === "recuperar" ? recoveryLink(code) : destination.href}
+        >
           {destination.next}
         </Link>
       </div>

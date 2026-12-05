@@ -76,7 +76,10 @@ function assertLinks(
   for (const href of htmlLinks) {
     const link = new URL(href);
     assert.equal(link.origin, config.LEECONTIGO_APP_ORIGIN);
-    assert.equal(link.search, "");
+    assert.equal(
+      link.search,
+      link.hash.startsWith("#codigo=") ? "?accion=recuperar" : "",
+    );
     assert.equal(link.username, "");
     assert.equal(link.password, "");
   }
@@ -266,9 +269,11 @@ test(
     const actionLink = (type: string, code: string) =>
       `${inboxOrigin}/cuenta/codigo#tipo=${type}&codigo=${code}`;
 
-    assert.match(recover.text, /Recupera tu acceso a LeeContigo/);
+    assert.match(recover.text, /Cambia tu contraseña de LeeContigo/);
     assert.match(verify.text, /Verifica tu correo en LeeContigo/);
-    assertLinks(recover, [actionLink("recuperar", recoveryCode)]);
+    assertLinks(recover, [
+      `${inboxOrigin}/cuenta?accion=recuperar#codigo=${recoveryCode}`,
+    ]);
     assertLinks(verify, [actionLink("verificar", verificationCode)]);
     assertLinks(invite, [
       actionLink("alta", enrollmentCode),
@@ -276,8 +281,10 @@ test(
     ]);
     assertLinks(existingInvite, [actionLink("espacio", schoolCode)]);
     for (const [message, code] of [
-      [recover, recoveryCode], [verify, verificationCode],
-      [invite, enrollmentCode], [invite, schoolCode],
+      [recover, recoveryCode],
+      [verify, verificationCode],
+      [invite, enrollmentCode],
+      [invite, schoolCode],
     ] as const) {
       assert.ok(message.text.split("\n").includes(code));
       assert.ok(message.html.includes(`>${code}</code>`));

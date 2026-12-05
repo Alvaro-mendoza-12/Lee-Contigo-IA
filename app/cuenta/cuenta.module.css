@@ -314,19 +314,6 @@
     padding-inline: 0.75rem;
   }
 }
-.fieldHeading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  column-gap: 0.65rem;
-  flex-wrap: wrap;
-}
-.fieldHeading label,
-.recoveryLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 30px;
-}
 .passwordInput {
   position: relative;
 }
@@ -354,13 +341,6 @@
 }
 .passwordToggle:hover {
   background: #dae9de;
-}
-.recoveryLink {
-  color: var(--account-link);
-  font-size: 0.88rem;
-  font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 0.2em;
 }
 .form .submit {
   min-height: 48px;
@@ -390,6 +370,31 @@
   margin: 0;
   font-size: 1.15rem;
 }
+.recoveryNotice {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #edf5ef;
+  color: var(--account-ink);
+}
+
+@media (max-width: 520px) {
+  .accountPage,
+  .accountPageSingle {
+    width: calc(100% - 1.5rem);
+    margin-block-start: 1rem;
+  }
+  .accountLayout .card {
+    padding: 1rem;
+    border-radius: 1.25rem;
+  }
+  .accountLayout .card h1 {
+    font-size: clamp(1.85rem, 8.5vw, 2.55rem);
+  }
+  .form input:not([type="checkbox"]) {
+    font-size: 1rem;
+  }
+}
 
 .error {
   color: #842d24;
@@ -404,7 +409,9 @@
   width: 100%;
 }
 .accountOptions a,
-.accountUtility a {
+.accountUtility a,
+.accountAction,
+.supportAction {
   display: inline-flex;
   align-items: center;
   justify-self: start;
@@ -413,6 +420,17 @@
   font-weight: 800;
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+button.accountAction {
+  background: none;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  padding: 0;
+  cursor: pointer;
+}
+.supportAction {
+  font-size: 0.9rem;
 }
 .invitation {
   color: #40574c;

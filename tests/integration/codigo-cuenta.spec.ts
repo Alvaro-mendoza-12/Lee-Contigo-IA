@@ -1,4 +1,47 @@
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { noticeMail } from "../../servidor-cuentas/mail-templates.mjs";
+
+test("el correo de recuperación cabe a 320 px y muestra el código antes del botón", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 600 });
+  await page.setContent(
+    noticeMail("https://lectura.example.invalid", "recover", "0123456789").html,
+  );
+  const code = page.locator("code");
+  const action = page.getByRole("link", { name: "Cambiar mi contraseña" });
+  await expect(code).toHaveText("0123456789");
+  await expect(action).toBeInViewport();
+  await expect(action).toHaveAttribute(
+    "href",
+    "https://lectura.example.invalid/cuenta?accion=recuperar#codigo=0123456789",
+  );
+  expect((await code.boundingBox())!.y).toBeLessThan(
+    (await action.boundingBox())!.y,
+  );
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+  const audit = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(audit.violations).toEqual([]);
+});
+
+test("un correo de recuperación anterior puede abrir el formulario con su código", async ({
+  page,
+}) => {
+  await page.goto("/cuenta/codigo#tipo=recuperar&codigo=0123456789");
+  await page.getByRole("link", { name: "Usar este código" }).click();
+  await expect(page.getByLabel("Código de recuperación")).toHaveValue(
+    "0123456789",
+  );
+  await expect(page).toHaveURL(/\/cuenta\?accion=recuperar$/);
+  await expect(
+    page.getByRole("heading", { name: "Cambia tu contraseña" }),
+  ).toBeFocused();
+});
 
 test("el enlace breve limpia el fragmento, copia los dígitos y abre la verificación", async ({
   page,
