@@ -11,6 +11,7 @@ release="$root/releases/${sha:0:12}"; newdata="$root/data-${sha:0:12}"
 web=leecontigo-web-beta; service=leecontigo-cuentas-beta; bridge=leecontigo-vercel-bridge
 priorweb="leecontigo-web-anterior-${sha:0:12}"; priorsvc="leecontigo-cuentas-anterior-${sha:0:12}"
 image="node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f"
+identity_tmp=(--tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777)
 exec 9>"$root/.deploy.lock"; flock -w 180 9
 [[ "$(sha256sum "$archive" | cut -d' ' -f1)" == "$expected" ]]
 image_id=$(docker image inspect -f '{{.Id}}' "$image")
@@ -49,7 +50,7 @@ restore(){
   node --disable-warning=ExperimentalWarning "$backup" restaurar "$ops/copias/$1" "$2" "$cert" "$key"
 }
 migrate(){
-  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 \
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 "${identity_tmp[@]}" \
     -v "$release/servidor-cuentas:/app:ro" -v "$1:/data:rw" "$image" node --input-type=module -e 'import {openAccounts} from "/app/store.mjs";const s=openAccounts("/data/cuentas.sqlite");s.close()'
 }
 prior_id_web=$(docker inspect -f '{{.Id}}' "$web"); prior_id_svc=$(docker inspect -f '{{.Id}}' "$service")
@@ -91,12 +92,12 @@ if [[ "$mode" == completo ]]; then
   python3 "$compare" "$olddata/cuentas.sqlite" "$newdata/cuentas.sqlite" iguales
   migrate "$newdata"; python3 "$compare" "$olddata/cuentas.sqlite" "$newdata/cuentas.sqlite" migracion
   # Exactly the same expiry cleanup the account server runs before accepting traffic.
-  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 \
+  docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 "${identity_tmp[@]}" \
     -v "$release/servidor-cuentas:/app:ro" -v "$newdata:/data:rw" "$image" node --input-type=module -e 'import {openAccounts} from "/app/store.mjs";const s=openAccounts("/data/cuentas.sqlite");s.prune();s.close()'
   initial=$(snapshot "$newdata"); restore "$initial" "$lab/base-vuelta"
   mkdir -p -- "$ops/estado"
   started_new_svc=1
-  docker run -d --name "$service" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 \
+  docker run -d --name "$service" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 "${identity_tmp[@]}" \
     --env-file "$root/service.env" -v "$release/servidor-cuentas:/app:ro" -v "$release/node_modules/nodemailer:/node_modules/nodemailer:ro" \
     -e LEECONTIGO_OPERATIONS_STATUS_FILE=/status/salud.json -v "$ops/estado:/status:ro" \
     -v "$newdata:/data:rw" "$image" node /app/server.mjs >/dev/null

@@ -41,6 +41,7 @@ case "${1:-}" in
     # The rehearsal container receives only the restored directory, no credentials or network.
     docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges --read-only \
       --pids-limit 64 --cpus 1 --memory 256m --user "$(id -u):$(id -g)" \
+      --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777 \
       -e LEECONTIGO_IDENTITY_DB=/simulacro/cuentas.sqlite \
       -v "$app_dir:/app:ro" -v "$lab/datos:/simulacro:rw" "$image" node /app/admin.mjs revoke-restored --confirm
     node --disable-warning=ExperimentalWarning --input-type=module - "$lab/datos/cuentas.sqlite" <<'JS'

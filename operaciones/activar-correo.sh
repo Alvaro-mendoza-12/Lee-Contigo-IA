@@ -78,7 +78,8 @@ image=$(docker inspect -f '{{.Image}}' "$service")
 module="${app%/*}/node_modules/nodemailer"
 [[ -f "$module/package.json" && "$image" =~ ^sha256:[0-9a-f]{64}$ ]]
 opts=(--network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000
-  --cpus 1 --memory 256m --pids-limit 64 -v "$app:/app:ro" -v "$module:/node_modules/nodemailer:ro")
+  --cpus 1 --memory 256m --pids-limit 64 --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+  -v "$app:/app:ro" -v "$module:/node_modules/nodemailer:ro")
 
 if [[ "$mode" != desactivar ]]; then
   docker run --rm "${opts[@]}" --env-file "$staged" "$image" node /app/comprobar-correo.mjs

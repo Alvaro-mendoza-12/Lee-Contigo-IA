@@ -216,4 +216,16 @@ test("un aula de 25 lectores abre lecturas, reintenta respuestas y conserva el i
   t.diagnostic(
     `25 lectores completaron una lectura cada uno. 250 consultas de avance correctas, p95 ${durations[Math.ceil(0.95 * durations.length) - 1]} ms. Los 25 reenvíos no duplicaron resultados.`,
   );
+  store.erase("direccion@example.invalid");
+  assert.equal((await request("session", { sessionToken })).status, 401);
+  const ended = await Promise.all(
+    tokens.map((studentToken) =>
+      request("learning", {
+        studentToken,
+        operation: "student-work",
+        input: {},
+      }),
+    ),
+  );
+  assert.ok(ended.every(({ status }) => status === 401));
 });
