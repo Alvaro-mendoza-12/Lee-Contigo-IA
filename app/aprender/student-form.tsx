@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useState } from "react";
 import { studentAction } from "./actions";
 import { formatStudentCode } from "./student-code";
 import styles from "../aula/learning.module.css";
@@ -61,22 +61,64 @@ export function StudentCodeForm() {
   );
 }
 
-export function StudentForm({
-  action,
-  button,
-  children,
+async function submitAnswer(previous: string, form: FormData) {
+  try {
+    return await studentAction(previous, form);
+  } catch {
+    return "Se cortó la conexión. Vuelve a probar.";
+  }
+}
+
+export function StudentAnswerForm({
+  taskId,
+  revision,
+  question,
+  choices,
 }: {
-  action: string;
-  button: string;
-  children?: ReactNode;
+  taskId: string;
+  revision: number;
+  question: string;
+  choices: string[];
 }) {
+  const [error, submit, pending] = useActionState(submitAnswer, "");
+  const [choice, setChoice] = useState<number | null>(null);
+
+  return (
+    <form action={submit} className={styles.form}>
+      <input type="hidden" name="action" value="submit" />
+      <input type="hidden" name="taskId" value={taskId} />
+      <input type="hidden" name="revision" value={revision} />
+      <fieldset className={styles.options} disabled={pending}>
+        <legend>{question}</legend>
+        {choices.map((label, i) => (
+          <label className={styles.choice} key={i}>
+            <input
+              name="choice"
+              type="radio"
+              value={i}
+              checked={choice === i}
+              onChange={() => setChoice(i)}
+              required
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      <button type="submit" className="button" disabled={pending}>
+        {pending ? "Un momento…" : "Comprobar mi respuesta"}
+      </button>
+      {!pending && error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
+
+export function StudentLogoutForm() {
   const [error, submit, pending] = useActionState(studentAction, "");
   return (
     <form action={submit} className={styles.form}>
-      <input type="hidden" name="action" value={action} />
-      {children}
-      <button className="button" disabled={pending}>
-        {pending ? "Un momento…" : button}
+      <input type="hidden" name="action" value="logout" />
+      <button type="submit" className="button" disabled={pending}>
+        {pending ? "Un momento…" : "Salir de mi espacio"}
       </button>
       {error && <p role="alert">{error}</p>}
     </form>

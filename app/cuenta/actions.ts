@@ -128,8 +128,12 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   const response = await callIdentity(config, mode, payload);
   if (!response.ok) {
     if (mode === "register" && response.status === 428) return policiesUpdated;
-    if (response.status === 429)
-      return "Hubo demasiados intentos. Espera unos minutos antes de continuar.";
+    if (response.status === 429) {
+      const retry = Number(response.headers.get("Retry-After"));
+      return retry > 0 && retry <= 30
+        ? "Hay muchas personas entrando. Espera unos segundos y vuelve a intentarlo."
+        : "Hubo demasiados intentos. Espera unos minutos antes de continuar.";
+    }
     if (direct && [400, 409].includes(response.status))
       return "No pudimos completar el registro con estos datos. Si ya usaste el correo, inicia sesión o solicita ayuda para recuperar tu acceso.";
     if (

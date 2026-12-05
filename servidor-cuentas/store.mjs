@@ -47,6 +47,9 @@ import {
 
 const derive = promisify(scrypt);
 const kdf = { N: 32768, r: 8, p: 3, maxmem: 48 * 1024 * 1024 };
+const concurrentDerivations = 2;
+const waitingDerivations = 8;
+const passwordWaitMs = 3500;
 const dummySalt = randomBytes(16);
 const dummyHash = randomBytes(32);
 const minute = 60_000;
@@ -238,6 +241,34 @@ export function openAccounts(
     throw error;
   }
   let hashing = 0;
+  const passwordQueue = [];
+
+  async function derivePassword(password, salt) {
+    if (hashing < concurrentDerivations) {
+      hashing++;
+    } else {
+      if (passwordQueue.length >= waitingDerivations)
+        throw new IdentityError(429, "rate_limited", 2);
+      await new Promise((resolve, reject) => {
+        const resume = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+        const timer = setTimeout(() => {
+          passwordQueue.splice(passwordQueue.indexOf(resume), 1);
+          reject(new IdentityError(429, "rate_limited", 2));
+        }, passwordWaitMs);
+        passwordQueue.push(resume);
+      });
+    }
+    try {
+      return await derive(password, salt, 32, kdf);
+    } finally {
+      const next = passwordQueue.shift();
+      if (next) next(); // Transfer the occupied slot to the next request.
+      else hashing--;
+    }
+  }
   let closed = false;
   const commercial = createWorkspaces(db, now, (fn) =>
     db.isTransaction ? fn() : transaction(db, fn),
@@ -532,15 +563,8 @@ export function openAccounts(
       if (!emailInvite && !getCode.get(email, purpose, codeHash, now()))
         throw new IdentityError(400, "invalid_code");
     }
-    if (hashing >= 2) throw new IdentityError(429, "rate_limited", 2);
     const salt = login ? (previous?.salt ?? dummySalt) : randomBytes(16);
-    hashing++;
-    let hash;
-    try {
-      hash = await derive(password, salt, 32, kdf);
-    } finally {
-      hashing--;
-    }
+    const hash = await derivePassword(password, salt);
 
     let welcomeTo;
     const result = transaction(db, () => {

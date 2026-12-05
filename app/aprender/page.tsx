@@ -3,7 +3,11 @@ import Image from "next/image";
 import { ReadingTools } from "./reading-tools";
 import readerStyles from "./lector.module.css";
 import { learnerRequest } from "./session";
-import { StudentCodeForm, StudentForm } from "./student-form";
+import {
+  StudentAnswerForm,
+  StudentCodeForm,
+  StudentLogoutForm,
+} from "./student-form";
 import { LiveLibrary } from "./live-library";
 import { ReaderTrail } from "./trail";
 import { stages, type ChildWork } from "@/lib/learning";
@@ -234,38 +238,19 @@ export default async function LearningRoom({
                         {current.retryPrompt && <p>{current.retryPrompt}</p>}
                       </div>
                     )}
-                    <StudentForm
+                    <StudentAnswerForm
                       key={current.id + ":" + current.attempts}
-                      action="submit"
-                      button="Comprobar mi respuesta"
-                    >
-                      <input type="hidden" name="taskId" value={current.id} />
-                      <input
-                        type="hidden"
-                        name="revision"
-                        value={current.attempts}
-                      />
-                      <fieldset className={styles.options}>
-                        <legend>{current.question}</legend>
-                        {current.choices.map((label, i) => (
-                          <label className={styles.choice} key={i}>
-                            <input
-                              name="choice"
-                              type="radio"
-                              value={i}
-                              required
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </fieldset>
-                    </StudentForm>
+                      taskId={current.id}
+                      revision={current.attempts}
+                      question={current.question}
+                      choices={current.choices}
+                    />
                   </>
                 )}
               </section>
             )}
           </LiveLibrary>
-          <StudentForm action="logout" button="Salir de mi espacio" />
+          <StudentLogoutForm />
         </>
       )}
     </div>

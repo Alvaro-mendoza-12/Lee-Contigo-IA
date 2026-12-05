@@ -12,7 +12,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { learnerRequest } from "@/app/aprender/session";
-import { StudentForm } from "@/app/aprender/student-form";
+import { StudentLogoutForm } from "@/app/aprender/student-form";
 import { logoutAdult } from "@/app/cuenta/actions";
 import { stages, type ChildWork } from "@/lib/learning";
 import { roleDestinations } from "@/lib/role-access";
@@ -207,7 +207,7 @@ function StudentProfile({ work }: { work: ChildWork }) {
           </Link>
         </div>
       </section>
-      <StudentForm action="logout" button="Salir de mi espacio" />
+      <StudentLogoutForm />
     </div>
   );
 }
