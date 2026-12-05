@@ -400,7 +400,7 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
       };
       return [
         groupReport(),
-        ...school.readers.map(async ({ studentToken, alias }, i) => {
+        ...school.readers.map(async ({ studentToken, alias, id }, i) => {
           const credentials = { studentToken };
           let activities = 0;
           for (let round = 0; round < rounds; round++) {
@@ -438,6 +438,13 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
             if (activities === 3) {
               const { id: assignmentId } = work.workshopAssignments[0];
               await learn("workshop-complete", credentials, { assignmentId });
+              if (i % 5 === 0)
+                await learn("workshop-observe", teacher, {
+                  workspaceId: school.workspaceId,
+                  profileId: id,
+                  assignmentId,
+                  changes: [{ skill: "writing", support: "juntos", previous: null }],
+                });
             }
             activities++;
           }
@@ -475,6 +482,9 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
       })
     ).stages[0];
     assert.equal(active.workshops[0].completed, seats);
+    const writing = active.workshops[0].evidence.find(({ skill }: { skill: string }) => skill === "writing");
+    assert.equal(writing.juntos, seats / 5);
+    assert.equal(writing.insufficient, seats - seats / 5);
   }
   const output = [...stats].map(([operation, values]) => {
     values.sort((a, b) => a - b);

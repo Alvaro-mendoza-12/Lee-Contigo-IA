@@ -384,6 +384,54 @@ test("el resumen de grupo cuenta lectores por habilidad y permite asignar solo a
   assert.equal(fluency().observations.find(({ skill }) => skill === "escritura")?.insufficient, 2);
 });
 
+test("el taller agrupa el apoyo por texto y el refuerzo solo llega a la selección vigente", (t) => {
+  const { db, groupId, profileId, profile2, call, advance } = school(t);
+  const anotherStage = call("teacher", "profile", {
+    groupId, alias: "Sol", level: "inicial", synthetic: true,
+  }).id;
+  const anotherGroup = call("owner", "group", { name: "Otro grupo", course: "Lectura" }).id;
+  const outside = call("owner", "profile", {
+    groupId: anotherGroup, alias: "Privado", level: "fluidez", synthetic: true,
+  }).id;
+  const scope = { groupId, stage: "fluidez", variant: "primera", rights: true };
+  assert.equal(call("teacher", "group-workshop-assign", scope).assigned, 2);
+  const snapshot = (workshopFocus?: Record<string, unknown>) =>
+    call("teacher", "group-path-report", { groupId, workshopFocus }) as unknown as GroupReadingReport;
+  const assigned = db.prepare("SELECT id FROM workshop_assignments WHERE profile_id=?").get(profileId)!.id;
+  const at = Date.UTC(2026, 5, 10, 15);
+  const complete = db.prepare("UPDATE workshop_assignments SET completed_at=? WHERE profile_id=?");
+  complete.run(at, profileId);
+  complete.run(at, profile2);
+  call("teacher", "workshop-observe", {
+    profileId, assignmentId: assigned, changes: [{ skill: "spelling", support: "juntos", previous: null }],
+  });
+  const report = snapshot();
+  assert.equal(report.workshopFocus, undefined);
+  assert.equal(JSON.stringify(report).includes("Nube"), false);
+  assert.deepEqual(report.stages.find(({ stage }) => stage === "fluidez")?.workshops[0].evidence?.find(({ skill }) => skill === "spelling"), {
+    skill: "spelling", en_proceso: 0, juntos: 1, independiente: 0, insufficient: 1,
+  });
+  const focus = { stage: "fluidez", variant: "primera", skill: "spelling" };
+  assert.throws(() => snapshot({ ...focus, skill: "inventada" }), /invalid_input/);
+  assert.throws(() => call("teacher", "group-path-report", { groupId: anotherGroup, workshopFocus: focus }), /not_found/);
+  assert.deepEqual(snapshot(focus).workshopFocus?.readers.map(({ alias, support }) => [alias, support]), [
+    ["Nube", "juntos"], ["Pino", null],
+  ]);
+  const send = (readerIds: string[]) => call("teacher", "group-workshop-assign-selected", {
+    ...scope, variant: "nuevo", readerIds,
+  });
+  assert.throws(() => send([]), /invalid_input/);
+  assert.throws(() => send([profileId, anotherStage]), /group_selection_changed/);
+  assert.throws(() => send([profileId, outside]), /group_selection_changed/);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM workshop_assignments WHERE variant='nuevo'").get()?.n, 0);
+  assert.equal(send([profileId]).assigned, 1);
+  assert.equal(send([profileId]).assigned, 0);
+  assert.deepEqual(snapshot(focus).workshopFocus?.readers.map(({ receivedNext }) => receivedNext), [true, false]);
+  advance(29);
+  assert.equal(snapshot(focus).workshopFocus?.readers[0].support, null);
+  assert.equal(snapshot().stages.find(({ stage }) => stage === "fluidez")?.workshops[0].evidence?.find(({ skill }) => skill === "spelling")?.insufficient, 2);
+});
+
 test("el interés decide entre dos prácticas posibles y el objetivo adulto puede cambiar esa elección", (t) => {
   const { run, report } = school(t);
   for (const [interest, expected] of [

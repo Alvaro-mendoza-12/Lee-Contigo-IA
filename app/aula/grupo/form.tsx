@@ -40,7 +40,11 @@ export function GroupAssignmentForm({
         <>
           {recipients ? (
             <fieldset className={groupStyles.recipients}>
-              <legend>¿Quiénes recibirán esta lectura?</legend>
+              <legend>
+                {kind === "workshop"
+                  ? "¿Quiénes recibirán este texto?"
+                  : "¿Quiénes recibirán esta lectura?"}
+              </legend>
               {recipients.map(({ id, alias, description }) => (
                 <label key={id} className={styles.choice}>
                   <input type="checkbox" name="readerIds" value={id} />

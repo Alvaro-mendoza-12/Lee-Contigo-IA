@@ -26,15 +26,17 @@ export async function assignToGroup(
     return "Revisa el ejercicio y confirma la asignación.";
   if (
     selected &&
-    (kind !== "reading" ||
-      !readerIds.length ||
-      readerIds.some((id) => typeof id !== "string"))
+    (!readerIds.length || readerIds.some((id) => typeof id !== "string"))
   )
-    return "Marca al menos un lector para enviar la lectura.";
+    return kind === "workshop"
+      ? "Marca al menos un lector para enviar la práctica."
+      : "Marca al menos un lector para enviar la lectura.";
   const reply = await adultServiceRequest("learning", {
     operation:
       kind === "workshop"
-        ? "group-workshop-assign"
+        ? selected
+          ? "group-workshop-assign-selected"
+          : "group-workshop-assign"
         : selected
           ? "group-path-assign-selected"
           : "group-path-assign",
@@ -44,7 +46,11 @@ export async function assignToGroup(
       rights: true,
       ...(kind === "reading"
         ? { activityKey: choice, ...(selected && { readerIds }) }
-        : { stage: form.get("stage"), variant: choice }),
+        : {
+            stage: form.get("stage"),
+            variant: choice,
+            ...(selected && { readerIds }),
+          }),
     },
   });
   const result = await reply.json().catch(() => null);
@@ -73,7 +79,7 @@ export async function assignToGroup(
     revalidatePath(path);
   if (result.assigned === 0)
     return selected
-      ? "Los lectores seleccionados ya tenían la lectura."
+      ? "Los lectores seleccionados ya tenían el ejercicio."
       : "Los lectores de esta etapa ya tenían el ejercicio.";
   return result.assigned === 1
     ? "Ejercicio asignado a un lector."

@@ -84,18 +84,18 @@ export function workshopAssignment(db, profileId, id, completedAt) {
     .get(profileId, id);
 }
 
-const observationSkills = ["reading", "writing", "spelling", "problem"];
+export const workshopObservationSkills = ["reading", "writing", "spelling", "problem"];
 const observedSupport = [null, "en_proceso", "juntos", "independiente"];
 
 function validObservation(change) {
-  return change && observationSkills.includes(change.skill) &&
+  return change && workshopObservationSkills.includes(change.skill) &&
     observedSupport.includes(change.support) && observedSupport.includes(change.previous);
 }
 
 // The caller authorizes and applies this change in the adult's transaction.
 export function saveWorkshopObservations(db, profileId, id, at, changes) {
   if (
-    !Array.isArray(changes) || !changes.length || changes.length > observationSkills.length ||
+    !Array.isArray(changes) || !changes.length || changes.length > workshopObservationSkills.length ||
     !changes.every(validObservation) ||
     new Set(changes.map(({ skill }) => skill)).size !== changes.length
   ) throw new IdentityError(400, "invalid_input");

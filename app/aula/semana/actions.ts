@@ -118,6 +118,7 @@ export async function saveWorkshopReview(
       message: "No pudimos guardar las observaciones. Inténtalo de nuevo.",
     };
   revalidatePath("/aula/semana");
+  revalidatePath("/aula/grupo");
   return { message: "Observaciones de la práctica guardadas.", saved: true };
 }
 

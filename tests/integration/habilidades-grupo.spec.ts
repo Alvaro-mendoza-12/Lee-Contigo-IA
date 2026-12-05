@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { addReader, answer, getEntry } from "./helpers/aula";
 import { grantPilot, openAccount } from "./helpers/comercial";
+import { workshopTransfer } from "../../lib/literacy-workshop";
 
 test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la etapa", async ({
   page,
@@ -227,7 +228,125 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     expect(focusedA11y.violations.map(({ id }) => id)).toEqual([]);
+
+    await child.getByRole("link", { name: /Los carteles de la feria/ }).click();
+    for (const [
+      index,
+      question,
+    ] of workshopTransfer.fluidez.questions.entries()) {
+      await answer(child, question.choices[question.correct]);
+      await child
+        .getByRole("button", {
+          name: index === 2 ? "Ir a escribir" : "Siguiente actividad",
+        })
+        .click();
+    }
+    await child.getByRole("button", { name: "Empezar a escribir" }).click();
+    await child.getByRole("button", { name: "Revisar mi texto" }).click();
+    await child.getByRole("button", { name: "Terminar práctica" }).click();
+    await expect(
+      child.getByRole("heading", { name: "Práctica terminada" }),
+    ).toBeVisible();
+
+    const week = new URL(route!, baseURL);
+    week.pathname = "/aula/semana";
+    await page.goto(week.href);
+    await page.getByText(/^Registrar apoyo/).click();
+    await page.getByLabel("Ortografía", { exact: true }).selectOption("juntos");
+    await page.getByRole("button", { name: "Guardar observaciones" }).click();
+    await expect(
+      page.getByText("Observaciones de la práctica guardadas."),
+    ).toBeVisible();
+    await page.goto(groupPage);
+    await stage
+      .getByText("Escritura, ortografía y resolución de problemas", {
+        exact: true,
+      })
+      .click();
+    await workshop.locator("summary").first().click();
+    await workshop.getByText("Ver apoyo observado en este texto").click();
+    const spelling = workshop
+      .getByRole("heading", { name: "Ortografía", exact: true })
+      .locator("..");
+    await expect(
+      spelling.getByText("Con ayuda", { exact: true }).locator(".."),
+    ).toContainText("1");
+    await expect(
+      spelling.getByText("Sin observar", { exact: true }).locator(".."),
+    ).toContainText("0");
+    await spelling
+      .getByRole("link", { name: "Preparar refuerzo de ortografía" })
+      .click();
+    const workshopFocus = page.getByRole("region", {
+      name: "Refuerzo de ortografía",
+    });
+    await expect(
+      workshopFocus.getByRole("heading", { name: /Agua para el huerto/ }),
+    ).toBeVisible();
+    await expect(
+      workshopFocus.getByRole("checkbox", { name: /Pino ejemplo/ }),
+    ).toHaveCount(0);
+    await expect(
+      workshopFocus.getByRole("checkbox", {
+        name: /Nube ejemplo.*Lo hizo con ayuda/,
+      }),
+    ).toBeVisible();
+    await expect(
+      workshopFocus.getByRole("checkbox", { name: /Viento ejemplo/ }),
+    ).not.toBeChecked();
+    await workshopFocus.getByRole("checkbox", { name: /Nube ejemplo/ }).check();
+    await workshopFocus
+      .getByRole("checkbox", { name: /Revisé el ejercicio/ })
+      .check();
+    await workshopFocus
+      .getByRole("button", { name: "Asignar a la selección" })
+      .click();
+    await expect(workshopFocus.getByRole("status")).toHaveText(
+      "Ejercicio asignado a un lector.",
+    );
+    await expect(
+      workshopFocus.getByRole("checkbox", { name: /Nube ejemplo/ }),
+    ).toHaveCount(0);
+    await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
+    await expect(
+      child.getByRole("link", { name: /Agua para el huerto/ }),
+    ).toBeVisible();
+    const noWorkshop = await browser.newPage({ baseURL });
+    try {
+      const adult = await page.context().newPage();
+      await adult.goto(directoryForGroup(groupPage));
+      const freshCode = await getEntry(adult, "Viento ejemplo");
+      await adult.close();
+      await noWorkshop.goto("/aprender");
+      await noWorkshop.getByLabel("Código de estudiante").fill(freshCode);
+      await noWorkshop
+        .getByRole("button", { name: "Abrir mis lecturas" })
+        .click();
+      await expect(
+        noWorkshop.getByRole("heading", {
+          name: "Las lecturas de Viento ejemplo",
+        }),
+      ).toBeVisible();
+      await expect(
+        noWorkshop.getByRole("link", { name: /Agua para el huerto/ }),
+      ).toHaveCount(0);
+    } finally {
+      await noWorkshop.close();
+    }
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+    expect(
+      (await new AxeBuilder({ page }).include("#refuerzo-taller").analyze())
+        .violations,
+    ).toEqual([]);
   } finally {
     await learner.close();
   }
 });
+
+function directoryForGroup(groupPage: string) {
+  const url = new URL(groupPage);
+  url.pathname = "/aula";
+  return url.href;
+}

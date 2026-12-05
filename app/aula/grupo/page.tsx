@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { adultServiceRequest } from "@/lib/workspace-client";
 import { stages, type Stage } from "@/lib/learning";
 import { skillTitle, teaching } from "@/lib/reader-path";
-import { workshopLesson } from "@/lib/literacy-workshop";
+import { workshopCriteria, workshopLesson } from "@/lib/literacy-workshop";
 import { weeklySkills } from "@/lib/weekly-plan";
 import type { GroupReadingReport } from "@/lib/group-pathway";
 import {
@@ -14,6 +14,7 @@ import {
 import { ActivityPreview } from "../ruta/overview";
 import { GroupAssignmentForm } from "./form";
 import { FocusedPractice } from "./focused-practice";
+import { WorkshopFocus } from "./workshop-focus";
 import routeStyles from "../ruta/ruta.module.css";
 import styles from "./grupo.module.css";
 
@@ -32,22 +33,35 @@ export default async function GroupReadingPage({
     etapa?: string;
     habilidad?: string;
     lectura?: string;
+    practica?: string;
+    criterio?: string;
   }>;
 }) {
-  const { espacio, grupo, etapa, habilidad, lectura } = await searchParams;
+  const { espacio, grupo, etapa, habilidad, lectura, practica, criterio } =
+    await searchParams;
   if (typeof espacio !== "string" || typeof grupo !== "string")
     redirect("/aula");
+  const workshopFocus =
+    typeof etapa === "string" &&
+    Object.hasOwn(stages, etapa) &&
+    (practica === "primera" || practica === "nuevo") &&
+    typeof criterio === "string" &&
+    Object.hasOwn(workshopCriteria, criterio)
+      ? { stage: etapa, variant: practica, skill: criterio }
+      : null;
   const response = await adultServiceRequest("learning", {
     operation: "group-path-report",
     input: {
       workspaceId: espacio,
       groupId: grupo,
-      ...(typeof etapa === "string" &&
-        typeof habilidad === "string" &&
-        Object.hasOwn(stageSkills, etapa) &&
-        stageSkills[etapa as Stage].some((skill) => skill === habilidad) && {
-          focus: { stage: etapa, skill: habilidad },
-        }),
+      ...(workshopFocus
+        ? { workshopFocus }
+        : typeof etapa === "string" &&
+          typeof habilidad === "string" &&
+          Object.hasOwn(stageSkills, etapa) &&
+          stageSkills[etapa as Stage].some((skill) => skill === habilidad) && {
+            focus: { stage: etapa, skill: habilidad },
+          }),
     },
   });
   if (response.status === 401) redirect("/cuenta");
@@ -98,6 +112,13 @@ export default async function GroupReadingPage({
               ?.skills.find(({ skill }) => skill === report.focus?.skill)
               ?.activities.map(({ key }) => key) ?? []
           }
+        />
+      )}
+      {report.workshopFocus && (
+        <WorkshopFocus
+          {...formScope}
+          focus={report.workshopFocus}
+          editable={report.editable}
         />
       )}
       {readers === 0 ? (
@@ -240,8 +261,9 @@ export default async function GroupReadingPage({
                     Escritura, ortografía y resolución de problemas
                   </summary>
                   <p>
-                    Se muestra la última observación del adulto por habilidad en
-                    las últimas cuatro semanas.
+                    Estas son las observaciones semanales de otras actividades,
+                    como el trabajo en cuaderno. Más abajo puedes consultar las
+                    de cada texto del taller.
                   </p>
                   <div className={styles.skills}>
                     {observations.map((row) => (
@@ -281,6 +303,65 @@ export default async function GroupReadingPage({
                             <p key={paragraph}>{paragraph}</p>
                           ))}
                           <p>{lesson.writing.prompt}</p>
+                          {activity?.completed && activity.evidence?.length ? (
+                            <details className={routeStyles.preview}>
+                              <summary>
+                                Ver apoyo observado en este texto
+                              </summary>
+                              <p>
+                                Entre quienes lo terminaron, se muestran las
+                                observaciones registradas en los últimos{" "}
+                                {report.days} días.
+                              </p>
+                              <div className={styles.skills}>
+                                {activity.evidence?.map((evidence) => (
+                                  <article
+                                    className={styles.skill}
+                                    key={evidence.skill}
+                                  >
+                                    <h4>{workshopCriteria[evidence.skill]}</h4>
+                                    <OutcomeCounts
+                                      rows={[
+                                        [
+                                          "Siguen practicando",
+                                          evidence.en_proceso,
+                                        ],
+                                        ["Con ayuda", evidence.juntos],
+                                        [
+                                          "Por su cuenta",
+                                          evidence.independiente,
+                                        ],
+                                        ["Sin observar", evidence.insufficient],
+                                      ]}
+                                    />
+                                    {evidence.insufficient <
+                                      activity.completed && (
+                                      <Link
+                                        prefetch={false}
+                                        className={styles.focusLink}
+                                        href={
+                                          "/aula/grupo?" +
+                                          new URLSearchParams({
+                                            espacio,
+                                            grupo,
+                                            etapa: stage,
+                                            practica: variant,
+                                            criterio: evidence.skill,
+                                          }) +
+                                          "#refuerzo-taller"
+                                        }
+                                      >
+                                        Preparar refuerzo de{" "}
+                                        {workshopCriteria[
+                                          evidence.skill
+                                        ].toLowerCase()}
+                                      </Link>
+                                    )}
+                                  </article>
+                                ))}
+                              </div>
+                            </details>
+                          ) : null}
                           {report.editable && (
                             <GroupAssignmentForm
                               {...formScope}

@@ -5,7 +5,7 @@ import {
   practiceMode,
 } from "./pathway-evidence.mjs";
 import { readingWeek } from "./weekly-reading.mjs";
-import { workshopGroupProgress } from "./workshop-assignments.mjs";
+import { workshopObservationSkills } from "./workshop-assignments.mjs";
 
 const workshops = ["escritura", "ortografia", "problemas"];
 
@@ -18,6 +18,7 @@ export function groupPathway(
   at,
   editable,
   focus,
+  workshopFocus,
 ) {
   const focusedReaders = focus ? [] : null;
   const readers = new Map(
@@ -27,6 +28,7 @@ export function groupPathway(
         member,
         activities: new Map(),
         observations: new Map(),
+        practices: new Map(),
       },
     ]),
   );
@@ -70,6 +72,27 @@ export function groupPathway(
     .all(ids, earliest, week.id)) {
     const { observations } = readers.get(row.profileId);
     if (!observations.has(row.skill)) observations.set(row.skill, row.support);
+  }
+
+  for (const row of db
+    .prepare(
+      `
+    SELECT w.profile_id AS profileId,w.variant,w.completed_at AS completedAt,o.skill,o.support
+    FROM json_each(?) ids JOIN learning_profiles p ON p.id=ids.value
+    JOIN workshop_assignments w ON w.profile_id=p.id AND w.stage=p.level
+    LEFT JOIN workshop_observations o ON o.assignment_id=w.id
+      AND o.observed_at BETWEEN ? AND ? AND w.completed_at<=?
+  `,
+    )
+    .all(ids, since, at, at)) {
+    const { practices } = readers.get(row.profileId);
+    if (!practices.has(row.variant))
+      practices.set(row.variant, {
+        completed: row.completedAt !== null,
+        observed: new Map(),
+      });
+    if (row.skill)
+      practices.get(row.variant).observed.set(row.skill, row.support);
   }
 
   const stages = Object.entries(stageSkills).flatMap(([stage, skills]) => {
@@ -133,9 +156,32 @@ export function groupPathway(
             counts[observations.get(skill) ?? "insufficient"]++;
           return { skill, ...counts };
         }),
-        workshops: workshopGroupProgress(db, members).filter(
-          (item) => item.stage === stage,
-        ),
+        workshops: ["primera", "nuevo"].flatMap((variant) => {
+          const assigned = stageReaders.flatMap(({ practices }) =>
+            practices.has(variant) ? [practices.get(variant)] : [],
+          );
+          if (!assigned.length) return [];
+          const completed = assigned.filter((practice) => practice.completed);
+          return [
+            {
+              stage,
+              variant,
+              assigned: assigned.length,
+              completed: completed.length,
+              evidence: workshopObservationSkills.map((skill) => {
+                const counts = {
+                  en_proceso: 0,
+                  juntos: 0,
+                  independiente: 0,
+                  insufficient: 0,
+                };
+                for (const { observed } of completed)
+                  counts[observed.get(skill) ?? "insufficient"]++;
+                return { skill, ...counts };
+              }),
+            },
+          ];
+        }),
       },
     ];
   });
@@ -145,7 +191,31 @@ export function groupPathway(
     days: pathwayEvidenceDays,
     stages,
     ...(focus && {
-      focus: { stage: focus.stage, skill: focus.skill, readers: focusedReaders },
+      focus: {
+        stage: focus.stage,
+        skill: focus.skill,
+        readers: focusedReaders,
+      },
+    }),
+    ...(workshopFocus && {
+      workshopFocus: {
+        ...workshopFocus,
+        readers: [...readers.values()]
+          .filter(({ member }) => member.level === workshopFocus.stage)
+          .map(({ member, practices }) => ({
+            id: member.id,
+            alias: member.alias,
+            support:
+              practices
+                .get(workshopFocus.variant)
+                ?.observed.get(workshopFocus.skill) ?? null,
+            completed: practices.get(workshopFocus.variant)?.completed ?? false,
+            receivedSource: practices.has(workshopFocus.variant),
+            receivedNext: practices.has(
+              workshopFocus.variant === "primera" ? "nuevo" : "primera",
+            ),
+          })),
+      },
     }),
   };
 }

@@ -37,6 +37,7 @@ import {
   workshopAssignment,
   prepareWorkshopAssignments,
   workshopGroupProgress,
+  workshopObservationSkills,
   workshopObservationReport,
 } from "./workshop-assignments.mjs";
 
@@ -401,6 +402,7 @@ export function createLearning(
       if (operation === "group-path-report") {
         const group = groupFromInput();
         const focus = input.focus;
+        const workshopFocus = input.workshopFocus;
         if (
           focus !== undefined &&
           (!focus ||
@@ -409,6 +411,14 @@ export function createLearning(
             !stageSkills[focus.stage].includes(focus.skill))
         )
           fail(400, "invalid_input");
+        if (
+          workshopFocus !== undefined &&
+          (focus !== undefined || !workshopFocus ||
+            typeof workshopFocus.stage !== "string" ||
+            !Object.hasOwn(stageSkills, workshopFocus.stage) ||
+            !["primera", "nuevo"].includes(workshopFocus.variant) ||
+            !workshopObservationSkills.includes(workshopFocus.skill))
+        ) fail(400, "invalid_input");
         return groupPathway(
           db,
           group,
@@ -417,6 +427,7 @@ export function createLearning(
           now(),
           access.active,
           focus,
+          workshopFocus,
         );
       }
       const catalogForAssignment = (key) => {
@@ -597,19 +608,28 @@ export function createLearning(
       }
       if (
         operation === "workshop-assign" ||
-        operation === "group-workshop-assign"
+        operation === "group-workshop-assign" ||
+        operation === "group-workshop-assign-selected"
       ) {
         if (!access.active) fail(403, "read_only");
         const stage = level(input.stage);
         if (!["primera", "nuevo"].includes(input.variant))
           fail(400, "invalid_input");
         let targets;
-        if (operation === "group-workshop-assign") {
+        if (operation !== "workshop-assign") {
           const group = groupFromInput();
           if (input.rights !== true) fail(400, "rights_required");
           targets = groupReaders(group.id).filter(
             (reader) => reader.level === stage,
           );
+          if (operation === "group-workshop-assign-selected") {
+            if (!Array.isArray(input.readerIds) || !input.readerIds.length)
+              fail(400, "invalid_input");
+            const selected = new Set(input.readerIds.map((id) => text(id, 64)));
+            targets = targets.filter((reader) => selected.has(reader.id));
+            if (targets.length !== selected.size)
+              fail(409, "group_selection_changed");
+          } else if (input.readerIds !== undefined) fail(400, "invalid_input");
         } else {
           const profile = getProfile();
           requireProcessing(profile);
