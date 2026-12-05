@@ -95,7 +95,7 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
       .getByRole("link", { name: "Recuperar mi contraseña" })
       .click();
     await expect(
-      recovery.getByRole("heading", { name: "Recuperar el acceso" }),
+      recovery.getByRole("heading", { name: "Cambia tu contraseña" }),
     ).toBeVisible();
     await expect(
       recovery.getByRole("link", {
