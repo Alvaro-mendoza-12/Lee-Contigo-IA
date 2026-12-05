@@ -68,7 +68,7 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
     await child.goto(new URL("/aprender", page.url()).href);
     await child.getByLabel("Código de estudiante").fill(code);
     await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
-    const activityLink = child.getByRole("link", { name: title });
+    const activityLink = child.getByRole("link", { name: title, exact: true });
     await expect(activityLink).toHaveCount(1);
     await activityLink.click();
     await expect(child).toHaveURL(/[?&]actividad=/);
