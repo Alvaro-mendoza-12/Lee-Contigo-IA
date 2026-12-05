@@ -11,19 +11,27 @@ export type WorkshopQuestion = {
   correct: number;
   hint: string;
   explanation: string;
+  representation?: string;
+  reflection?: string;
 };
 
-type WorkshopLesson = {
+export type WorkshopLesson = {
   title: string;
   passage: readonly string[];
   questions: readonly WorkshopQuestion[];
   writing: {
     prompt: string;
+    plan: string;
     starter: string;
     checklist: readonly string[];
     example: string;
   };
   observation: string;
+  criteria: {
+    writing: string;
+    spelling: string;
+    problem: string;
+  };
 };
 
 export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
@@ -51,6 +59,7 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
         hint: "Di «sss-emilla» despacio. Haz lo mismo con cada opción y escucha el principio.",
         explanation:
           "Semilla y sol empiezan con el sonido /s/, que se escribe con la letra s en estas dos palabras.",
+        reflection: "Di otra palabra que empiece como «sol».",
       },
       {
         skill: "Resolver con el texto",
@@ -60,11 +69,16 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
         hint: "Dibuja seis semillas. Marca las que ya tienen vaso. Cuenta las que quedan.",
         explanation:
           "Cuatro semillas ya tienen vaso. Quedan dos semillas que necesitan uno.",
+        representation:
+          "Haz una marca por cada semilla. Rodea las que ya tienen vaso.",
+        reflection:
+          "Cuenta los vasos que ya tenía Ana y los que hacen falta. ¿Juntos alcanzan para las seis semillas?",
       },
     ],
     writing: {
       prompt:
         "Escribe una oración para contar qué hizo Leo y otra para decir qué pasó después.",
+      plan: "Cuenta en voz baja qué trajo Leo y qué hicieron juntos al final.",
       starter: "Leo trajo… Después…",
       checklist: [
         "Dije qué hizo Leo.",
@@ -75,6 +89,14 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Pide que señale «otros dos» y explique qué son. Observa si puede contar lo que pasó antes de escribirlo.",
+    criteria: {
+      writing:
+        "Cuenta en orden qué hizo Leo y qué pasó después. Pídele que relea y revise la mayúscula y el punto.",
+      spelling:
+        "Pronuncia «sopa». Pídele que diga el sonido inicial y escriba la letra que comparte con «semilla».",
+      problem:
+        "Pídele que represente seis semillas, rodee las cuatro que ya tienen vaso y explique cómo comprobó las dos restantes.",
+    },
   },
   fluidez: {
     title: "Agua para el huerto",
@@ -104,6 +126,8 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
         hint: "La frase necesita el nombre de un objeto. Busca cómo se escribe en el primer párrafo.",
         explanation:
           "Tubo es el objeto por donde pasa el agua. Tuvo viene del verbo tener, como en «El grupo tuvo una idea».",
+        reflection:
+          "Di una frase con «tubo» para hablar de un objeto. Luego usa «tuvo» para contar algo que le pasó a alguien.",
       },
       {
         skill: "Ordenar los pasos",
@@ -113,11 +137,16 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
         hint: "Dibuja los ocho litros. Separa los que van a los brotes y reparte solo el resto.",
         explanation:
           "Al guardar dos litros quedan seis. Repartir seis por igual entre dos jardineras da tres litros a cada una.",
+        representation:
+          "Marca los ocho litros. Señala cuáles van a los brotes y dibuja un cuadro para cada jardinera.",
+        reflection:
+          "Junta lo de las dos jardineras y lo que se guardó. ¿Vuelves a tener los ocho litros?",
       },
     ],
     writing: {
       prompt:
         "Explícale a otro grupo qué problema encontraron y cómo repartieron el agua. Usa «tubo» y un conector, como «porque» o «después».",
+      plan: "Ubica primero la causa. Luego di los pasos del reparto en el orden en que sucedieron.",
       starter: "Llegaba poca agua porque… Después, el grupo…",
       checklist: [
         "Expliqué por qué llegaba poca agua.",
@@ -129,6 +158,14 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Pide que diferencie la causa del problema de la solución. En el reparto, observa si puede explicar por qué aparta dos litros primero.",
+    criteria: {
+      writing:
+        "Explica la causa y ordena los pasos del reparto. Pídele que relea el conector que usó y compruebe que une las ideas.",
+      spelling:
+        "Pídele que use «tubo» para un objeto y «tuvo» en otra frase. Observa si puede explicar la diferencia y escribir ambas palabras.",
+      problem:
+        "Pídele que represente el agua reservada y dos porciones iguales. Observa si recupera el total al juntarlas.",
+    },
   },
   interpretacion: {
     title: "¿Qué banco da más sombra?",
@@ -159,6 +196,8 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
         hint: "Lee la frase como respuesta a «¿Por qué quiere repetirla?». El espacio introduce una causa.",
         explanation:
           "Se escribe «porque» cuando introduce una causa. Usamos «por qué» para preguntar y «el porqué» como sustantivo.",
+        reflection:
+          "Pregunta por una causa con «por qué». Luego responde con «porque».",
       },
       {
         skill: "Decidir con datos",
@@ -173,11 +212,16 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
         hint: "Usa los dos números de esta nueva medición. ¿Cuál es mayor? ¿Cuánto le falta al menor para alcanzarlo?",
         explanation:
           "En la nueva medición, 110 es mayor que 80 y la diferencia es de 30 cm.",
+        representation:
+          "Haz dos columnas con los datos de la nueva medición. Escribe qué banco corresponde a cada número.",
+        reflection:
+          "Suma la diferencia a la medida más pequeña. ¿Llegas a la más grande? Di en qué unidad mediste.",
       },
     ],
     writing: {
       prompt:
         "Al mediodía, el patio dio 110 cm de sombra y el jardín, 80 cm. Recomienda un banco. Escribe tu decisión, una prueba y cuándo la volverías a comprobar.",
+      plan: "Elige el banco, señala los dos datos que apoyan tu decisión y piensa cuándo habría que medir de nuevo.",
       starter: "Recomiendo… porque la medición… Volvería a comprobarlo si…",
       checklist: [
         "Dije qué banco recomiendo.",
@@ -189,6 +233,14 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Observa si distingue las mediciones iniciales de los datos comparables y reconoce en qué condiciones cambiaría su decisión.",
+    criteria: {
+      writing:
+        "Justifica la recomendación con las dos medidas comparables. Pídele que relea su razón y revise si explicó cuándo repetir la medición.",
+      spelling:
+        "Pídele que escriba una pregunta sobre la sombra con «por qué» y su respuesta con «porque». Pídele que explique por qué las escribió así.",
+      problem:
+        "Pídele que indique qué medidas eligió, compare los datos y compruebe la diferencia en centímetros sumándola al valor menor.",
+    },
   },
 };
 
@@ -217,6 +269,7 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
         hint: "Di cada palabra lentamente y escucha el sonido con que empiezas.",
         explanation:
           "Maceta y mapa empiezan con el sonido /m/, que se escribe con m.",
+        reflection: "Di otra palabra que empiece como «mapa».",
       },
       {
         skill: "Resolver con el texto",
@@ -226,10 +279,15 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
         hint: "Dibuja una marca por cada semilla. Tacha las que ya tienen su maceta y cuenta las demás.",
         explanation:
           "De las ocho semillas, cinco ya tienen maceta. Quedan tres sin maceta.",
+        representation:
+          "Haz una marca por cada semilla. Rodea las que ya tienen maceta.",
+        reflection:
+          "Junta las cinco macetas y las que faltaban. ¿Alcanza para las ocho semillas?",
       },
     ],
     writing: {
       prompt: "Escribe qué hizo Omar y qué pasó después.",
+      plan: "Cuenta en voz baja qué acercó Omar y qué hicieron al final.",
       starter: "Omar acercó… Después…",
       checklist: [
         "Dije qué acercó Omar.",
@@ -240,6 +298,14 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Comprueba si explica a qué se refiere «otras tres» y si ordena la acción de Omar y lo que hicieron después.",
+    criteria: {
+      writing:
+        "Cuenta qué acercó Omar y qué hicieron al final. Pídele que relea y revise la mayúscula y el punto.",
+      spelling:
+        "Pronuncia «mano». Pídele que diga el sonido inicial y escriba la letra que comparte con «maceta».",
+      problem:
+        "Pídele que represente las ocho semillas y las macetas disponibles. Escucha cómo comprueba las que faltaban.",
+    },
   },
   fluidez: {
     title: "Los carteles de la feria",
@@ -270,6 +336,8 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
         hint: "Prueba leer la frase en presente. ¿Qué palabra ocuparía el espacio si ocurriera ahora?",
         explanation:
           "Tuvo pertenece al verbo tener. En presente, diríamos «Lara tiene una idea». Un tubo es un objeto.",
+        reflection:
+          "Lee tu frase con «tuvo» en presente. ¿Qué palabra cambia? Piensa en una frase distinta donde sí usarías «tubo».",
       },
       {
         skill: "Ordenar los pasos",
@@ -279,11 +347,16 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
         hint: "Aparta primero las fundas de la entrada. Reparte entre las mesas solo las que queden.",
         explanation:
           "Al guardar dos fundas quedan ocho. Las dos mesas reciben cuatro cada una.",
+        representation:
+          "Marca las diez fundas. Señala las que van a la entrada y dibuja un cuadro para cada mesa.",
+        reflection:
+          "Junta lo de las dos mesas con las fundas de la entrada. ¿Tienes otra vez las diez fundas?",
       },
     ],
     writing: {
       prompt:
         "Explica por qué usaron fundas y cómo las repartieron. Usa «tuvo una idea» y un conector, como «porque» o «después».",
+      plan: "Cuenta en voz baja qué ocurrió con los carteles y qué hicieron primero al repartir las fundas.",
       starter: "Lara tuvo una idea porque… Después…",
       checklist: [
         "Expliqué qué pasó con los carteles.",
@@ -295,6 +368,14 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Pide que justifique la causa con el primer párrafo y que explique por qué apartó dos fundas antes del reparto.",
+    criteria: {
+      writing:
+        "Explica por qué usaron fundas y cómo las repartieron. Pídele que relea el conector que une los pasos o explica la causa.",
+      spelling:
+        "Pídele que cambie «Lara tuvo una idea» al presente y que escriba otra frase con «tubo» para un objeto. Escucha cómo los distingue.",
+      problem:
+        "Pídele que represente las fundas reservadas y dos grupos iguales. Observa si recupera el total al juntarlos.",
+    },
   },
   interpretacion: {
     title: "Dos caminos hacia la escuela",
@@ -325,6 +406,8 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
         hint: "En esta oración, lo que sigue al espacio explica una causa.",
         explanation:
           "Porque introduce la causa. Por qué se usa para preguntar y el porqué es un sustantivo.",
+        reflection:
+          "Haz una pregunta nueva con «por qué» sobre uno de los caminos. Contéstala usando «porque».",
       },
       {
         skill: "Decidir con datos",
@@ -339,11 +422,16 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
         hint: "Localiza los tiempos de la prueba nueva. Resta el menor del mayor para hallar la diferencia.",
         explanation:
           "Nueve minutos son menos que trece. En esta prueba, el camino de la plaza tarda cuatro minutos menos.",
+        representation:
+          "Haz dos columnas con los tiempos de la nueva prueba. Pon el nombre del camino sobre cada número.",
+        reflection:
+          "Suma la diferencia al tiempo más corto. ¿Llegas al más largo? Di en qué unidad mediste.",
       },
     ],
     writing: {
       prompt:
         "En la prueba nueva, el parque tomó 13 minutos y la plaza, 9. Recomienda un camino, apóyate en esos tiempos y di cuándo lo comprobarías otra vez.",
+      plan: "Elige un camino y di los tiempos que ayudan a decidir. Piensa qué cambio te haría repetir la prueba.",
       starter: "Recomiendo… porque… Volvería a comprobarlo si…",
       checklist: [
         "Dije qué camino recomiendo.",
@@ -355,5 +443,13 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
     },
     observation:
       "Comprueba si usa la segunda medición para justificar la recomendación y si reconoce qué condición podría cambiar el resultado.",
+    criteria: {
+      writing:
+        "Recomienda un camino con los tiempos de la nueva prueba. Pídele que relea su razón y revise cuándo propone volver a comprobarla.",
+      spelling:
+        "Pídele que escriba una pregunta sobre la ruta con «por qué» y una respuesta con «porque». Escucha cómo distingue los usos.",
+      problem:
+        "Pídele que compare los dos tiempos de la nueva prueba y compruebe la diferencia en minutos sumándola al tiempo menor.",
+    },
   },
 };

@@ -3,18 +3,16 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Lightbulb, PencilLine } from "lucide-react";
-import type { literacyWorkshop } from "@/lib/literacy-workshop";
+import type { WorkshopLesson } from "@/lib/literacy-workshop";
 import type { WorkshopAssignment } from "@/lib/learning";
 import { finishWorkshop } from "./actions";
 import styles from "./workshop.module.css";
-
-type Lesson = (typeof literacyWorkshop)[keyof typeof literacyWorkshop];
 
 export function Workshop({
   lesson,
   assignment,
 }: {
-  lesson: Lesson;
+  lesson: WorkshopLesson;
   assignment?: WorkshopAssignment;
 }) {
   const [step, setStep] = useState(0);
@@ -56,6 +54,9 @@ export function Workshop({
         {lesson.passage.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}
+        <a className={styles.textLink} href="#actividad-taller">
+          Ir a la actividad <ArrowRight aria-hidden="true" size={18} />
+        </a>
       </article>
       <section className={styles.activity} aria-labelledby="actividad-taller">
         <p className={styles.step}>
@@ -81,6 +82,12 @@ export function Workshop({
                 </label>
               ))}
             </fieldset>
+            {question.representation && !outcome && (
+              <details className={styles.example}>
+                <summary>Dibujar los datos</summary>
+                <p>{question.representation}</p>
+              </details>
+            )}
             <div
               className={styles.feedback}
               role="status"
@@ -104,12 +111,20 @@ export function Workshop({
               ) : null}
             </div>
             {outcome ? (
-              <button type="button" className="button" onClick={advance}>
-                {step + 1 === lesson.questions.length
-                  ? "Ir a escribir"
-                  : "Siguiente actividad"}
-                <ArrowRight aria-hidden="true" size={18} />
-              </button>
+              <>
+                {question.reflection && (
+                  <p className={styles.reflection}>
+                    <strong>Explícalo con tus palabras.</strong>{" "}
+                    {question.reflection}
+                  </p>
+                )}
+                <button type="button" className="button" onClick={advance}>
+                  {step + 1 === lesson.questions.length
+                    ? "Ir a escribir"
+                    : "Siguiente actividad"}
+                  <ArrowRight aria-hidden="true" size={18} />
+                </button>
+              </>
             ) : (
               <div className={styles.actions}>
                 <button
@@ -125,8 +140,76 @@ export function Workshop({
             )}
           </>
         ) : (
+          <WorkshopWriting writing={lesson.writing} assignment={assignment} />
+        )}
+      </section>
+    </div>
+  );
+}
+
+const writingSteps = ["Piensa", "Escribe", "Revisa"] as const;
+type WritingStep = (typeof writingSteps)[number];
+
+function WorkshopWriting({
+  writing,
+  assignment,
+}: {
+  writing: WorkshopLesson["writing"];
+  assignment?: WorkshopAssignment;
+}) {
+  const [phase, setPhase] = useState<WritingStep>("Piensa");
+  const [draft, setDraft] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const hasMoved = useRef(false);
+
+  useEffect(() => {
+    if (hasMoved.current) heading.current?.focus();
+  }, [phase]);
+
+  function goToPhase(next: WritingStep) {
+    hasMoved.current = true;
+    setPhase(next);
+  }
+
+  return (
+    <>
+      <p>{writing.prompt}</p>
+      <ol
+        className={styles.writingSteps}
+        aria-label="Pasos de escritura"
+        role="list"
+      >
+        {writingSteps.map((name) => (
+          <li key={name} aria-current={name === phase ? "step" : undefined}>
+            {name}
+          </li>
+        ))}
+      </ol>
+      <div className={styles.writingPanel}>
+        <h3 ref={heading} tabIndex={-1}>
+          {phase === "Piensa"
+            ? "Prepara tu idea"
+            : phase === "Escribe"
+              ? "Escribe tu idea"
+              : "Relee y mejora"}
+        </h3>
+        {phase === "Piensa" && (
           <>
-            <p>{lesson.writing.prompt}</p>
+            <p>{writing.plan}</p>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className="button"
+                onClick={() => goToPhase("Escribe")}
+              >
+                Empezar a escribir <ArrowRight aria-hidden="true" size={18} />
+              </button>
+              <a href="#texto-taller">Volver al texto</a>
+            </div>
+          </>
+        )}
+        {phase === "Escribe" && (
+          <>
             <label className={styles.draft}>
               <span>
                 <PencilLine aria-hidden="true" size={18} /> Mi borrador
@@ -137,16 +220,43 @@ export function Workshop({
                 autoComplete="off"
                 spellCheck={false}
                 aria-describedby="ayuda-borrador"
-                placeholder={lesson.writing.starter}
+                placeholder={writing.starter}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
               />
             </label>
             <p id="ayuda-borrador" className={styles.note}>
-              También puedes escribir en tu cuaderno. El borrador no se guarda
-              al recargar.
+              Puedes escribir en tu cuaderno o aquí. Lo que escribas aquí se
+              borra cuando sales o recargas.
             </p>
+            <div className={styles.actions}>
+              <button
+                type="button"
+                className="button"
+                onClick={() => goToPhase("Revisa")}
+              >
+                Revisar mi texto <ArrowRight aria-hidden="true" size={18} />
+              </button>
+              <button
+                type="button"
+                className={styles.textLink}
+                onClick={() => goToPhase("Piensa")}
+              >
+                Volver a pensar
+              </button>
+            </div>
+          </>
+        )}
+        {phase === "Revisa" && (
+          <>
+            {draft.trim() ? (
+              <blockquote className={styles.draftPreview}>{draft}</blockquote>
+            ) : (
+              <p>Si escribiste en el cuaderno, léelo y revisa estas ideas.</p>
+            )}
             <fieldset className={styles.review}>
               <legend>Reviso lo que escribí</legend>
-              {lesson.writing.checklist.map((item) => (
+              {writing.checklist.map((item) => (
                 <label key={item}>
                   <input type="checkbox" />
                   {item}
@@ -155,13 +265,20 @@ export function Workshop({
             </fieldset>
             <details className={styles.example}>
               <summary>Ver un ejemplo</summary>
-              <p>{lesson.writing.example}</p>
+              <p>{writing.example}</p>
             </details>
+            <button
+              type="button"
+              className={styles.textLink}
+              onClick={() => goToPhase("Escribe")}
+            >
+              Volver al borrador
+            </button>
             {assignment && <WorkshopFinish assignment={assignment} />}
           </>
         )}
-      </section>
-    </div>
+      </div>
+    </>
   );
 }
 

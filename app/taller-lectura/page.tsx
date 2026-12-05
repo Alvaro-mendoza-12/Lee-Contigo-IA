@@ -2,7 +2,12 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowLeft, BookOpen, ClipboardList } from "lucide-react";
 import { ReadingWorkspace } from "@/components/reading-workspace";
-import { stages, type Stage, type WorkshopAssignment } from "@/lib/learning";
+import {
+  stages,
+  type Stage,
+  type WorkshopAssignment,
+  type WorkshopVariant,
+} from "@/lib/learning";
 import { workshopLesson } from "@/lib/literacy-workshop";
 import { readingAccess, requireReadingAccess } from "@/lib/reading-access";
 import { learnerRequest } from "@/app/aprender/session";
@@ -24,9 +29,12 @@ export default async function WorkshopPage({
     texto?: string;
     tarea?: string;
     resultado?: string;
+    espacio?: string;
+    perfil?: string;
   }>;
 }) {
-  const { etapa, texto, tarea, resultado } = await searchParams;
+  const { etapa, texto, tarea, resultado, espacio, perfil } =
+    await searchParams;
   const reader = tarea ? await readingAccess() : await requireReadingAccess();
   if (!reader || (tarea && reader.kind !== "student")) redirect("/aprender");
   const { scope, kind } = reader;
@@ -76,16 +84,33 @@ export default async function WorkshopPage({
     (etapa && Object.hasOwn(stages, etapa) ? (etapa as Stage) : "inicial");
   const newText = (assignment?.variant ?? texto) === "nuevo";
   const lesson = workshopLesson(stage, newText ? "nuevo" : "primera");
-  const workshopUrl = "/taller-lectura?etapa=" + stage;
+  const weeklyContext =
+    kind === "adult" && espacio && perfil ? { espacio, perfil } : null;
+  const weeklyUrl = weeklyContext
+    ? "/aula/semana?" + new URLSearchParams(weeklyContext)
+    : "/aula";
+  const workshopUrl = (key: Stage, variant: WorkshopVariant) =>
+    "/taller-lectura?" +
+    new URLSearchParams({ etapa: key, texto: variant, ...weeklyContext });
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       <div className={styles.page}>
         <Link
           className={styles.back}
-          href={assignment ? "/aprender" : "/herramientas"}
+          href={
+            assignment
+              ? "/aprender"
+              : weeklyContext
+                ? weeklyUrl
+                : "/herramientas"
+          }
         >
           <ArrowLeft aria-hidden="true" size={18} />{" "}
-          {assignment ? "Mis lecturas" : "Herramientas de lectura"}
+          {assignment
+            ? "Mis lecturas"
+            : weeklyContext
+              ? "Plan semanal"
+              : "Herramientas de lectura"}
         </Link>
         <header className={styles.hero}>
           <BookOpen aria-hidden="true" />
@@ -100,11 +125,7 @@ export default async function WorkshopPage({
               {(Object.keys(stages) as Stage[]).map((key) => (
                 <Link
                   key={key}
-                  href={
-                    "/taller-lectura?etapa=" +
-                    key +
-                    (newText ? "&texto=nuevo" : "")
-                  }
+                  href={workshopUrl(key, newText ? "nuevo" : "primera")}
                   aria-current={stage === key ? "page" : undefined}
                 >
                   {stages[key].name}
@@ -113,13 +134,13 @@ export default async function WorkshopPage({
             </nav>
             <nav className={styles.texts} aria-label="Textos de la etapa">
               <Link
-                href={workshopUrl}
+                href={workshopUrl(stage, "primera")}
                 aria-current={!newText ? "page" : undefined}
               >
                 Primera práctica
               </Link>
               <Link
-                href={workshopUrl + "&texto=nuevo"}
+                href={workshopUrl(stage, "nuevo")}
                 aria-current={newText ? "page" : undefined}
               >
                 Prueba con otro texto
@@ -142,16 +163,30 @@ export default async function WorkshopPage({
             <div>
               <h2 id="taller-docente">Qué observar al acompañar</h2>
               <p>{lesson.observation}</p>
+              <dl>
+                <div>
+                  <dt>Escritura</dt>
+                  <dd>{lesson.criteria.writing}</dd>
+                </div>
+                <div>
+                  <dt>Ortografía</dt>
+                  <dd>{lesson.criteria.spelling}</dd>
+                </div>
+                <div>
+                  <dt>Resolución de problemas</dt>
+                  <dd>{lesson.criteria.problem}</dd>
+                </div>
+              </dl>
               <p>
-                Invita a explicar la solución antes de comparar el borrador con
-                el ejemplo. Si hace falta apoyo, lean la frase clave juntos y
-                prueben después otro texto.
+                Pídele que lo intente antes de mostrarle el ejemplo. Registra en
+                el plan semanal cuánto apoyo necesitó.
               </p>
-              <p>
-                Registra en el aula qué pudo hacer por su cuenta, con ayuda o
-                qué sigue practicando. Los borradores del taller se quedan en la
-                página.
-              </p>
+              <Link
+                className={`${styles.textLink} ${styles.guideLink}`}
+                href={weeklyUrl}
+              >
+                {weeklyContext ? "Volver al plan semanal" : "Ir a mi aula"}
+              </Link>
             </div>
           </section>
         )}

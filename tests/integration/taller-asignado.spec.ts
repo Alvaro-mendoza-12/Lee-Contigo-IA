@@ -35,6 +35,15 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
   await expect(
     assignments.getByText("Pendiente", { exact: true }),
   ).toBeVisible();
+  await assignments
+    .getByRole("link", { name: "Abrir guía de " + lesson.title })
+    .click();
+  await expect(page).toHaveURL(/#guia-taller$/);
+  const guide = page.getByRole("region", { name: "Qué observar al acompañar" });
+  for (const criterion of Object.values(lesson.criteria))
+    await expect(guide.getByText(criterion, { exact: true })).toBeVisible();
+  await guide.getByRole("link", { name: "Volver al plan semanal" }).click();
+  await expect(assignments).toBeVisible();
 
   const childContext = await browser.newContext({
     baseURL,
@@ -55,6 +64,9 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
     await expect(
       child.getByRole("navigation", { name: "Etapas del taller" }),
     ).toHaveCount(0);
+    await expect(
+      child.getByRole("region", { name: "Qué observar al acompañar" }),
+    ).toHaveCount(0);
     for (const [index, question] of lesson.questions.entries()) {
       await child
         .getByRole("radio", {
@@ -74,8 +86,28 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
         })
         .click();
     }
+    await expect(
+      child.getByText(lesson.writing.plan, { exact: true }),
+    ).toBeVisible();
+    await child.getByRole("button", { name: "Empezar a escribir" }).click();
+    await expect(
+      child.getByRole("heading", { name: "Escribe tu idea" }),
+    ).toBeFocused();
+    await child.getByRole("button", { name: "Revisar mi texto" }).click();
+    await expect(child.getByText(/Si escribiste en el cuaderno/)).toBeVisible();
+    await expect(
+      child.getByRole("button", { name: "Terminar práctica" }),
+    ).toBeEnabled();
+    await child.getByRole("button", { name: "Volver al borrador" }).click();
     const draft = "Borrador temporal para comprobar privacidad";
-    await child.getByLabel("Mi borrador").fill(draft);
+    await child.getByRole("textbox", { name: "Mi borrador" }).fill(draft);
+    await child.getByRole("button", { name: "Revisar mi texto" }).click();
+    expect(
+      await child.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(320);
+    expect(
+      (await new AxeBuilder({ page: child }).analyze()).violations,
+    ).toEqual([]);
     const finishing = child.waitForRequest(
       (request) =>
         request.method() === "POST" &&

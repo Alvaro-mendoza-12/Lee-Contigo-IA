@@ -6,6 +6,7 @@
 }
 
 .back,
+.textLink,
 .stages a,
 .texts a {
   display: inline-flex;
@@ -102,6 +103,30 @@
 .guide {
   margin-top: 0.85rem;
 }
+.guide > div {
+  min-width: 0;
+}
+.guide dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0 0;
+}
+.guide dl div {
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--white);
+}
+.guide dt {
+  font-weight: 750;
+}
+.guide dd {
+  margin: 0.35rem 0 0;
+  line-height: 1.5;
+}
+.guideLink {
+  margin-top: 0.65rem;
+}
 .page h2 {
   margin: 0;
   line-height: 1.2;
@@ -166,9 +191,61 @@
 .feedback svg {
   vertical-align: text-bottom;
 }
-.actions a {
+.actions a,
+.textLink {
   padding: 0.5rem;
   text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.textLink {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+.reading .textLink {
+  padding-inline: 0;
+}
+.reflection {
+  margin-block: 0.8rem;
+}
+.writingSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.8rem 0;
+  padding: 0;
+  list-style: none;
+}
+.writingSteps li {
+  border: 1px solid #aebeb6;
+  border-radius: 1rem;
+  padding: 0.35rem 0.65rem;
+}
+.writingSteps [aria-current="step"] {
+  color: var(--white);
+  background: var(--forest-dark);
+  border-color: var(--forest-dark);
+  font-weight: 750;
+}
+.writingPanel {
+  margin-top: 1rem;
+}
+.writingPanel h3 {
+  margin: 0 0 0.65rem;
+}
+.writingPanel .actions {
+  margin-top: 0.65rem;
+}
+.draftPreview {
+  margin: 0.65rem 0;
+  padding: 0.7rem 0.9rem;
+  border-inline-start: 3px solid #8b9c91;
+  background: #fff7e6;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .draft {
   display: grid;
@@ -200,7 +277,8 @@
 }
 
 @media (max-width: 680px) {
-  .layout {
+  .layout,
+  .guide dl {
     grid-template-columns: minmax(0, 1fr);
   }
 }

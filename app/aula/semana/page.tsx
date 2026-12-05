@@ -13,7 +13,7 @@ import {
   type Skill,
   type Support,
 } from "@/lib/weekly-plan";
-import { stages } from "@/lib/learning";
+import { stages, type Stage, type WorkshopVariant } from "@/lib/learning";
 import { workshopLesson } from "@/lib/literacy-workshop";
 import { WeeklyForm, WorkshopAssignmentForm } from "./forms";
 import styles from "../learning.module.css";
@@ -62,6 +62,10 @@ export default async function WeekPage({
   };
   const prefix = "Semana del " + weekLabel(current.id);
   const count = current.alone + current.hinted + current.review;
+  const workshopGuide = (stage: Stage, variant: WorkshopVariant) =>
+    "/taller-lectura?" +
+    new URLSearchParams({ etapa: stage, texto: variant, espacio, perfil }) +
+    "#guia-taller";
   return (
     <article className={styles.shell}>
       <nav className={styles.nav}>
@@ -176,7 +180,13 @@ export default async function WeekPage({
               {report.workshopAssignments.map(
                 ({ id, stage, variant, completedAt }) => (
                   <li key={id}>
-                    <strong>{workshopLesson(stage, variant).title}</strong>
+                    <Link
+                      href={workshopGuide(stage, variant)}
+                      className={reportStyles.guideLink}
+                      aria-label={`Abrir guía de ${workshopLesson(stage, variant).title}`}
+                    >
+                      {workshopLesson(stage, variant).title}
+                    </Link>
                     <span>
                       {completedAt === null
                         ? "Pendiente"
@@ -235,11 +245,11 @@ export default async function WeekPage({
           problema. Para comparar, observa la misma habilidad con otro texto de
           dificultad parecida.
         </p>
-        <Link href={"/taller-lectura?etapa=" + report.level + "#guia-taller"}>
+        <Link href={workshopGuide(report.level, "primera")}>
           Abrir el taller y su guía
         </Link>
         <p>
-          <Link href={"/taller-lectura?etapa=" + report.level + "&texto=nuevo"}>
+          <Link href={workshopGuide(report.level, "nuevo")}>
             Usar otro texto de la misma etapa
           </Link>
         </p>
