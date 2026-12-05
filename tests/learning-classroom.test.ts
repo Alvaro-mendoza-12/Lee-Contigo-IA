@@ -438,12 +438,14 @@ test("los derechos de un lector se limitan al titular y la revisión no conviert
     profileId: p,
   }) as unknown as {
     profile: { alias: string };
-    activities: { understood: number }[];
+    activities: { understood: number; answers: { first: string; retry: string | null } }[];
     goals: { week: string }[];
     observations: { support: string }[];
   };
   assert.equal(snapshot.profile.alias, "Sol");
   assert.equal(snapshot.activities[0].understood, 1);
+  assert.equal(snapshot.activities[0].answers.first, material.choices[0]);
+  assert.equal(snapshot.activities[0].answers.retry, null);
   assert.equal(snapshot.goals[0].week, "2025-01-06");
   assert.equal(snapshot.observations[0].support, "juntos");
   for (const operation of [
@@ -477,6 +479,7 @@ test("los derechos de un lector se limitan al titular y la revisión no conviert
     /not_found/,
   );
   assert.throws(() => child(first, "student-work"), /invalid_credentials/);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM reading_task_answers").get()?.n, 0);
   for (const table of [
     "learning_tasks",
     "reading_week_targets",

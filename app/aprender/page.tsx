@@ -175,6 +175,21 @@ export default async function LearningRoom({
                           : "Puedes volver a leerlo con tu acompañante y contarle qué parte te hizo pensar."}
                       </p>
                     </div>
+                    {current.review && (
+                      <aside
+                        className={readerStyles.extension}
+                        aria-labelledby="razon-lectura"
+                      >
+                        <h3 id="razon-lectura">Volvamos al texto</h3>
+                        <p>{current.question}</p>
+                        <p>
+                          <strong>{current.review.expected}</strong>
+                        </p>
+                        {current.review.explanation && (
+                          <p>{current.review.explanation}</p>
+                        )}
+                      </aside>
+                    )}
                     {current.guide && (
                       <aside className={readerStyles.extension}>
                         <h3>Ahora te toca crear</h3>
@@ -191,10 +206,13 @@ export default async function LearningRoom({
                 ) : (
                   <>
                     {current.hint && (
-                      <p className={styles.notice} role="status">
-                        <strong>Una pista para ti. </strong>
-                        {current.hint}
-                      </p>
+                      <div className={styles.notice} role="status">
+                        <p>
+                          <strong>Una pista para ti. </strong>
+                          {current.hint}
+                        </p>
+                        {current.retryPrompt && <p>{current.retryPrompt}</p>}
+                      </div>
                     )}
                     <StudentForm
                       key={current.id + ":" + current.attempts}

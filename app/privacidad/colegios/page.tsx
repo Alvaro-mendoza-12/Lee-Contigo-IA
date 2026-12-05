@@ -39,7 +39,7 @@ export default function SchoolPrivacy() {
       <h2>Qué se guarda y quién puede verlo</h2>
       <p>
         El perfil guarda un alias, la etapa lectora, las actividades y su
-        progreso. El titular del colegio organiza las plazas. Un docente
+        progreso, incluidas las opciones elegidas en las preguntas. El titular del colegio organiza las plazas. Un docente
         autorizado puede ver las lecturas de sus propios grupos. La constancia
         de autorización queda vinculada a la cuenta adulta que la otorgó. Usa un
         apodo y mantén fuera del aula el nombre completo, los documentos, las

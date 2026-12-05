@@ -33,6 +33,7 @@ import {
 import { initializePathway } from "./pathway.mjs";
 import { migrateWeeklyObservations } from "./weekly-reading.mjs";
 import { initializeWorkshopAssignments } from "./workshop-assignments.mjs";
+import { initializeReadingAnswers } from "./reading-answers.mjs";
 import { initializePlanUsage, startPlan } from "./plan-usage.mjs";
 import { createProviderQuota } from "./provider-quota.mjs";
 import { registrationPolicies } from "./registration-policies.mjs";
@@ -91,10 +92,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 13) return;
+    if (marker === appId && version === 14) return;
+    function upgradeReadingAnswers() {
+      initializeReadingAnswers(db);
+      db.exec("PRAGMA user_version = 14");
+    }
+    if (marker === appId && version === 13) return upgradeReadingAnswers();
     function upgradeWorkshopAssignments() {
       initializeWorkshopAssignments(db);
-      db.exec("PRAGMA user_version = 13");
+      upgradeReadingAnswers();
     }
     if (marker === appId && version === 12) return upgradeWorkshopAssignments();
     function upgradeWeeklyObservations() {

@@ -41,6 +41,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE reading_task_answers;
       DROP TABLE workshop_assignments;
       DROP TABLE reading_week_observations;
       CREATE TABLE reading_week_observations (
@@ -66,7 +67,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   openAccounts(migrated).close();
   const latest = new DatabaseSync(migrated);
   try {
-    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 13);
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 14);
     assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
     const rows = () => latest
       .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
@@ -97,6 +98,50 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
     assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
   } finally {
     latest.close();
+  }
+});
+
+test("la migración de v13 conserva los intentos y deja vacías las respuestas anteriores", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-respuestas-v13-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "anterior.sqlite");
+  const migrated = join(dir, "migrada.sqlite");
+  openAccounts(path).close();
+  const previous = new DatabaseSync(path);
+  try {
+    previous.exec(`
+      DROP TABLE reading_task_answers;
+      INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
+      INSERT INTO learning_profiles(id,workspace_id,alias,level) VALUES('p','familia','Ceibo','fluidez');
+      INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at)
+        VALUES('m','familia','Lectura','Hay una flor.','¿Qué hay?','["Una flor","Un árbol","Una nube"]',0,'Relee.','fluidez',1);
+      INSERT INTO learning_tasks(id,profile_id,material_id,attempts,understood,completed_at) VALUES('t','p','m',2,1,20);
+      PRAGMA user_version=13;
+    `);
+  } finally {
+    previous.close();
+  }
+  await copyFile(path, migrated);
+  openAccounts(migrated).close();
+  const current = new DatabaseSync(migrated);
+  try {
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 14);
+    assert.deepEqual({...current.prepare("SELECT attempts,understood,completed_at FROM learning_tasks WHERE id='t'").get()}, {
+      attempts: 2, understood: 1, completed_at: 20,
+    });
+    assert.deepEqual(current.prepare("SELECT * FROM reading_task_answers").all(), []);
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    if (spawnSync(python, ["--version"], { windowsHide: true }).status === 0) {
+      const script = fileURLToPath(new URL("../operaciones/comparar-bases.py", import.meta.url));
+      const check = () => execFileSync(python, [script, path, migrated, "migracion"], {
+        windowsHide: true, stdio: "pipe", timeout: 10000,
+      });
+      assert.doesNotThrow(check);
+      current.exec("INSERT INTO reading_task_answers VALUES ('t',0,2)");
+      assert.throws(check);
+    }
+  } finally {
+    current.close();
   }
 });
 

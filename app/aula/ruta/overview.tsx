@@ -7,6 +7,7 @@ import {
   skillTitle,
   type PathReport,
   type CatalogItem,
+  type ReadingAnswerTrace,
 } from "@/lib/reader-path";
 import {
   modeNames,
@@ -98,6 +99,14 @@ export function PathOverview({
           {skillTitle(signal.skill)} · {modeNames[signal.mode]}
         </p>
         <p>{basis}</p>
+        {signal.repeatedChoice && (
+          <p>
+            <strong>
+              Lo que se repitió en {signal.repeatedChoice.count} lecturas.
+            </strong>{" "}
+            {signal.repeatedChoice.finding}
+          </p>
+        )}
         {next ? (
           <>
             <h3>{next.title}</h3>
@@ -118,7 +127,7 @@ export function PathOverview({
           <div>
             <dt>Qué hacer juntos</dt>
             <dd>
-              {teaching.cue} {support}
+              {signal.repeatedChoice?.cue ?? teaching.cue} {support}
             </dd>
           </div>
           <div>
@@ -160,6 +169,13 @@ export function PathOverview({
                           {day} · {outcome(result)}
                         </span>
                         <span>{item.question}</span>
+                        {result.answers ? (
+                          <AnswerLines trace={result.answers} />
+                        ) : (
+                          <span>
+                            Este resultado tiene registro de intentos.
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ol>
@@ -219,6 +235,13 @@ export function PathOverview({
                     </small>
                   </div>
                   <span>{outcome(row)}</span>
+                  {row.answers && (
+                    <details className={`${styles.preview} ${styles.answers}`}>
+                      <summary>Revisar respuestas</summary>
+                      <p>{row.answers.question}</p>
+                      <AnswerLines trace={row.answers} />
+                    </details>
+                  )}
                 </li>
               ))}
             </ul>
@@ -230,6 +253,34 @@ export function PathOverview({
           </p>
         )}
       </section>
+    </>
+  );
+}
+
+function AnswerLines({ trace }: { trace: ReadingAnswerTrace }) {
+  return (
+    <>
+      <dl className={styles.answerLines}>
+        <div>
+          <dt>Primer intento</dt>
+          <dd>{trace.first ?? "Opción sin registro"}</dd>
+        </div>
+        {trace.retry && (
+          <div>
+            <dt>Después de la pista</dt>
+            <dd>{trace.retry}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Respuesta esperada</dt>
+          <dd>{trace.expected}</dd>
+        </div>
+      </dl>
+      {trace.coach && (
+        <p>
+          <b>Para conversar.</b> {trace.coach}
+        </p>
+      )}
     </>
   );
 }

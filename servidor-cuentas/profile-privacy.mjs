@@ -1,4 +1,5 @@
 import { workshopAssignments } from "./workshop-assignments.mjs";
+import { answerFields, answerJoins, readingAnswerRecord } from "./reading-answers.mjs";
 
 // Existing profiles require an explicit review by the workspace owner.
 export function initializeProfilePrivacy(db) {
@@ -37,13 +38,18 @@ export function exportProfile(db, profile, workspaceId) {
     activities: db
       .prepare(
         `
-      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS catalogActivity
+      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS key,${answerFields}
       FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
       LEFT JOIN reading_path_materials c ON c.material_id=m.id
+      ${answerJoins}
       WHERE t.profile_id=? AND m.workspace_id=? ORDER BY t.rowid
     `,
       )
-      .all(profileId, workspaceId),
+      .all(profileId, workspaceId).map((row) => ({
+        title: row.title, level: row.level, attempts: row.attempts, understood: row.understood,
+        completedAt: row.completedAt, catalogActivity: row.key,
+        answers: readingAnswerRecord(row),
+      })),
     goals: db
       .prepare(
         "SELECT week_id AS week,target FROM reading_week_targets WHERE profile_id=? ORDER BY week_id",

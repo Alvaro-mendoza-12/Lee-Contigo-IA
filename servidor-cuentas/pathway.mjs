@@ -2,6 +2,7 @@ import { IdentityError } from "./store.mjs";
 import { readingWeek, initializeObservedMinutes } from "./weekly-reading.mjs";
 import { interests, stageSkills } from "./pathway-catalog.mjs";
 import { evidenceWindow } from "./pathway-evidence.mjs";
+import { answerFields, answerJoins, readingAnswerRecord } from "./reading-answers.mjs";
 
 export function initializePathway(db) {
   initializeObservedMinutes(db);
@@ -25,24 +26,33 @@ export function initializePathway(db) {
 export function pathwayReport(db, profile, workspaceId, now, editable) {
   const { id: weekId } = readingWeek(now);
   const base = `FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
-    LEFT JOIN reading_path_materials c ON c.material_id=m.id
-    WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL`;
+    LEFT JOIN reading_path_materials c ON c.material_id=m.id`;
+  const scope = "WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL";
+  const responses = (row) => ({
+    key: row.key,
+    completedAt: row.completedAt,
+    attempts: row.attempts,
+    understood: row.understood,
+    answers: readingAnswerRecord(row),
+  });
   const history = db
     .prepare(
-      `SELECT t.id,c.activity_key AS key,m.title,t.completed_at AS completedAt,t.attempts,t.understood ${base}
+      `SELECT t.id,c.activity_key AS key,m.title,t.completed_at AS completedAt,t.attempts,t.understood,${answerFields} ${base} ${answerJoins} ${scope}
     ORDER BY t.completed_at IS NULL DESC,t.completed_at DESC,t.rowid DESC LIMIT 20`,
     )
-    .all(profile.id, workspaceId);
+    .all(profile.id, workspaceId)
+    .map((row) => ({ id: row.id, title: row.title, ...responses(row) }));
   // Pending items never displace recent completed evidence that informs the next reading.
   const evidence = db
     .prepare(
-      `SELECT c.activity_key AS key,t.completed_at AS completedAt,t.attempts,t.understood ${base}
+      `SELECT c.activity_key AS key,t.completed_at AS completedAt,t.attempts,t.understood,${answerFields} ${base} ${answerJoins} ${scope}
     AND c.activity_key IS NOT NULL AND t.completed_at BETWEEN ? AND ? ORDER BY t.completed_at DESC,t.rowid DESC`,
     )
-    .all(profile.id, workspaceId, now - evidenceWindow, now);
+    .all(profile.id, workspaceId, now - evidenceWindow, now)
+    .map(responses);
   const assigned = db
     .prepare(
-      `SELECT DISTINCT c.activity_key AS key ${base} AND c.activity_key IS NOT NULL`,
+      `SELECT DISTINCT c.activity_key AS key ${base} ${scope} AND c.activity_key IS NOT NULL`,
     )
     .all(profile.id, workspaceId)
     .map((row) => row.key);

@@ -15,6 +15,7 @@ import {
 } from "./parent-consent.mjs";
 import { initializeSchoolConsent } from "./school-consent.mjs";
 import { groupPathway } from "./group-pathway.mjs";
+import { initializeReadingAnswers, readingFeedback } from "./reading-answers.mjs";
 import {
   assignWorkshop,
   initializeWorkshopAssignments,
@@ -77,6 +78,7 @@ export function initializeLearning(db) {
   initializeSchoolConsent(db);
   initializePathway(db);
   initializeWorkshopAssignments(db);
+  initializeReadingAnswers(db);
 }
 
 function fail(status, key) {
@@ -537,6 +539,9 @@ export function createLearning(
         ).run(ws, id);
         db.prepare(
           "DELETE FROM reading_path_materials WHERE material_id=?",
+        ).run(id);
+        db.prepare(
+          "DELETE FROM reading_task_answers WHERE task_id IN (SELECT id FROM learning_tasks WHERE material_id=?)",
         ).run(id);
         db.prepare(
           "DELETE FROM learning_tasks WHERE material_id=? AND completed_at IS NULL",
@@ -1006,6 +1011,9 @@ export function createLearning(
         if (task.completed_at === null && task.attempts === input.revision) {
           const right = input.choice === task.correct;
           db.prepare(
+            "INSERT INTO reading_task_answers(task_id,revision,choice) VALUES(?,?,?)",
+          ).run(task.id, input.revision, input.choice);
+          db.prepare(
             "UPDATE learning_tasks SET attempts=attempts+1,understood=?,completed_at=? WHERE id=?",
           ).run(
             Number(right),
@@ -1064,11 +1072,36 @@ export function createLearning(
         selected &&
         db
           .prepare(
-            `SELECT m.passage,m.question,m.choices,
-        CASE WHEN t.attempts>0 THEN m.hint END AS hint FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
+            `SELECT m.passage,m.question,m.choices,c.activity_key AS key,first_answer.choice AS firstChoice,
+        CASE WHEN t.attempts>0 THEN m.hint END AS hint,
+        CASE WHEN t.completed_at IS NOT NULL AND c.activity_key IS NOT NULL THEN m.correct END AS reviewChoice
+        FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
+        LEFT JOIN reading_path_materials c ON c.material_id=m.id
+        LEFT JOIN reading_task_answers first_answer ON first_answer.task_id=t.id AND first_answer.revision=0
         WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL`,
           )
           .get(selected.id, profile.id, profile.workspace_id);
+      let activity = null;
+      if (detail) {
+        const { passage, question, hint, key, firstChoice, reviewChoice } = detail;
+        const choices = JSON.parse(detail.choices);
+        const feedback = readingFeedback(key);
+        activity = {
+          ...selected,
+          passage,
+          question,
+          hint,
+          choices,
+          guide: childGuide(key),
+          retryPrompt: selected.completedAt === null && hint && firstChoice != null
+            ? feedback?.prompts[firstChoice] ?? null
+            : null,
+          review: reviewChoice === null ? null : {
+            expected: choices[reviewChoice],
+            explanation: feedback?.explanation ?? hint,
+          },
+        };
+      }
       return {
         alias: profile.alias,
         level: profile.level,
@@ -1077,28 +1110,15 @@ export function createLearning(
         workshopAssignments: workshops,
         tasks,
         revision,
-        activity: detail
-          ? {
-              ...selected,
-              ...detail,
-              choices: JSON.parse(detail.choices),
-              guide: childGuide(db, selected.id, profile.id),
-            }
-          : null,
+        activity,
       };
     });
   }
   return { adult, student };
 }
 
-function childGuide(db, taskId, profileId) {
-  const row = db
-    .prepare(
-      `SELECT c.activity_key AS key FROM reading_path_materials c
-    JOIN learning_tasks t ON t.material_id=c.material_id WHERE t.id=? AND t.profile_id=?`,
-    )
-    .get(taskId, profileId);
-  const entry = row && pathwayCatalog.find((item) => item.key === row.key);
+function childGuide(key) {
+  const entry = pathwayCatalog.find((item) => item.key === key);
   return entry
     ? {
         skill: skillNames[entry.skill],

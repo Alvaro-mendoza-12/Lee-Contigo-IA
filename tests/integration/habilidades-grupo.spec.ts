@@ -23,6 +23,10 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
   await addReader(page, "Nube ejemplo", "fluidez");
   await addReader(page, "Pino ejemplo", "inicial");
   const code = await getEntry(page, "Nube ejemplo");
+  const route = await page
+    .getByRole("link", { name: "Ruta individual y próxima lectura" })
+    .getAttribute("href");
+  expect(route).toBeTruthy();
   const group = page.getByRole("link", { name: "Ver habilidades de Bosque" });
   await group.click();
   await expect(
@@ -81,8 +85,15 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       ).toBeVisible();
       await answer(child, wrong);
       await expect(child.getByText(/Una pista para ti/)).toBeVisible();
+      await expect(
+        child.getByRole("heading", { name: "Volvamos al texto" }),
+      ).toHaveCount(0);
       await answer(child, correct);
       await expect(child.getByText("¡Lo descubriste!")).toBeVisible();
+      const review = child.getByRole("complementary", {
+        name: "Volvamos al texto",
+      });
+      await expect(review.getByText(correct, { exact: true })).toBeVisible();
     }
     await page.reload();
     await expect(
@@ -123,6 +134,27 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
       .analyze();
     expect(violations.map(({ id }) => id)).toEqual([]);
+    await page.goto(route!);
+    await expect(
+      page.getByText("Lo que se repitió en 2 lecturas."),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Tapen la palabra y lean lo que hay alrededor/),
+    ).toBeVisible();
+    const history = page.locator("section").filter({
+      has: page.getByRole("heading", { name: "Historial del lector" }),
+    });
+    const row = history
+      .getByRole("listitem")
+      .filter({ hasText: "El dibujo debajo del papel" });
+    await row.getByText("Revisar respuestas", { exact: true }).click();
+    await expect(
+      row.getByText("El color de la tiza", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      row.getByText("Después de la pista", { exact: true }),
+    ).toBeVisible();
+    await expect(row.getByText(/¿Cuáles se veían en el papel\?/)).toBeVisible();
   } finally {
     await learner.close();
   }

@@ -152,6 +152,16 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
     await expect(
       next.getByText(/Resolvió al primer intento las dos últimas/),
     ).toBeVisible();
+    const recorded = history
+      .getByRole("listitem")
+      .filter({ hasText: "La huella de la hoja" });
+    await recorded.getByText("Revisar respuestas", { exact: true }).click();
+    await expect(
+      recorded
+        .locator("dl div")
+        .filter({ hasText: "Primer intento" })
+        .locator("dd"),
+    ).toHaveText("Una huella que queda en el papel");
     // No external provider is enabled in this suite. The failure keeps the editorial collection available.
     await page
       .getByText("Preparar un borrador de actividad con IA", { exact: true })

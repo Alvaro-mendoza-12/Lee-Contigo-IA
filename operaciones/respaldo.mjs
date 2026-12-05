@@ -44,6 +44,7 @@ export function verifyDatabase(file) {
     if (version >= 11) required.push("school_consent_approvals", "school_consent_codes", "school_consents");
     if (version >= 12) required.push("reading_week_observations");
     if (version >= 13) required.push("workshop_assignments");
+    if (version >= 14) required.push("reading_task_answers");
     if (
       db.prepare("PRAGMA application_id").get().application_id !==
         applicationId ||

@@ -189,3 +189,22 @@
   display: block;
   margin-top: 0.18rem;
 }
+
+.answers {
+  flex-basis: 100%;
+}
+
+.answerLines {
+  display: grid;
+  gap: 0.42rem;
+  padding-inline-start: 0.65rem;
+  border-inline-start: 0.18rem solid var(--line);
+}
+
+.answerLines dt {
+  font-weight: 700;
+}
+
+.answerLines dd {
+  margin: 0;
+}

@@ -132,6 +132,8 @@ export type ChildWork = {
         question: string;
         choices: string[];
         hint: string | null;
+        retryPrompt?: string | null;
+        review?: { expected: string; explanation: string | null } | null;
       })
     | null;
 };

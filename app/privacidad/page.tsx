@@ -112,6 +112,8 @@ export default function Privacy() {
           <p>
             El aula recuerda los grupos, niveles, materiales, actividades
             asignadas y resultados de comprensión en el servidor de LeeContigo.
+            En las preguntas de opción múltiple guarda las opciones elegidas
+            para que el adulto autorizado pueda orientar la próxima práctica.
             El adulto puede guardar una meta semanal de actividades y
             observaciones sobre tres habilidades. Los adultos autorizados del
             espacio pueden consultarlos. Comparte el código de lector únicamente

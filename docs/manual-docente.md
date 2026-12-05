@@ -18,6 +18,8 @@ Desde **Ver progreso**, genera un código para cada lector y entrégalo individu
 
 El resumen del grupo muestra cuántas actividades se han terminado. En el perfil puedes distinguir entre la respuesta al primer intento, la que llegó tras una pista y la actividad que conviene releer. En **Plan y avance semanal** registra por separado una observación, como si la persona pudo explicar una palabra con sus propias palabras. Descarga el CSV del perfil o el resumen de tus lectores cuando necesites comentar una práctica con el titular.
 
+En **Ruta individual → Historial del lector → Revisar respuestas**, la pregunta está junto a las opciones que el lector eligió, la opción esperada y, en lecturas seleccionadas, una pregunta para conversar. Los resultados anteriores a este registro conservan su número de intentos. Cuando haya dos lecturas de una habilidad, escucha cómo el lector justifica su elección en un texto distinto antes de ajustar la práctica.
+
 ### Observar escritura, ortografía y resolución de problemas
 
 En **Plan y avance semanal**, abre **Asignar una práctica del taller**. Elige el texto y asígnalo a este lector o al grupo. El enlace aparecerá en **Mis lecturas**. En **Prácticas del taller** puedes ver quién marcó la actividad como terminada y consultar el resumen del grupo por texto. Si se incorpora alguien al grupo, vuelve a asignarla. LeeContigo mantiene el avance registrado y cuenta solo las asignaciones nuevas en el límite semanal.

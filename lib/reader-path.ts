@@ -20,6 +20,15 @@ export type Evidence = {
   completedAt: number | null;
   attempts: number;
   understood: number;
+  answers?: ReadingAnswerTrace | null;
+};
+export type ReadingAnswerTrace = {
+  question: string;
+  first: string | null;
+  retry: string | null;
+  expected: string;
+  coach: string | null;
+  focus?: keyof typeof practicePatterns | null;
 };
 export type PathReport = {
   alias: string;
@@ -105,6 +114,28 @@ export const outcome = (row: Evidence) =>
 
 type RecentAnswer = { item: CatalogItem; result: Evidence; day: string };
 
+const practicePatterns = {
+  elemento_cercano: {
+    finding:
+      "Eligió un elemento cercano en el texto cuando la pregunta pedía explicar qué significaba una palabra.",
+    cue: "Tapen la palabra y lean lo que hay alrededor. Prueben dos palabras en ese lugar y expliquen cuál conserva el sentido.",
+  },
+  detalle_aislado: {
+    finding:
+      "Eligió un detalle del texto cuando la pregunta pedía una idea que reuniera varios datos.",
+    cue: "Elijan dos detalles y pregúntense qué tienen en común. Usen esa relación para escribir un título nuevo.",
+  },
+};
+
+function repeatedChoice(recent: RecentAnswer[]) {
+  const focus = recent[0]?.result.answers?.focus;
+  if (!focus || !Object.hasOwn(practicePatterns, focus)) return null;
+  const count = recent.filter(
+    ({ result }) => result.answers?.focus === focus,
+  ).length;
+  return count >= 2 ? { ...practicePatterns[focus], count } : null;
+}
+
 function followUp(recent: RecentAnswer[]) {
   const latest = recent[0];
   if (!latest) return null;
@@ -149,6 +180,7 @@ export function individualPath(report: PathReport) {
       review,
       mode,
       followUp: followUp(recent),
+      repeatedChoice: repeatedChoice(recent),
     };
   };
   const signals = skills.map((skill) => assessed(skill as PathSkill));

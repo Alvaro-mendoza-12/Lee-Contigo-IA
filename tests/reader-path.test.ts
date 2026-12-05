@@ -117,6 +117,8 @@ function school(t: TestContext) {
         guide: { word: string };
         correct?: number;
         passage: string;
+        retryPrompt: string | null;
+        review: { expected: string; explanation: string | null } | null;
       };
     };
   const token = student(run("entry").code, "enter").studentToken;
@@ -136,6 +138,38 @@ function school(t: TestContext) {
     },
   };
 }
+test("la ruta registra opciones reales sin duplicarlas ni adelantar la respuesta esperada", (t) => {
+  const { db, run, report, assign, student, token, profile2 } = school(t);
+  const { materialId } = assign("tinta-grabado");
+  const task = () => student(token, "student-work").activity;
+  const taskId = task().id;
+  assert.equal(task().review, null);
+  assert.equal(task().retryPrompt, null);
+  assert.equal(report().history[0].answers, null);
+  student(token, "submit", { taskId, revision: 0, choice: 1 });
+  student(token, "submit", { taskId, revision: 0, choice: 0 });
+  assert.equal(task().review, null);
+  assert.match(task().retryPrompt!, /lo que sintió Ada/);
+  assert.equal(report().history[0].answers?.first, "Una sorpresa que siente Ada");
+  assert.equal(report().history[0].answers?.retry, null);
+  student(token, "submit", { taskId, revision: 1, choice: 0 });
+  student(token, "submit", { taskId, revision: 1, choice: 2 });
+  assert.match(task().review!.explanation!, /Esa huella es la impresión/);
+  assert.equal(task().review!.expected, "Una huella que queda en el papel");
+  assert.equal(report().evidence[0].answers?.retry, task().review!.expected);
+  assert.equal(report().evidence[0].answers?.first, "Una sorpresa que siente Ada");
+  assert.equal(individualPath(report()).signal.repeatedChoice, null);
+  const peer = student(run("entry", { profileId: profile2 }).code, "enter").studentToken;
+  assert.throws(() => student(peer, "student-work", { taskId }), { status: 404 });
+  assert.throws(() => run("path-report", {}, "other"), { status: 403 });
+  db.exec("INSERT INTO workspace_members VALUES('club','other','teacher')");
+  assert.throws(() => run("path-report", {}, "other"), { status: 404 });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM reading_task_answers WHERE task_id=?").get(taskId)?.n, 2);
+  run("withdraw-material", { materialId, confirm: true }, "owner");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM reading_task_answers WHERE task_id=?").get(taskId)?.n, 0);
+  assert.equal(db.prepare("SELECT understood FROM learning_tasks WHERE id=?").get(taskId)?.understood, 1);
+});
+
 test("el resumen de grupo cuenta lectores por habilidad y permite asignar solo a su etapa", (t) => {
   const { db, groupId, profileId, profile2, call, assign, token, student, advance } = school(t);
   const report = () => call("teacher", "group-path-report", { groupId }) as unknown as GroupReadingReport;
