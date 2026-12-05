@@ -553,7 +553,7 @@ test("la llegada simultánea de docentes admite una ráfaga normal y se recupera
 });
 
 test("un aula de 25 lectores abre lecturas, reintenta respuestas y conserva el informe", async (t) => {
-  const { store, register, request } = await identityHarness(t);
+  const { store, filename, register, request } = await identityHarness(t);
   const { sessionToken } = await register("direccion@example.invalid");
   const { workspaceId } = await store.execute("workspace", {
     sessionToken,
@@ -634,15 +634,45 @@ test("un aula de 25 lectores abre lecturas, reintenta respuestas y conserva el i
   const work = await Promise.all(
     tokens.map((token) => student(token, "student-work")),
   );
-  await Promise.all(
-    work.flatMap(({ body }, i) => {
+  const answerPayload = (i: number) => ({
+    operation: "submit",
+    studentToken: tokens[i],
+    input: { taskId: work[i].body.activity.id, choice: 0, revision: 0 },
+  });
+  const database = new DatabaseSync(filename);
+  try {
+    database.exec(
+      "CREATE TABLE qa_blocked_save(task_id TEXT); CREATE TRIGGER qa_reject_save BEFORE INSERT ON reading_task_answers WHEN NEW.task_id IN (SELECT task_id FROM qa_blocked_save) BEGIN SELECT RAISE(ABORT, 'QA'); END;",
+    );
+    database
+      .prepare("INSERT INTO qa_blocked_save VALUES (?)")
+      .run(work[1].body.activity.id);
+    assert.throws(
+      () => store.saveStudentWork([answerPayload(0), answerPayload(1)]),
+      /QA/,
+    );
+    assert.equal(
+      (await student(tokens[0], "student-work")).body.activity.attempts,
+      0,
+    );
+  } finally {
+    database.exec(
+      "DROP TRIGGER IF EXISTS qa_reject_save; DROP TABLE IF EXISTS qa_blocked_save;",
+    );
+    database.close();
+  }
+
+  const [denied] = await Promise.all([
+    request("learning", { ...answerPayload(1), studentToken: tokens[0] }),
+    ...work.flatMap(({ body }, i) => {
       const attempt = { taskId: body.activity.id, choice: 0, revision: 0 };
       return [
         student(tokens[i], "submit", attempt),
         student(tokens[i], "submit", attempt),
       ];
     }),
-  );
+  ]);
+  assert.equal(denied.status, 404);
   for (const { id } of profiles) {
     const { tasks } = await adult("report", { profileId: id });
     assert.equal(tasks.length, 1);

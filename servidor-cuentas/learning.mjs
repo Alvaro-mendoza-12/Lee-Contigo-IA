@@ -132,13 +132,15 @@ const studentReadOperations = new Set(["student-session", "student-work", "works
 
 function atomic(db, action, readOnly = false) {
   // WAL can give readers a committed snapshot while another connection writes.
-  db.exec(readOnly ? "BEGIN" : "BEGIN IMMEDIATE");
+  const nested = db.isTransaction;
+  db.exec(nested ? "SAVEPOINT learning_action" : readOnly ? "BEGIN" : "BEGIN IMMEDIATE");
   try {
     const result = action();
-    db.exec("COMMIT");
+    db.exec(nested ? "RELEASE learning_action" : "COMMIT");
     return result;
   } catch (error) {
-    if (db.isTransaction) db.exec("ROLLBACK");
+    if (db.isTransaction)
+      db.exec(nested ? "ROLLBACK TO learning_action; RELEASE learning_action" : "ROLLBACK");
     throw error;
   }
 }

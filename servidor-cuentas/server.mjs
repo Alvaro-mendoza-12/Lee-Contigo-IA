@@ -1,9 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
-import { IdentityError, openAccounts } from "./store.mjs";
+import { IdentityError, isStudentWorkSave, openAccounts } from "./store.mjs";
 import { accountMailer } from "./mail.mjs";
 
 const maxBody = 4096;
+const studentSaveBatchSize = 24;
+const studentSaveWindowMs = 8;
 const hashHeader = (value) => createHash("sha256").update(value).digest();
 
 function send(res, status, data) {
@@ -45,6 +47,34 @@ export function identityServer(accounts, secret) {
       "Se requiere un secreto de servicio dedicado de 64 caracteres hexadecimales.",
     );
   const expected = hashHeader("Bearer " + secret);
+  let pendingStudentWork = [];
+  let saveTimer;
+
+  function savePendingWork() {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    const batch = pendingStudentWork;
+    pendingStudentWork = [];
+    try {
+      // Resolve responses after the SQLite transaction has committed the batch.
+      const results = accounts.saveStudentWork(batch.map(({ body }) => body));
+      for (const [index, { value, error }] of results.entries()) {
+        if (error) batch[index].reject(error);
+        else batch[index].resolve(value);
+      }
+    } catch (error) {
+      for (const operation of batch) operation.reject(error);
+    }
+  }
+
+  function saveStudentWork(body) {
+    return new Promise((resolve, reject) => {
+      pendingStudentWork.push({ body, resolve, reject });
+      if (pendingStudentWork.length >= studentSaveBatchSize) savePendingWork();
+      else saveTimer ??= setTimeout(savePendingWork, studentSaveWindowMs);
+    });
+  }
+
   const server = createServer(
     {
       maxHeaderSize: 8192,
@@ -73,10 +103,11 @@ export function identityServer(accounts, secret) {
           res.setHeader("Allow", "POST");
           throw new IdentityError(405, "invalid_input");
         }
-        const data = await accounts.execute(
-          route[1],
-          await readBody(req, route[1] === "learning" ? 65536 : maxBody),
-        );
+        const action = route[1];
+        const body = await readBody(req, action === "learning" ? 65536 : maxBody);
+        const data = await (isStudentWorkSave(action, body)
+          ? saveStudentWork(body)
+          : accounts.execute(action, body));
         send(res, data ? 200 : 204, data);
       } catch (error) {
         if (!req.complete) {

@@ -91,6 +91,18 @@ function transaction(db, work) {
   }
 }
 
+function validateOperation(body, authField) {
+  if (
+    typeof body.operation !== "string" ||
+    Object.keys(body).some((key) => ![authField, "operation", "input"].includes(key))
+  )
+    throw new IdentityError(400, "invalid_input");
+}
+
+export function isStudentWorkSave(action, body) {
+  return action === "learning" && (body?.operation === "submit" || body?.operation === "workshop-complete");
+}
+
 function initialize(db) {
   db.exec("PRAGMA busy_timeout=3000; PRAGMA foreign_keys=ON");
   transaction(db, () => {
@@ -671,13 +683,7 @@ export function openAccounts(
       const child =
         action === "learning" && studentOps.includes(body.operation);
       const authField = child ? "studentToken" : "sessionToken";
-      if (
-        Object.keys(body).some(
-          (k) => ![authField, "operation", "input"].includes(k),
-        ) ||
-        typeof body.operation !== "string"
-      )
-        throw new IdentityError(400, "invalid_input");
+      validateOperation(body, authField);
       if (child)
         return learning.student(body.studentToken, body.operation, body.input);
       if (action === "workspace" && body.operation === "reserve-provider") {
@@ -962,6 +968,18 @@ export function openAccounts(
   }
   return {
     execute,
+    saveStudentWork(batch) {
+      return transaction(db, () => batch.map((body) => {
+        try {
+          if (!isStudentWorkSave("learning", body)) throw new IdentityError(400, "invalid_input");
+          validateOperation(body, "studentToken");
+          return { value: learning.student(body.studentToken, body.operation, body.input) };
+        } catch (error) {
+          if (!(error instanceof IdentityError)) throw error;
+          return { error };
+        }
+      }));
+    },
     issue: (purpose, address) => issue(purpose, address),
     erase,
     correctEmail,
