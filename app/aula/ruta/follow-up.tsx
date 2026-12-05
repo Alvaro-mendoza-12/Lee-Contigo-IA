@@ -29,8 +29,8 @@ export function FollowUpComparisons({
       <h2 id="lecturas-seguimiento">Lecturas de seguimiento</h2>
       <p>
         Pide al lector que señale qué parte del texto apoya su respuesta y que
-        explique por qué. Haz la misma pregunta en ambas lecturas antes de
-        mostrarle la explicación de la actividad.
+        explique por qué. Haz la misma pregunta en ambas lecturas. Pueden usar
+        «Volvamos al texto» y abrir el ejemplo después de conversar.
       </p>
       <ul className={styles.followUps}>
         {rows.map((row) => {

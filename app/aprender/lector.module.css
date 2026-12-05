@@ -183,6 +183,79 @@
   padding-top: 0.6rem;
   font-weight: 750;
 }
+.evidencePicker ul {
+  display: grid;
+  gap: 0.45rem;
+  margin-block: 0.65rem;
+  padding: 0;
+  list-style: none;
+}
+.evidencePicker button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  justify-content: space-between;
+  align-items: start;
+  gap: 0.4rem;
+  padding: 0.4rem 0.7rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+  border: 1px solid #8ca99a;
+  border-radius: 0.6rem;
+  background: var(--white);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.evidencePicker button[aria-pressed="true"] {
+  background: var(--mint);
+  border-color: var(--forest-dark);
+}
+.evidencePicker button[aria-disabled="true"] {
+  cursor: default;
+}
+.evidencePicker button svg {
+  flex: none;
+  margin-top: 0.35rem;
+}
+.evidenceCount {
+  font-size: 0.95rem;
+}
+.evidenceLink {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-weight: 750;
+  text-decoration: underline;
+}
+.markedEvidence {
+  margin: 0.75rem 0 0;
+  padding: 0.4rem 0.65rem;
+  overflow-wrap: anywhere;
+  border-inline-start: 3px solid var(--forest-dark);
+  background: var(--white);
+}
+.evidenceDraft {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 45ch;
+  font-weight: 750;
+}
+.evidenceDraft textarea {
+  padding: 0.65rem;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #8ca99a;
+  border-radius: 0.6rem;
+  background: var(--white);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+.evidenceDraft textarea:focus-visible {
+  outline: 2px solid var(--forest-dark);
+  outline-offset: 2px;
+}
 .workshop {
   display: grid;
   gap: 0.65rem;

@@ -131,6 +131,12 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     }
     await child.reload();
     await expect(upcoming).toHaveCount(0);
+    await child
+      .getByRole("link", {
+        name: "Leer «El dibujo debajo del papel»",
+        exact: true,
+      })
+      .click();
     await expect(
       child.getByRole("heading", {
         name: "El dibujo debajo del papel",

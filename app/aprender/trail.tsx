@@ -153,7 +153,7 @@ export function ReaderTrail({
                   encodeURIComponent(next.id) +
                   "#titulo-actividad"
                 }
-                aria-label="Continuar con mi próxima lectura"
+                aria-label={"Leer mi próxima lectura, " + next.title}
               >
                 Leer <ArrowRight aria-hidden="true" />
               </Link>

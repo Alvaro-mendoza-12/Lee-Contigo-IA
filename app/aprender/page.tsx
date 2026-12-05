@@ -14,6 +14,7 @@ import { stages, type ChildWork } from "@/lib/learning";
 import { workshopLesson } from "@/lib/literacy-workshop";
 import { contextWords, isContextWordKey } from "@/lib/context-words";
 import { readingDate } from "@/lib/reader-path";
+import { skillNames } from "@/servidor-cuentas/pathway-catalog.mjs";
 import styles from "../aula/learning.module.css";
 export const metadata = {
   title: "Mis lecturas",
@@ -32,6 +33,9 @@ export default async function LearningRoom({
   );
   const work: ChildWork | null = response.ok ? await response.json() : null;
   const current = work?.activity;
+  const nextReading = current?.completedAt
+    ? work?.tasks.find((task) => task.completedAt === null)
+    : undefined;
   const wordKey = current?.reviewedEditorialKey;
   const unavailable = response.status === 403 || response.status >= 500;
   const missingActivity = response.status === 404;
@@ -186,36 +190,33 @@ export default async function LearningRoom({
                     {current.guide.genre} · {current.guide.skill}
                   </p>
                 )}
-                <ReadingTools key={current.id} text={current.passage} />
+                {current.completedAt && (
+                  <div role="status" className={styles.notice}>
+                    <strong>
+                      {current.understood
+                        ? "¡Lo descubriste!"
+                        : "Lectura terminada"}
+                    </strong>
+                  </div>
+                )}
+                <ReadingTools
+                  key={current.id}
+                  text={current.passage}
+                  review={
+                    current.completedAt
+                      ? {
+                          question: current.question,
+                          kind:
+                            current.guide?.skill === skillNames.sonidos
+                              ? "sounds"
+                              : "sentences",
+                          example: current.review,
+                        }
+                      : undefined
+                  }
+                />
                 {current.completedAt ? (
                   <>
-                    <div role="status" className={styles.notice}>
-                      <strong>
-                        {current.understood
-                          ? "¡Lo descubriste!"
-                          : "Lectura terminada"}
-                      </strong>
-                      <p>
-                        {current.understood
-                          ? "Cuenta en voz alta qué parte del texto te ayudó."
-                          : "Puedes volver a leerlo con tu acompañante y contarle qué parte te hizo pensar."}
-                      </p>
-                    </div>
-                    {current.review && (
-                      <aside
-                        className={readerStyles.extension}
-                        aria-labelledby="razon-lectura"
-                      >
-                        <h3 id="razon-lectura">Volvamos al texto</h3>
-                        <p>{current.question}</p>
-                        <p>
-                          <strong>{current.review.expected}</strong>
-                        </p>
-                        {current.review.explanation && (
-                          <p>{current.review.explanation}</p>
-                        )}
-                      </aside>
-                    )}
                     {current.guide && (
                       <aside className={readerStyles.extension}>
                         <h3>Ahora te toca crear</h3>
@@ -241,6 +242,18 @@ export default async function LearningRoom({
                           </Link>
                         )}
                       </aside>
+                    )}
+                    {nextReading && (
+                      <Link
+                        className="button button-outline"
+                        href={
+                          "/aprender?" +
+                          new URLSearchParams({ actividad: nextReading.id }) +
+                          "#titulo-actividad"
+                        }
+                      >
+                        Leer «{nextReading.title}»
+                      </Link>
                     )}
                   </>
                 ) : (

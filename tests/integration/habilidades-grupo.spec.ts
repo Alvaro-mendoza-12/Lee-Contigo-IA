@@ -54,7 +54,7 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
     await vocab
       .getByText("Elegir ejercicio de vocabulario en contexto", { exact: true })
       .click();
-    for (const [title, wrong, correct] of [
+    const readings = [
       [
         "La huella de la hoja",
         "Una hoja que crece de nuevo",
@@ -65,7 +65,8 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
         "El color de la tiza",
         "Las partes que sobresalen",
       ],
-    ]) {
+    ];
+    for (const [title] of readings) {
       const preview = vocab
         .locator("details")
         .filter({ has: page.getByText(`Revisar «${title}»`, { exact: true }) })
@@ -81,7 +82,18 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       await expect(preview.getByRole("status")).toHaveText(
         "Ejercicio asignado a un lector.",
       );
-      await child.reload();
+    }
+    await child.reload();
+    const firstOpened = await child.locator("#titulo-actividad").innerText();
+    const ordered = [...readings].sort(
+      ([first], [second]) =>
+        Number(second === firstOpened) - Number(first === firstOpened),
+    );
+    for (const [index, [title, wrong, correct]] of ordered.entries()) {
+      if (index > 0)
+        await child
+          .getByRole("link", { name: `Leer «${title}»`, exact: true })
+          .click();
       await expect(
         child.getByRole("heading", { name: title, exact: true }),
       ).toBeVisible();
@@ -92,9 +104,66 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       ).toHaveCount(0);
       await answer(child, correct);
       await expect(child.getByText("¡Lo descubriste!")).toBeVisible();
+      await expect(
+        child.getByRole("heading", { name: title, exact: true }),
+      ).toBeVisible();
+      await expect(child).toHaveURL(
+        /\/aprender\?actividad=.*#titulo-actividad$/,
+      );
       const review = child.getByRole("complementary", {
         name: "Volvamos al texto",
       });
+      await expect(review.getByText(correct, { exact: true })).toBeHidden();
+      if (index === 0) {
+        const posts: string[] = [];
+        const watchPost = (request: import("@playwright/test").Request) => {
+          if (request.method() === "POST") posts.push(request.url());
+        };
+        child.on("request", watchPost);
+        await review
+          .getByRole("button", { name: "Marcar una pista en el texto" })
+          .click();
+        const marks = child.getByRole("region", {
+          name: "Elige una o dos frases",
+        });
+        const sentences = marks.getByRole("button");
+        await expect(sentences.first()).toBeFocused();
+        const excerpt = await sentences.first().innerText();
+        await sentences.first().press("Enter");
+        await sentences.nth(1).click();
+        await expect(marks.getByRole("button", { pressed: true })).toHaveCount(
+          2,
+        );
+        await expect(sentences.nth(2)).toBeDisabled();
+        await sentences.nth(1).click();
+        await expect(sentences.nth(2)).toBeEnabled();
+        await marks
+          .getByRole("link", { name: "Ir a explicar mi pista" })
+          .click();
+        await expect(review.getByRole("heading")).toBeFocused();
+        await expect(review.getByLabel("Mis pistas")).toContainText(excerpt);
+        await review.getByText("Escribir mi razón", { exact: true }).click();
+        const draft = review.getByRole("textbox", { name: "Mi explicación" });
+        await draft.fill("La frase me sirve para explicar la idea.");
+        await expect(draft).toHaveValue(
+          "La frase me sirve para explicar la idea.",
+        );
+        expect(posts).toEqual([]);
+        child.off("request", watchPost);
+        await child.reload();
+        await expect(review.getByLabel("Mis pistas")).toHaveCount(0);
+        await review.getByText("Escribir mi razón", { exact: true }).click();
+        await expect(draft).toHaveValue("");
+        expect(
+          await child.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(320);
+        expect(
+          (await new AxeBuilder({ page: child }).analyze()).violations,
+        ).toEqual([]);
+      }
+      await review
+        .getByText("Ver un ejemplo de explicación", { exact: true })
+        .click();
       await expect(review.getByText(correct, { exact: true })).toBeVisible();
     }
     await page.reload();
@@ -205,6 +274,9 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       focus.getByRole("checkbox", { name: /Viento ejemplo/ }),
     ).not.toBeChecked();
     await child.reload();
+    await child
+      .getByRole("link", { name: "Leer «Una línea en la tierra»", exact: true })
+      .click();
     await expect(
       child.getByRole("heading", { name: "Una línea en la tierra" }),
     ).toBeVisible();

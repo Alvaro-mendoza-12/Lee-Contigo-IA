@@ -108,6 +108,10 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
         history.getByText(item.title, { exact: true }),
       ).toBeVisible();
       await child.reload();
+      await child
+        .getByRole("link", { name: new RegExp(item.title) })
+        .first()
+        .click();
       await expect(
         child.getByRole("heading", { name: item.title, exact: true }),
       ).toBeVisible();
@@ -235,6 +239,10 @@ test("la familia ajusta su ruta, supervisa dos asignaciones y observa un desafí
       page.getByText("Lectura asignada.", { exact: true }),
     ).toBeVisible();
     await child.reload();
+    await child
+      .getByRole("link", { name: /La ruta de la fuente/ })
+      .first()
+      .click();
     await expect(
       child.getByRole("heading", { name: "La ruta de la fuente", exact: true }),
     ).toBeVisible();

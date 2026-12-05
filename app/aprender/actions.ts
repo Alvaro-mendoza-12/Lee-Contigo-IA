@@ -1,6 +1,6 @@
 "use server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { adultAuthConfig, validSessionToken } from "@/lib/adult-auth";
 import { currentAdultToken, endAdultSession } from "@/lib/adult-session";
@@ -46,8 +46,9 @@ export async function studentAction(
     redirect("/aprender");
   }
   if (action !== "submit" || !form.has("choice")) return "Elige una respuesta.";
+  const taskId = String(form.get("taskId") ?? "");
   const r = await learnerRequest("submit", {
-    taskId: String(form.get("taskId") ?? ""),
+    taskId,
     choice: Number(form.get("choice")),
     revision: Number(form.get("revision")),
   });
@@ -56,7 +57,12 @@ export async function studentAction(
       ? "Tu turno de lectura terminó. Pide otro código para continuar."
       : "No pudimos guardar tu intento. Vuelve a probar.";
   revalidatePath("/aprender");
-  return "";
+  redirect(
+    "/aprender?" +
+      new URLSearchParams({ actividad: taskId }) +
+      "#titulo-actividad",
+    RedirectType.replace,
+  );
 }
 
 export async function saveStudentAnswer(form: FormData) {

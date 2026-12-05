@@ -1,9 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Volume2, Type } from "lucide-react";
+import { ReadingEvidence, type ReadingReview } from "./reading-evidence";
 import styles from "./lector.module.css";
 
-export function ReadingTools({ text }: { text: string }) {
+export function ReadingTools({
+  text,
+  review,
+}: {
+  text: string;
+  review?: ReadingReview;
+}) {
   const [large, setLarge] = useState(false);
   const [canSpeak, setCanSpeak] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -80,7 +87,11 @@ export function ReadingTools({ text }: { text: string }) {
           a tu ritmo.
         </p>
       )}
-      <p className={large ? styles.large : styles.passage}>{text}</p>
+      {review ? (
+        <ReadingEvidence text={text} large={large} review={review} />
+      ) : (
+        <p className={large ? styles.large : styles.passage}>{text}</p>
+      )}
     </>
   );
 }
