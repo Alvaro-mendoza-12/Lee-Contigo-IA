@@ -6,6 +6,7 @@ import { ArrowRight, Lightbulb, PencilLine } from "lucide-react";
 import type { WorkshopLesson } from "@/lib/literacy-workshop";
 import type { WorkshopAssignment } from "@/lib/learning";
 import { finishWorkshop } from "./actions";
+import { ProblemBoard, ProblemCheck } from "./problem-tools";
 import styles from "./workshop.module.css";
 
 export function Workshop({
@@ -67,7 +68,12 @@ export function Workshop({
         </h2>
         {question ? (
           <>
-            <fieldset className={styles.options} disabled={outcome !== null}>
+            <fieldset
+              id="opciones-taller"
+              tabIndex={-1}
+              className={styles.options}
+              disabled={outcome !== null}
+            >
               <legend>{question.prompt}</legend>
               {question.choices.map((option, index) => (
                 <label key={option}>
@@ -86,6 +92,12 @@ export function Workshop({
               <details className={styles.example}>
                 <summary>Dibujar los datos</summary>
                 <p>{question.representation}</p>
+                {question.problemModel && (
+                  <ProblemBoard model={question.problemModel} />
+                )}
+                <a className={styles.textLink} href="#opciones-taller">
+                  Volver a las opciones
+                </a>
               </details>
             )}
             <div
@@ -117,6 +129,9 @@ export function Workshop({
                     <strong>Explícalo con tus palabras.</strong>{" "}
                     {question.reflection}
                   </p>
+                )}
+                {question.problemModel && (
+                  <ProblemCheck model={question.problemModel} />
                 )}
                 <button type="button" className="button" onClick={advance}>
                   {step + 1 === lesson.questions.length

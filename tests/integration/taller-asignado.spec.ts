@@ -67,6 +67,10 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
   const guide = page.getByRole("region", { name: "Qué observar al acompañar" });
   for (const criterion of Object.values(lesson.criteria))
     await expect(guide.getByText(criterion, { exact: true })).toBeVisible();
+  await guide.getByText("Cómo acompañar la resolución").click();
+  await expect(
+    guide.getByText(/qué quiere averiguar y explique por qué eligió/),
+  ).toBeVisible();
   await guide.getByText("Cómo observar «tubo» y «tuvo»").click();
   await expect(guide.getByText(/dos frases nuevas/)).toBeVisible();
   await guide.getByRole("link", { name: "Volver al plan semanal" }).click();

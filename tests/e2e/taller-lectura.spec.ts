@@ -38,9 +38,59 @@ test("relee una pista, distingue palabras, resuelve y escribe un borrador privad
   await next.click();
   await page.getByText("Dibujar los datos", { exact: true }).click();
   await expect(page.getByText(/Marca los ocho litros/)).toBeVisible();
+  const reserve = page.getByLabel("Brotes nuevos");
+  const first = page.getByLabel("Primera jardinera");
+  const second = page.getByLabel("Segunda jardinera");
+  const drawing = page.locator("details").filter({
+    has: page.locator("summary").filter({ hasText: /^Dibujar los datos$/ }),
+  });
+  const review = drawing.getByRole("button", { name: "Revisar el reparto" });
+  await reserve.selectOption("3");
+  await review.click();
+  await expect(drawing.getByRole("status")).toContainText(
+    "Relee cuánto reservaron",
+  );
+  await reserve.selectOption("2");
+  await expect(first.locator('option[value="7"]')).toHaveAttribute(
+    "disabled",
+    "",
+  );
+  await review.click();
+  await expect(drawing.getByRole("status")).toContainText("Aún quedan fichas");
+  await first.selectOption("2");
+  await second.selectOption("4");
+  await review.click();
+  await expect(drawing.getByRole("status")).toContainText("repartir por igual");
+  await second.selectOption("3");
+  await first.selectOption("3");
+  await review.click();
+  await expect(drawing.getByRole("status")).toContainText(
+    "Tu reparto coincide",
+  );
+  await drawing.getByRole("link", { name: "Volver a las opciones" }).click();
+  await expect(page.locator("#opciones-taller")).toBeFocused();
   await page.getByRole("radio", { name: "Tres litros." }).check();
   await check.click();
   await expect(page.getByText(/Junta lo de las dos jardineras/)).toBeVisible();
+  await page.getByText("Probar la comprobación", { exact: true }).click();
+  const proof = page
+    .locator("details")
+    .filter({ hasText: "Probar la comprobación" });
+  const result = proof.getByRole("textbox", {
+    name: "Resultado de la comprobación",
+  });
+  await result.fill("5");
+  await result.press("Enter");
+  await expect(proof.getByRole("status")).toContainText(
+    "Vuelve a juntar las partes",
+  );
+  await proof.getByRole("button", { name: "Ver cómo se comprueba" }).click();
+  await expect(proof.getByRole("status")).toHaveText("2 + 3 + 3 = 8 litros");
+  await result.fill("8");
+  await result.press("Enter");
+  await expect(proof.getByRole("status")).toContainText(
+    "Tu comprobación coincide",
+  );
   await page.getByRole("button", { name: "Ir a escribir" }).click();
   await expect(
     page.getByRole("heading", { name: "Escribe y revisa" }),

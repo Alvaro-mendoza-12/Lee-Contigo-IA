@@ -1,4 +1,5 @@
 import type { Stage, WorkshopVariant } from "./learning";
+import type { ProblemModel } from "./workshop-problems";
 
 export const workshopCriteria = {
   reading: "Comprensión",
@@ -36,6 +37,7 @@ export type WorkshopQuestion = {
   explanation: string;
   representation?: string;
   reflection?: string;
+  problemModel?: ProblemModel;
 };
 
 export type WorkshopLesson = {
@@ -89,6 +91,12 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
           "Cuatro semillas ya tienen vaso. Quedan dos semillas que necesitan uno.",
         representation:
           "Haz una marca por cada semilla. Rodea las que ya tienen vaso.",
+        problemModel: {
+          kind: "match",
+          total: 6,
+          available: 4,
+          container: "vaso",
+        },
         reflection:
           "Cuenta los vasos que ya tenía Ana y los que hacen falta. ¿Juntos alcanzan para las seis semillas?",
       },
@@ -157,6 +165,17 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
           "Al guardar dos litros quedan seis. Repartir seis por igual entre dos jardineras da tres litros a cada una.",
         representation:
           "Marca los ocho litros. Señala cuáles van a los brotes y dibuja un cuadro para cada jardinera.",
+        problemModel: {
+          kind: "share",
+          total: 8,
+          reserved: 2,
+          unit: "litros",
+          destinations: [
+            "Brotes nuevos",
+            "Primera jardinera",
+            "Segunda jardinera",
+          ],
+        },
         reflection:
           "Junta lo de las dos jardineras y lo que se guardó. ¿Vuelves a tener los ocho litros?",
       },
@@ -232,6 +251,24 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
           "En la nueva medición, 110 es mayor que 80 y la diferencia es de 30 cm.",
         representation:
           "Haz dos columnas con los datos de la nueva medición. Escribe qué banco corresponde a cada número.",
+        problemModel: {
+          kind: "compare",
+          unit: "cm",
+          instruction:
+            "Elige las medidas de los dos bancos tomadas a las doce del mismo día.",
+          measurements: [
+            {
+              place: "Banco del patio",
+              earlier: { context: "El lunes al mediodía", value: 90 },
+              current: { context: "En la nueva prueba", value: 110 },
+            },
+            {
+              place: "Banco del jardín",
+              earlier: { context: "El martes a las cuatro", value: 120 },
+              current: { context: "En la nueva prueba", value: 80 },
+            },
+          ],
+        },
         reflection:
           "Suma la diferencia a la medida más pequeña. ¿Llegas a la más grande? Di en qué unidad mediste.",
       },
@@ -299,6 +336,12 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
           "De las ocho semillas, cinco ya tienen maceta. Quedan tres sin maceta.",
         representation:
           "Haz una marca por cada semilla. Rodea las que ya tienen maceta.",
+        problemModel: {
+          kind: "match",
+          total: 8,
+          available: 5,
+          container: "maceta",
+        },
         reflection:
           "Junta las cinco macetas y las que faltaban. ¿Alcanza para las ocho semillas?",
       },
@@ -367,6 +410,17 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
           "Al guardar dos fundas quedan ocho. Las dos mesas reciben cuatro cada una.",
         representation:
           "Marca las diez fundas. Señala las que van a la entrada y dibuja un cuadro para cada mesa.",
+        problemModel: {
+          kind: "share",
+          total: 10,
+          reserved: 2,
+          unit: "fundas",
+          destinations: [
+            "Carteles de la entrada",
+            "Primera mesa",
+            "Segunda mesa",
+          ],
+        },
         reflection:
           "Junta lo de las dos mesas con las fundas de la entrada. ¿Tienes otra vez las diez fundas?",
       },
@@ -442,6 +496,24 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
           "Nueve minutos son menos que trece. En esta prueba, el camino de la plaza tarda cuatro minutos menos.",
         representation:
           "Haz dos columnas con los tiempos de la nueva prueba. Pon el nombre del camino sobre cada número.",
+        problemModel: {
+          kind: "compare",
+          unit: "minutos",
+          instruction:
+            "Elige los tiempos de la prueba hecha por la misma persona en condiciones parecidas.",
+          measurements: [
+            {
+              place: "Camino del parque",
+              earlier: { context: "Caminó Ivo en seco", value: 12 },
+              current: { context: "En la nueva prueba", value: 13 },
+            },
+            {
+              place: "Camino de la plaza",
+              earlier: { context: "Caminó Elena tras la lluvia", value: 17 },
+              current: { context: "En la nueva prueba", value: 9 },
+            },
+          ],
+        },
         reflection:
           "Suma la diferencia al tiempo más corto. ¿Llegas al más largo? Di en qué unidad mediste.",
       },

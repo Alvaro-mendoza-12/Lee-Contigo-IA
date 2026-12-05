@@ -196,6 +196,17 @@ export default async function WorkshopPage({
                 Pídele que lo intente antes de mostrarle el ejemplo. Registra en
                 el plan semanal cuánto apoyo necesitó en esta práctica.
               </p>
+              <details>
+                <summary className={styles.textLink}>
+                  Cómo acompañar la resolución
+                </summary>
+                <p>
+                  Pídele que diga qué quiere averiguar y explique por qué eligió
+                  esos datos. En «Dibujar los datos» puede mostrar cómo los
+                  organizó. Después, pídele comprobar el resultado con sus
+                  propias palabras antes de consultar el ejemplo.
+                </p>
+              </details>
               {stage === "fluidez" && (
                 <details>
                   <summary className={styles.textLink}>
