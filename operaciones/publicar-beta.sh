@@ -53,6 +53,17 @@ migrate(){
   docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --user 1000:1000 --cpus 1 --memory 256m --pids-limit 64 "${identity_tmp[@]}" \
     -v "$release/servidor-cuentas:/app:ro" -v "$1:/data:rw" "$image" node --input-type=module -e 'import {openAccounts} from "/app/store.mjs";const s=openAccounts("/data/cuentas.sqlite");s.close()'
 }
+wait_for_http(){
+  local url=$1
+  for unused in {1..30}; do
+    if curl --fail --silent --max-time 2 --output /dev/null "$url"; then
+      return 0
+    fi
+    sleep 1
+  done
+  printf 'El servicio no terminó de iniciar en %s.\n' "$url" >&2
+  return 1
+}
 prior_id_web=$(docker inspect -f '{{.Id}}' "$web"); prior_id_svc=$(docker inspect -f '{{.Id}}' "$service")
 prior_svc_start=$(docker inspect -f '{{.State.StartedAt}}' "$service")
 renamed_web=0; renamed_svc=0; started_new_svc=0; stopped_web=0; stopped_svc=0
@@ -101,10 +112,11 @@ if [[ "$mode" == completo ]]; then
     --env-file "$root/service.env" -v "$release/servidor-cuentas:/app:ro" -v "$release/node_modules/nodemailer:/node_modules/nodemailer:ro" \
     -e LEECONTIGO_OPERATIONS_STATUS_FILE=/status/salud.json -v "$ops/estado:/status:ro" \
     -v "$newdata:/data:rw" "$image" node /app/server.mjs >/dev/null
+  wait_for_http http://127.0.0.1:4782/healthz
 fi
 docker run -d --name "$web" --restart unless-stopped --network host --cap-drop ALL --security-opt no-new-privileges --read-only --user 1000:1000 --cpus 1.5 --memory 1g --pids-limit 160 --tmpfs /tmp:rw,nosuid,nodev,size=64m \
   --env-file "$root/web.env" -e LEECONTIGO_RELEASE_COMMIT="$sha" -v "$release:/app:ro" -v "$release/.next/cache:/app/.next/cache:rw" -w /app "$image" node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 4239 >/dev/null
-for unused in {1..30}; do if curl -fsS -o /dev/null http://127.0.0.1:4239/cuenta 2>/dev/null;then break;fi;sleep 1;done
+wait_for_http http://127.0.0.1:4239/cuenta
 node --disable-warning=ExperimentalWarning "$release/operaciones/salud.mjs" "$ops/copias"
 node --input-type=module - "$sha" <<'JS'
 const response=await fetch("http://127.0.0.1:4239/api/version",{redirect:"error",signal:AbortSignal.timeout(8000)});
