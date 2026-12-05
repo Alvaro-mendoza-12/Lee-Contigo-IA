@@ -52,3 +52,16 @@ test("propone el siguiente apoyo que corresponde a la evidencia observada", () =
     /otro texto/,
   );
 });
+
+test("propone un apoyo oral según cómo distinguió o juntó las sílabas", () => {
+  assert.equal(nextFollowUpPractice(null, null, true), null);
+  assert.match(nextFollowUpPractice("juntos", null, true)!, /palmada/);
+  assert.match(
+    nextFollowUpPractice("independiente", "juntos", true)!,
+    /mismo orden/,
+  );
+  assert.match(
+    nextFollowUpPractice("independiente", "independiente", true)!,
+    /otra palabra/,
+  );
+});

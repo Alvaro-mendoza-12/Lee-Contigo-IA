@@ -291,19 +291,65 @@ test("la programación respeta textos ya asignados y empareja la misma habilidad
   student(token, "submit", { taskId: baselineId, revision: 0, choice: 0 });
   assign("papel-con-tiza");
   assert.throws(() => run("path-follow-up", { baselineId, days: 3, rights: true }), /already_assigned/);
-  let pairs = 0;
+  const skills = new Set<string>();
   for (const item of pathwayCatalog) {
     const key = companionText(item.key);
     if (!key) continue;
-    pairs++;
+    skills.add(item.skill);
     assert.equal(companionText(key), item.key);
     const other = pathwayCatalog.find(x => x.key === key);
     assert.equal(other?.skill, item.skill);
     assert.equal(other?.level, item.level);
     assert.equal(other?.mode, item.mode);
     assert.equal(other?.genre, item.genre);
+    assert.notEqual(other?.passage, item.passage);
+    assert.notEqual(other?.choices[other.correct], item.choices[item.correct]);
   }
-  assert.equal(pairs, 8);
+  assert.deepEqual(skills, new Set(Object.values(stageSkills).flat()));
+});
+
+test("las cuatro nuevas parejas abren en la fecha y alimentan el refuerzo de su habilidad", (t) => {
+  const { call, groupId, student, advance } = school(t);
+  const examples = [
+    ["taller-lana", "mapa-mateo"],
+    ["pan-vecinos", "dibujo-en-la-sala"],
+    ["semillas-prueba", "prueba-de-las-rampas"],
+    ["feria-oficios", "cartas-del-ensayo"],
+  ];
+  for (const [first, second] of examples) {
+    const baseline = pathwayCatalog.find(({ key }) => key === first)!;
+    const next = pathwayCatalog.find(({ key }) => key === second)!;
+    const profileId = call("teacher", "profile", { groupId, alias: baseline.skill, level: baseline.level, synthetic: true }).id;
+    const run = (operation: string, input: Record<string, unknown> = {}) => call("teacher", operation, { profileId, ...input });
+    const entry = () => student(run("entry").code, "enter").studentToken;
+    run("path-assign", { activityKey: first, target: "profile", rights: true });
+    const token = entry();
+    const initial = student(token, "student-work").activity;
+    assert.equal(initial.review, null);
+    student(token, "submit", { taskId: initial.id, revision: 0, choice: baseline.correct });
+    const scheduled = run("path-follow-up", { baselineId: initial.id, days: 3, rights: true });
+    assert.equal(scheduled.assigned, 1);
+    const work = student(token, "student-work");
+    assert.equal(work.upcoming[0]?.title, next.title);
+    assert.ok(!work.tasks.some(({ title }) => title === next.title));
+    advance(3);
+    const later = entry();
+    assert.deepEqual(student(later, "student-work").upcoming, []);
+    const taskId = student(later, "student-work").tasks.find(({ title }) => title === next.title)!.id;
+    const detail = () => student(later, "student-work", { taskId }).activity;
+    assert.equal(detail().review, null);
+    student(later, "submit", { taskId, revision: 0, choice: (next.correct + 1) % 3 });
+    assert.equal(detail().review, null);
+    assert.ok(detail().retryPrompt);
+    student(later, "submit", { taskId, revision: 1, choice: next.correct });
+    assert.equal(detail().review?.expected, next.choices[next.correct]);
+    assert.ok(detail().review?.explanation);
+    run("path-follow-up-observe", { followUpId: taskId, moment: "follow_up", locationSupport: "independiente", support: "juntos" });
+    const report = run("group-path-report", { groupId, focus: { stage: next.level, skill: next.skill } }) as unknown as GroupReadingReport;
+    const observed = report.focus?.readers.find(({ id }) => id === profileId)?.observation;
+    assert.equal(observed?.title, next.title);
+    assert.equal(observed?.explanation, "juntos");
+  }
 });
 
 test("la ruta registra opciones reales sin duplicarlas ni adelantar la respuesta esperada", (t) => {
@@ -508,7 +554,8 @@ test("el interés decide entre dos prácticas posibles y el objetivo adulto pued
 });
 
 test("el catálogo original cubre las ocho habilidades, las tres modalidades y los ocho temas", () => {
-  assert.equal(new Set(pathwayCatalog.map((a) => a.key)).size, 28);
+  assert.equal(new Set(pathwayCatalog.map((a) => a.key)).size, pathwayCatalog.length);
+  assert.equal(new Set(pathwayCatalog.map((a) => a.title)).size, pathwayCatalog.length);
   assert.equal(new Set(pathwayCatalog.map((a) => a.topic)).size, 8);
   assert.ok(new Set(pathwayCatalog.map((a) => a.genre)).size >= 10);
   for (const [level, skills] of Object.entries(stageSkills))

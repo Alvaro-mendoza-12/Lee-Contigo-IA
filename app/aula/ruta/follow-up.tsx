@@ -8,6 +8,7 @@ import type { Support } from "@/lib/weekly-plan";
 import {
   compareObservedSupport,
   nextFollowUpPractice,
+  syllableFocusLabels,
 } from "@/lib/follow-up-observation";
 import { pathwayCatalog } from "@/servidor-cuentas/pathway-catalog.mjs";
 import { PathForm } from "./form";
@@ -27,6 +28,18 @@ const locations = {
   independiente: "Encontró la pista por su cuenta",
 } satisfies Record<Support, string>;
 
+const syllableLocations = {
+  en_proceso: "Sigue practicando cómo distinguir las sílabas",
+  juntos: "Distinguió las sílabas con ayuda",
+  independiente: "Distinguió las sílabas por su cuenta",
+} satisfies Record<Support, string>;
+
+const syllableExplanations = {
+  en_proceso: "Sigue practicando cómo juntar las sílabas",
+  juntos: "Juntó las sílabas con ayuda",
+  independiente: "Juntó las sílabas por su cuenta",
+} satisfies Record<Support, string>;
+
 export function FollowUpComparisons({
   rows,
   observationScope,
@@ -38,13 +51,13 @@ export function FollowUpComparisons({
     <section className={styles.panel} aria-labelledby="lecturas-seguimiento">
       <h2 id="lecturas-seguimiento">Lecturas de seguimiento</h2>
       <p>
-        Pide al lector que señale qué parte del texto apoya su respuesta y que
-        explique por qué. Haz la misma pregunta en ambas lecturas. Pueden usar
-        «Volvamos al texto» y abrir el ejemplo después de conversar.
+        Usa la misma consigna para observar las dos actividades. Pueden abrir el
+        ejemplo en «Volvamos al texto» después de conversar.
       </p>
       <ul className={styles.followUps}>
         {rows.map((row) => {
           const activity = pathwayCatalog.find(({ key }) => key === row.key);
+          const syllables = activity?.skill === "sonidos";
           return (
             <li key={row.id}>
               {activity && (
@@ -52,7 +65,13 @@ export function FollowUpComparisons({
                   <b>{skillTitle(activity.skill)}</b> · {activity.genre}
                 </p>
               )}
+              <p>
+                {syllables
+                  ? "Pide al lector que diga las dos sílabas por separado y luego juntas, en el mismo orden."
+                  : "Pide al lector que señale qué parte del texto apoya su respuesta y que explique por qué."}
+              </p>
               <ObservedReading
+                syllables={syllables}
                 title={row.baselineTitle}
                 result={outcome({
                   key: null,
@@ -68,6 +87,7 @@ export function FollowUpComparisons({
                 scope={observationScope}
               />
               <ObservedReading
+                syllables={syllables}
                 title={row.title}
                 result={outcome(row)}
                 completedAt={row.completedAt}
@@ -79,7 +99,7 @@ export function FollowUpComparisons({
                 opensAt={row.opensAt}
                 available={Boolean(row.available)}
               />
-              <ObservationComparison row={row} />
+              <ObservationComparison row={row} syllables={syllables} />
             </li>
           );
         })}
@@ -88,7 +108,13 @@ export function FollowUpComparisons({
   );
 }
 
-function ObservationComparison({ row }: { row: FollowUpReading }) {
+function ObservationComparison({
+  row,
+  syllables,
+}: {
+  row: FollowUpReading;
+  syllables: boolean;
+}) {
   const location = compareObservedSupport(
     row.baselineLocationSupport,
     row.followUpLocationSupport,
@@ -104,6 +130,7 @@ function ObservationComparison({ row }: { row: FollowUpReading }) {
       ? row.followUpLocationSupport
       : row.baselineLocationSupport,
     hasLaterObservation ? row.followUpSupport : row.baselineSupport,
+    syllables,
   );
   if (!location && !explanation && !nextPractice) return null;
   return (
@@ -114,13 +141,21 @@ function ObservationComparison({ row }: { row: FollowUpReading }) {
           <dl>
             {location && (
               <div>
-                <dt>Al localizar la pista</dt>
+                <dt>
+                  {syllables
+                    ? syllableFocusLabels.localizar
+                    : "Al localizar la pista"}
+                </dt>
                 <dd>{location}</dd>
               </div>
             )}
             {explanation && (
               <div>
-                <dt>Al explicar la relación</dt>
+                <dt>
+                  {syllables
+                    ? syllableFocusLabels.explicar
+                    : "Al explicar la relación"}
+                </dt>
                 <dd>{explanation}</dd>
               </div>
             )}
@@ -138,6 +173,7 @@ function ObservationComparison({ row }: { row: FollowUpReading }) {
 }
 
 function ObservedReading({
+  syllables,
   title,
   result,
   completedAt,
@@ -149,6 +185,7 @@ function ObservedReading({
   opensAt,
   available,
 }: {
+  syllables: boolean;
   title: string;
   result: string;
   completedAt: number | null;
@@ -163,6 +200,8 @@ function ObservedReading({
   const label =
     moment === "baseline" ? "Primera lectura" : "Texto de seguimiento";
   const heading = `observacion-${followUpId}-${moment}`;
+  const locationOptions = syllables ? syllableLocations : locations;
+  const explanationOptions = syllables ? syllableExplanations : explanations;
   return (
     <section className={styles.followUpReading} aria-labelledby={heading}>
       <div>
@@ -185,14 +224,20 @@ function ObservedReading({
             <p>
               <b>
                 {locationSupport
-                  ? locations[locationSupport]
-                  : "Localización de la pista sin observar"}
+                  ? locationOptions[locationSupport]
+                  : syllables
+                    ? "Distinción de las sílabas por observar"
+                    : "Localización de la pista sin observar"}
               </b>
             </p>
           )}
           <p>
             <b>
-              {support ? explanations[support] : "Explicación sin observar"}
+              {support
+                ? explanationOptions[support]
+                : syllables
+                  ? "Unión de las sílabas por observar"
+                  : "Explicación sin observar"}
             </b>
           </p>
           {scope && support !== undefined && (
@@ -217,18 +262,22 @@ function ObservedReading({
                       value={locationSupport ?? ""}
                     />
                     <label>
-                      Cómo encontró la pista
+                      {syllables
+                        ? "Cómo distinguió las sílabas"
+                        : "Cómo encontró la pista"}
                       <select
                         key={locationSupport}
                         name="locationSupport"
                         defaultValue={locationSupport ?? ""}
                       >
                         <option value="">Sin observación</option>
-                        {Object.entries(locations).map(([value, text]) => (
-                          <option key={value} value={value}>
-                            {text}
-                          </option>
-                        ))}
+                        {Object.entries(locationOptions).map(
+                          ([value, text]) => (
+                            <option key={value} value={value}>
+                              {text}
+                            </option>
+                          ),
+                        )}
                       </select>
                     </label>
                   </>
@@ -239,14 +288,16 @@ function ObservedReading({
                   value={support ?? ""}
                 />
                 <label>
-                  Cómo explicó su respuesta
+                  {syllables
+                    ? "Cómo juntó las sílabas"
+                    : "Cómo explicó su respuesta"}
                   <select
                     key={support}
                     name="support"
                     defaultValue={support ?? ""}
                   >
                     <option value="">Sin observación</option>
-                    {Object.entries(explanations).map(([value, text]) => (
+                    {Object.entries(explanationOptions).map(([value, text]) => (
                       <option key={value} value={value}>
                         {text}
                       </option>

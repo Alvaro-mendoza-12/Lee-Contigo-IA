@@ -7,6 +7,7 @@ import {
   nextFollowUpPractice,
   observationFocus,
   observationFocusLabels,
+  syllableFocusLabels,
   type ObservationFocus,
 } from "@/lib/follow-up-observation";
 import {
@@ -45,6 +46,8 @@ export function FocusedPractice({
   activityKeys: string[];
 }) {
   const { stage, skill, readers } = focus;
+  const syllables = skill === "sonidos";
+  const focusLabels = syllables ? syllableFocusLabels : observationFocusLabels;
   const observations = readers.map((reader) => ({
     ...reader,
     support: observationFocus(
@@ -86,9 +89,7 @@ export function FocusedPractice({
         .map(({ id, alias, outcome, observation, support }) => ({
           id,
           alias,
-          description: observation
-            ? observationFocusLabels[support]
-            : outcomes[outcome],
+          description: observation ? focusLabels[support] : outcomes[outcome],
         }))
     : [];
   const context = { espacio: workspaceId, grupo: groupId };
@@ -132,26 +133,28 @@ export function FocusedPractice({
                     Todos · {readers.length}
                   </Link>
                 </li>
-                {(
-                  Object.keys(observationFocusLabels) as ObservationFocus[]
-                ).map((support) => {
-                  const count = observations.filter(
-                    (row) => row.support === support,
-                  ).length;
-                  return (
-                    (count > 0 || support === filter) && (
-                      <li key={support}>
-                        <Link
-                          prefetch={false}
-                          href={focusUrl({ apoyo: support })}
-                          aria-current={support === filter ? "true" : undefined}
-                        >
-                          {observationFocusLabels[support]} · {count}
-                        </Link>
-                      </li>
-                    )
-                  );
-                })}
+                {(Object.keys(focusLabels) as ObservationFocus[]).map(
+                  (support) => {
+                    const count = observations.filter(
+                      (row) => row.support === support,
+                    ).length;
+                    return (
+                      (count > 0 || support === filter) && (
+                        <li key={support}>
+                          <Link
+                            prefetch={false}
+                            href={focusUrl({ apoyo: support })}
+                            aria-current={
+                              support === filter ? "true" : undefined
+                            }
+                          >
+                            {focusLabels[support]} · {count}
+                          </Link>
+                        </li>
+                      )
+                    );
+                  },
+                )}
               </ul>
               <p>
                 Se muestra la última lectura con marcas de los últimos {days}{" "}
@@ -185,13 +188,13 @@ export function FocusedPractice({
                       {observation && (
                         <div className={styles.readerEvidence}>
                           <p>
-                            <strong>{observationFocusLabels[support]}</strong> ·{" "}
+                            <strong>{focusLabels[support]}</strong> ·{" "}
                             {observation.title} ·{" "}
                             {readingDate(observation.completedAt)}
                           </p>
                           <dl className={styles.counts}>
                             <div>
-                              <dt>Encontrar la pista</dt>
+                              <dt>{focusLabels.localizar}</dt>
                               <dd>
                                 {observation.location
                                   ? observationLabels[observation.location]
@@ -199,7 +202,7 @@ export function FocusedPractice({
                               </dd>
                             </div>
                             <div>
-                              <dt>Explicar la relación</dt>
+                              <dt>{focusLabels.explicar}</dt>
                               <dd>
                                 {observation.explanation
                                   ? observationLabels[observation.explanation]
@@ -211,6 +214,7 @@ export function FocusedPractice({
                             {nextFollowUpPractice(
                               observation.location,
                               observation.explanation,
+                              syllables,
                             )}
                           </p>
                         </div>

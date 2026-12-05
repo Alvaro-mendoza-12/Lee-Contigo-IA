@@ -11,6 +11,10 @@ const pairs = [
   ["tinta-grabado", "papel-con-tiza"],
   ["caja-recuerdos", "album-sonidos-barrio"],
   ["huellas-sin-sendero", "el-cartel-doblado"],
+  ["taller-lana", "mapa-mateo"],
+  ["pan-vecinos", "dibujo-en-la-sala"],
+  ["semillas-prueba", "prueba-de-las-rampas"],
+  ["feria-oficios", "cartas-del-ensayo"],
 ];
 const pairedKeys = new Map(
   pairs.flatMap(([first, second]) => [

@@ -6,6 +6,144 @@ import path from "node:path";
 import { addReader, answer, getEntry } from "./helpers/aula";
 import { grantPilot, openAccount } from "./helpers/comercial";
 
+function releaseFixtureReading(workspaceId: string, alias: string) {
+  // Change only the reserved task in the isolated test database.
+  const filename = path.resolve(process.env.LEECONTIGO_E2E_DB!);
+  expect(path.dirname(filename)).toBe(path.resolve("test-results/cuentas-db"));
+  const db = new DatabaseSync(filename);
+  try {
+    db.exec("PRAGMA busy_timeout=3000");
+    const changed = db
+      .prepare(
+        `UPDATE reading_follow_ups SET opens_at=? WHERE task_id IN (
+        SELECT t.id FROM learning_tasks t JOIN learning_profiles p ON p.id=t.profile_id
+        WHERE p.workspace_id=? AND p.alias=?
+      )`,
+      )
+      .run(Date.now() - 1000, workspaceId, alias);
+    expect(changed.changes).toBe(1);
+  } finally {
+    db.close();
+  }
+}
+
+test("el seguimiento de sílabas observa por separado cómo las distingue y las junta", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await openAccount(page, `silabas-${randomUUID()}@example.invalid`);
+  await page.getByLabel("Nombre del espacio").fill("Familia de sílabas");
+  await page.getByLabel("Tipo de espacio").selectOption("family");
+  await page.getByRole("button", { name: "Crear espacio" }).click();
+  const { workspaceId } = await grantPilot(page, 3);
+  await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
+  await addReader(page, "Mateo de ensayo", "inicial");
+  const code = await getEntry(page, "Mateo de ensayo");
+  await page
+    .getByRole("link", { name: "Ruta individual y próxima lectura" })
+    .click();
+  const next = page
+    .getByRole("heading", { name: "Próxima práctica" })
+    .locator("..");
+  await next.getByText("Revisar «El ovillo de Lina»", { exact: true }).click();
+  await next
+    .getByRole("checkbox", { name: /He revisado la lectura original/ })
+    .check();
+  await next.getByRole("button", { name: "Confirmar asignación" }).click();
+  const history = page
+    .getByRole("heading", { name: "Historial del lector" })
+    .locator("..");
+  await expect(
+    history.getByText("El ovillo de Lina", { exact: true }),
+  ).toBeVisible();
+  const child = await browser.newPage({
+    baseURL,
+    viewport: { width: 320, height: 720 },
+  });
+  try {
+    await child.goto("/aprender");
+    await child.getByLabel("Código de estudiante").fill(code);
+    await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
+    await answer(child, "Lana");
+    await expect(child.getByText("¡Lo descubriste!")).toBeVisible();
+    await expect(child.getByText(/cómo las juntaste/)).toBeVisible();
+    await page.reload();
+    const schedule = page.getByText(
+      "Programar seguimiento con «El camino de Mateo»",
+      { exact: true },
+    );
+    await schedule.click();
+    const form = schedule.locator("..");
+    await form
+      .getByRole("checkbox", { name: "Revisé el texto y la pregunta." })
+      .check();
+    await form.getByRole("button", { name: "Programar lectura" }).click();
+    const comparison = page.getByRole("region", {
+      name: "Lecturas de seguimiento",
+    });
+    const baseline = comparison.getByRole("region", {
+      name: "El ovillo de Lina",
+    });
+    const later = comparison.getByRole("region", {
+      name: "El camino de Mateo",
+    });
+    await expect(later.getByText(/Programada para el/)).toBeVisible();
+    await baseline.getByText("Registrar observación", { exact: true }).click();
+    await baseline
+      .getByLabel("Cómo distinguió las sílabas")
+      .selectOption("independiente");
+    await baseline.getByLabel("Cómo juntó las sílabas").selectOption("juntos");
+    await baseline.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(baseline.getByRole("status")).toHaveText(
+      "Observación actualizada.",
+    );
+    await expect(
+      comparison.getByText(/decirlas juntas en el mismo orden/),
+    ).toBeVisible();
+    await child.reload();
+    await expect(
+      child
+        .getByRole("region", { name: "Próximas lecturas" })
+        .getByText("El camino de Mateo"),
+    ).toBeVisible();
+    await expect(
+      child.getByRole("link", { name: "Leer «El camino de Mateo»" }),
+    ).toHaveCount(0);
+    releaseFixtureReading(workspaceId!, "Mateo de ensayo");
+    await child.reload();
+    await child
+      .getByRole("link", { name: "Leer «El camino de Mateo»" })
+      .click();
+    await answer(child, "Mapa");
+    await expect(child.getByText("¡Lo descubriste!")).toBeVisible();
+    await page.reload();
+    await later.getByText("Registrar observación", { exact: true }).click();
+    await later
+      .getByLabel("Cómo distinguió las sílabas")
+      .selectOption("independiente");
+    await later
+      .getByLabel("Cómo juntó las sílabas")
+      .selectOption("independiente");
+    await later.getByRole("button", { name: "Guardar observación" }).click();
+    await expect(later.getByRole("status")).toHaveText(
+      "Observación actualizada.",
+    );
+    await expect(
+      comparison.getByText("Juntar las sílabas", { exact: true }).locator(".."),
+    ).toContainText("Necesitó menos apoyo");
+    await expect(comparison.getByText(/Usen dos sílabas nuevas/)).toBeVisible();
+    const audit = await new AxeBuilder({ page })
+      .include("#lecturas-seguimiento")
+      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+      .analyze();
+    expect(audit.violations).toEqual([]);
+  } finally {
+    await child.close();
+  }
+});
+
 test("la familia programa otra lectura y compara los resultados al abrirse la fecha", async ({
   page,
   browser,
@@ -120,26 +258,7 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
       }),
     ).toHaveCount(0);
 
-    // Advance only the reserved task in this isolated database. The service's clock is tested separately.
-    const filename = path.resolve(process.env.LEECONTIGO_E2E_DB!);
-    expect(path.dirname(filename)).toBe(
-      path.resolve("test-results/cuentas-db"),
-    );
-    const db = new DatabaseSync(filename);
-    try {
-      db.exec("PRAGMA busy_timeout=3000");
-      const changed = db
-        .prepare(
-          `UPDATE reading_follow_ups SET opens_at=? WHERE task_id IN (
-        SELECT t.id FROM learning_tasks t JOIN learning_profiles p ON p.id=t.profile_id
-        WHERE p.workspace_id=? AND p.alias='Nube seguimiento'
-      )`,
-        )
-        .run(Date.now() - 1000, workspaceId!);
-      expect(changed.changes).toBe(1);
-    } finally {
-      db.close();
-    }
+    releaseFixtureReading(workspaceId!, "Nube seguimiento");
     await child.reload();
     await expect(upcoming).toHaveCount(0);
     await child

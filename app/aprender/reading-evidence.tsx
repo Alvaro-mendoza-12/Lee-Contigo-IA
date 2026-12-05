@@ -90,7 +90,7 @@ export function ReadingEvidence({
         <p>{review.question}</p>
         <p>
           {isSound
-            ? "Di las palabras despacio. Explica qué sonido o sílaba encontraste."
+            ? "Di las palabras despacio. Cuenta qué sílabas compartían o cómo las juntaste."
             : "Señala la parte que te ayudó. Explica con tus palabras cómo se relaciona con tu respuesta."}
         </p>
         {!isSound && (
@@ -132,7 +132,7 @@ export function ReadingEvidence({
               maxLength={350}
               placeholder={
                 isSound
-                  ? "Escucho el mismo sonido en…"
+                  ? "Las sílabas que usé fueron…"
                   : "Esta parte me ayudó porque…"
               }
               value={draft}

@@ -196,8 +196,10 @@ export function PathOverview({
                     En dos días, con textos del mismo tipo de práctica.
                   </strong>{" "}
                   {outcome(s.followUp.earlier.result)} →{" "}
-                  {outcome(s.followUp.latest.result)}. Pídele que explique qué
-                  parte del texto le ayudó.
+                  {outcome(s.followUp.latest.result)}.{" "}
+                  {s.skill === "sonidos"
+                    ? "Pídele que diga las sílabas despacio y muestre qué hizo con ellas."
+                    : "Pídele que explique qué parte del texto le ayudó."}
                 </p>
               )}
             </div>
