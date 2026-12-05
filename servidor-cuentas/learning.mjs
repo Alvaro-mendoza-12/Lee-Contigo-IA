@@ -1239,6 +1239,7 @@ export function createLearning(
           question,
           hint,
           choices,
+          ...(key && selected.completedAt !== null && { reviewedEditorialKey: key }),
           isFollowUp: Boolean(isFollowUp),
           guide: childGuide(key),
           retryPrompt:

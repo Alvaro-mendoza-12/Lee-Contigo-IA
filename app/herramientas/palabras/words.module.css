@@ -1,0 +1,167 @@
+.page {
+  width: min(100% - 2rem, 64rem);
+  margin: 0 auto;
+  padding: 1rem 0 3rem;
+  color: var(--forest-dark);
+}
+
+.back,
+.picks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  font-weight: 750;
+}
+
+.hero,
+.card {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid #c8dacf;
+  border-radius: 1.25rem;
+}
+
+.hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  background: var(--mint);
+}
+
+.hero svg,
+.feedback svg {
+  flex: none;
+}
+
+.hero h1,
+.card h2 {
+  margin: 0;
+  line-height: 1.15;
+}
+
+.hero h1 {
+  font-size: clamp(1.85rem, 5vw, 3rem);
+}
+
+.hero p {
+  margin: 0.5rem 0 0;
+}
+
+.picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.8rem;
+}
+
+.picks a {
+  padding: 0 0.75rem;
+  border: 1px solid #aebeb6;
+  border-radius: 1rem;
+}
+
+.picks [aria-current="page"] {
+  background: var(--forest-dark);
+  color: var(--white);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 0.85rem;
+  align-items: start;
+}
+
+.card {
+  margin-top: 0.85rem;
+  background: var(--white);
+}
+
+.card p,
+.card blockquote {
+  line-height: 1.55;
+}
+
+.passage {
+  margin-inline: 0;
+  font-size: clamp(1.05rem, 2.5vw, 1.25rem);
+}
+
+.step {
+  margin: 0 0 0.45rem;
+  font-weight: 750;
+}
+
+.options {
+  min-width: 0;
+  padding: 0;
+  margin: 0.85rem 0;
+  border: 0;
+}
+
+.options legend {
+  margin-bottom: 0.35rem;
+  padding: 0;
+  font-weight: 750;
+}
+
+.options label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 44px;
+  margin-top: 0.45rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #aebeb6;
+  border-radius: 0.7rem;
+}
+
+.options input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--forest-dark);
+}
+
+.card details {
+  margin: 0.7rem 0;
+  padding-inline: 0.65rem;
+  border-radius: 0.7rem;
+  background: var(--warm);
+}
+
+.card summary {
+  padding-block: 0.68rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.clue {
+  margin: 0;
+  padding: 0 0 0.75rem;
+}
+
+.feedback:not(:empty) {
+  margin: 0.72rem 0;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  background: var(--mint);
+}
+
+.feedback strong {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.feedback p {
+  margin: 0.3rem 0 0;
+}
+
+@media (max-width: 680px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}

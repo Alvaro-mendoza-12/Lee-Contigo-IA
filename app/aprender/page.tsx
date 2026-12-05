@@ -12,6 +12,7 @@ import { LiveLibrary } from "./live-library";
 import { ReaderTrail } from "./trail";
 import { stages, type ChildWork } from "@/lib/learning";
 import { workshopLesson } from "@/lib/literacy-workshop";
+import { contextWords, isContextWordKey } from "@/lib/context-words";
 import { readingDate } from "@/lib/reader-path";
 import styles from "../aula/learning.module.css";
 export const metadata = {
@@ -31,6 +32,7 @@ export default async function LearningRoom({
   );
   const work: ChildWork | null = response.ok ? await response.json() : null;
   const current = work?.activity;
+  const wordKey = current?.reviewedEditorialKey;
   const unavailable = response.status === 403 || response.status >= 500;
   const missingActivity = response.status === 404;
 
@@ -224,6 +226,20 @@ export default async function LearningRoom({
                           </summary>
                           <p>{current.guide.meaning}</p>
                         </details>
+                        {isContextWordKey(wordKey) && (
+                          <Link
+                            className="button button-outline"
+                            href={
+                              "/herramientas/palabras?" +
+                              new URLSearchParams({
+                                palabra: wordKey,
+                                desde: current.id,
+                              })
+                            }
+                          >
+                            Practicar «{contextWords[wordKey].word}»
+                          </Link>
+                        )}
                       </aside>
                     )}
                   </>

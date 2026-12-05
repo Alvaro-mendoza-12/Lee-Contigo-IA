@@ -208,6 +208,19 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
     await expect(
       child.getByRole("heading", { name: "Una línea en la tierra" }),
     ).toBeVisible();
+    const vocabulary = child.getByRole("link", { name: "Practicar «surco»" });
+    await expect(vocabulary).toHaveCount(0);
+    await answer(child, "Una abertura alargada en la tierra");
+    await vocabulary.click();
+    await expect(
+      child.getByRole("heading", { name: "Palabras con pistas" }),
+    ).toBeVisible();
+    await expect(child.getByText(/Busca cómo entender «surco»/)).toBeVisible();
+    await child.getByRole("link", { name: "Volver a mi lectura" }).click();
+    await expect(child).toHaveURL(/\/aprender\?actividad=.*#titulo-actividad$/);
+    await expect(
+      child.getByRole("heading", { name: "Una línea en la tierra" }),
+    ).toBeVisible();
 
     const second = await browser.newPage({ baseURL });
     try {
