@@ -38,16 +38,18 @@ export function exportProfile(db, profile, workspaceId) {
     activities: db
       .prepare(
         `
-      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS key,${answerFields}
+      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS key,${answerFields},f.opens_at AS opensAt
       FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
       LEFT JOIN reading_path_materials c ON c.material_id=m.id
       ${answerJoins}
+      LEFT JOIN reading_follow_ups f ON f.task_id=t.id
       WHERE t.profile_id=? AND m.workspace_id=? ORDER BY t.rowid
     `,
       )
       .all(profileId, workspaceId).map((row) => ({
         title: row.title, level: row.level, attempts: row.attempts, understood: row.understood,
         completedAt: row.completedAt, catalogActivity: row.key,
+        opensAt: row.opensAt,
         answers: readingAnswerRecord(row),
       })),
     goals: db

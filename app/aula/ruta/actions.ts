@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import {
   adultServiceRequest,
   sameWorkspaceOrigin,
@@ -18,34 +19,51 @@ export async function updatePath(
   };
   const part = value("part");
   const input =
-    part === "assign"
+    part === "follow-up"
       ? {
           ...scope,
-          activityKey: value("activityKey"),
-          target: value("target"),
+          baselineId: value("baselineId"),
+          days: Number(value("days")),
           rights: form.get("reviewed") === "on",
         }
-      : part === "preferences"
+      : part === "assign"
         ? {
             ...scope,
-            part,
-            focus: value("focus") || null,
-            interest: value("interest") || null,
-            ageBand: value("ageBand") || null,
+            activityKey: value("activityKey"),
+            target: value("target"),
+            rights: form.get("reviewed") === "on",
           }
-        : {
-            ...scope,
-            part,
-            weekId: value("weekId"),
-            minutes: value("minutes") === "" ? null : Number(value("minutes")),
-          };
+        : part === "preferences"
+          ? {
+              ...scope,
+              part,
+              focus: value("focus") || null,
+              interest: value("interest") || null,
+              ageBand: value("ageBand") || null,
+            }
+          : {
+              ...scope,
+              part,
+              weekId: value("weekId"),
+              minutes:
+                value("minutes") === "" ? null : Number(value("minutes")),
+            };
   const reply = await adultServiceRequest("learning", {
-    operation: part === "assign" ? "path-assign" : "path-save",
+    operation:
+      part === "follow-up"
+        ? "path-follow-up"
+        : part === "assign"
+          ? "path-assign"
+          : "path-save",
     input,
   });
   const result = await reply.json().catch(() => null);
   if (result?.error === "assignment_quota")
     return "Se alcanzó la cuota semanal. Consulta el uso y el reinicio en Mi espacio.";
+  if (result?.error === "already_assigned")
+    return "Ese texto ya está asignado. Revisa el historial del lector.";
+  if (result?.error === "follow_up_outside_term")
+    return "Elige un plazo que esté dentro de la vigencia del plan.";
   if (!reply.ok)
     return reply.status === 401
       ? "Vuelve a entrar con tu cuenta adulta."
@@ -57,9 +75,17 @@ export async function updatePath(
             ? "El servicio no está disponible ahora. Inténtalo otra vez."
             : "Revisa los campos y confirma que has leído la actividad.";
   revalidatePath("/aula/ruta");
-  if (part !== "assign") return "Datos de práctica actualizados.";
+  if (part !== "assign" && part !== "follow-up")
+    return "Datos de práctica actualizados.";
   revalidatePath("/aula");
   revalidatePath("/aprender");
+  if (part === "follow-up" && typeof result?.opensAt === "number") {
+    const query = new URLSearchParams({
+      espacio: scope.workspaceId,
+      perfil: scope.profileId,
+    });
+    redirect(`/aula/ruta?${query}#lecturas-seguimiento`);
+  }
 
   return result.assigned
     ? "Lectura asignada a " +

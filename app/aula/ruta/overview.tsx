@@ -4,10 +4,12 @@ import { observationLabels, weekLabel, weeklySkills } from "@/lib/weekly-plan";
 import {
   individualPath,
   outcome,
+  readingDate,
   skillTitle,
   type PathReport,
   type CatalogItem,
   type ReadingAnswerTrace,
+  type PathHistoryRow,
 } from "@/lib/reader-path";
 import {
   modeNames,
@@ -18,14 +20,16 @@ import styles from "./ruta.module.css";
 
 export function ActivityPreview({
   item,
+  label,
   children,
 }: {
   item: CatalogItem;
+  label?: string;
   children?: ReactNode;
 }) {
   return (
     <details className={styles.preview}>
-      <summary>Revisar «{item.title}»</summary>
+      <summary>{label ?? `Revisar «${item.title}»`}</summary>
       <p>{item.passage}</p>
       <strong>{item.question}</strong>
       <ol>
@@ -49,9 +53,11 @@ export function ActivityPreview({
 export function PathOverview({
   report,
   assign,
+  schedule,
 }: {
   report: PathReport;
   assign?: (item: CatalogItem) => ReactNode;
+  schedule?: (row: PathHistoryRow) => ReactNode;
 }) {
   const { signal, signals, next, basis, support, teaching } =
     individualPath(report);
@@ -203,6 +209,44 @@ export function PathOverview({
           </p>
         )}
       </section>
+      {!!report.followUps?.length && (
+        <section
+          className={styles.panel}
+          aria-labelledby="lecturas-seguimiento"
+        >
+          <h2 id="lecturas-seguimiento">Lecturas de seguimiento</h2>
+          <p>
+            Compara cómo respondió el lector al practicar la misma habilidad con
+            un texto distinto. Puedes pedirle que señale la frase que le ayudó.
+          </p>
+          <ul className={styles.followUps}>
+            {report.followUps.map((row) => (
+              <li key={row.id}>
+                <div>
+                  <strong>{row.baselineTitle}</strong>
+                  <span>
+                    {readingDate(row.baselineCompletedAt)} ·{" "}
+                    {outcome({
+                      key: null,
+                      completedAt: row.baselineCompletedAt,
+                      attempts: row.baselineAttempts,
+                      understood: row.baselineUnderstood,
+                    })}
+                  </span>
+                </div>
+                <div>
+                  <strong>{row.title}</strong>
+                  <span>
+                    {row.completedAt !== null
+                      ? `${readingDate(row.completedAt)} · ${outcome(row)}`
+                      : `${row.available ? "Disponible desde el" : "Programada para el"} ${readingDate(row.opensAt)}`}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className={styles.panel}>
         <h2>Historial del lector</h2>
         {report.history.length ? (
@@ -234,7 +278,11 @@ export function PathOverview({
                         : ""}
                     </small>
                   </div>
-                  <span>{outcome(row)}</span>
+                  <span>
+                    {row.opensAt && row.opensAt > (report.readAt ?? 0)
+                      ? `Programada para el ${readingDate(row.opensAt)}`
+                      : outcome(row)}
+                  </span>
                   {row.answers && (
                     <details className={`${styles.preview} ${styles.answers}`}>
                       <summary>Revisar respuestas</summary>
@@ -242,6 +290,7 @@ export function PathOverview({
                       <AnswerLines trace={row.answers} />
                     </details>
                   )}
+                  {schedule?.(row)}
                 </li>
               ))}
             </ul>

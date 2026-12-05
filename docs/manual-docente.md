@@ -20,6 +20,8 @@ El resumen del grupo muestra cuántas actividades se han terminado. En el perfil
 
 En **Ruta individual → Historial del lector → Revisar respuestas**, la pregunta está junto a las opciones que el lector eligió, la opción esperada y, en lecturas seleccionadas, una pregunta para conversar. Los resultados anteriores a este registro conservan su número de intentos. Cuando haya dos lecturas de una habilidad, escucha cómo el lector justifica su elección en un texto distinto antes de ajustar la práctica.
 
+Con una lectura terminada que tiene un texto emparejado disponible, abre **Programar seguimiento** en su fila del historial. Revisa el material y elige tres o siete días. Se abrirá en **Mis lecturas** en la fecha indicada, según la hora de Perú. Al terminar, **Lecturas de seguimiento** muestra ambos resultados y sus fechas. Usa la comparación para acordar la siguiente práctica y pide al lector que señale la frase que sustentó su respuesta.
+
 ### Observar escritura, ortografía y resolución de problemas
 
 En **Plan y avance semanal**, abre **Asignar una práctica del taller**. Elige el texto y asígnalo a este lector o al grupo. El enlace aparecerá en **Mis lecturas**. En **Prácticas del taller** puedes ver quién marcó la actividad como terminada y consultar el resumen del grupo por texto. Si se incorpora alguien al grupo, vuelve a asignarla. LeeContigo mantiene el avance registrado y cuenta solo las asignaciones nuevas en el límite semanal.

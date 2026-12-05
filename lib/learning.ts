@@ -119,6 +119,7 @@ export type ChildWork = {
   level: Stage;
   tasks: ChildTask[];
   workshopAssignments?: WorkshopAssignment[];
+  upcoming?: { title: string; opensAt: number }[];
   activity:
     | (ChildTask & {
         passage: string;

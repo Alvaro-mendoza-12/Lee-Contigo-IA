@@ -44,11 +44,35 @@ export type PathReport = {
   minutes: number | null;
   target: number | null;
   observation: { week: string; skill: Skill; support: Support } | null;
-  history: (Evidence & { id: string; title: string })[];
+  history: PathHistoryRow[];
   evidence: Evidence[];
   assigned: string[];
   withdrawn: string[];
+  followUps?: FollowUpReading[];
+  readAt?: number;
 };
+export type PathHistoryRow = Evidence & {
+  id: string;
+  title: string;
+  opensAt?: number | null;
+};
+type FollowUpReading = Evidence & {
+  id: string;
+  title: string;
+  opensAt: number;
+  available: number;
+  baselineTitle: string;
+  baselineCompletedAt: number;
+  baselineAttempts: number;
+  baselineUnderstood: number;
+};
+const readingDay = new Intl.DateTimeFormat("es-PE", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "America/Lima",
+});
+export const readingDate = (timestamp: number) => readingDay.format(timestamp);
 export const skillTitle = (skill: string) => skillNames[skill as PathSkill];
 const catalog = new Map(pathwayCatalog.map((item) => [item.key, item]));
 const limaDay = new Intl.DateTimeFormat("es-PE", {

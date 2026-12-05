@@ -8,6 +8,7 @@ import { LiveLibrary } from "./live-library";
 import { ReaderTrail } from "./trail";
 import { stages, type ChildWork } from "@/lib/learning";
 import { workshopLesson } from "@/lib/literacy-workshop";
+import { readingDate } from "@/lib/reader-path";
 import styles from "../aula/learning.module.css";
 export const metadata = {
   title: "Mis lecturas",
@@ -107,6 +108,25 @@ export default async function LearningRoom({
             key={work.scope + work.revision}
             revision={work.revision}
           >
+            {!!work.upcoming?.length && (
+              <section
+                className={styles.card}
+                aria-labelledby="proximas-lecturas"
+              >
+                <h2 id="proximas-lecturas">Próximas lecturas</h2>
+                <ul>
+                  {work.upcoming.map(({ title, opensAt }) => (
+                    <li key={`${title}-${opensAt}`}>
+                      <strong>{title}</strong>
+                      {" · Se abre el "}
+                      <time dateTime={new Date(opensAt).toISOString()}>
+                        {readingDate(opensAt)}
+                      </time>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             {!!work.workshopAssignments?.length && (
               <section
                 className={readerStyles.workshop}

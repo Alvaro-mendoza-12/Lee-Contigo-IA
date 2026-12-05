@@ -15,7 +15,18 @@ import {
 } from "./parent-consent.mjs";
 import { initializeSchoolConsent } from "./school-consent.mjs";
 import { groupPathway } from "./group-pathway.mjs";
-import { initializeReadingAnswers, readingFeedback } from "./reading-answers.mjs";
+import {
+  initializeReadingAnswers,
+  readingFeedback,
+} from "./reading-answers.mjs";
+import {
+  companionText,
+  followUpBaseline,
+  followUpDays,
+  initializeReadingFollowUps,
+  readingOpensAt,
+  scheduledReadings,
+} from "./reading-follow-up.mjs";
 import {
   assignWorkshop,
   initializeWorkshopAssignments,
@@ -79,6 +90,7 @@ export function initializeLearning(db) {
   initializePathway(db);
   initializeWorkshopAssignments(db);
   initializeReadingAnswers(db);
+  initializeReadingFollowUps(db);
 }
 
 function fail(status, key) {
@@ -137,9 +149,9 @@ export function createLearning(
   const taskProgressColumns =
     "t.id,t.attempts,t.understood,t.completed_at AS completedAt";
   const taskMaterialJoin =
-    "FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id";
+    "FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id LEFT JOIN reading_follow_ups f ON f.task_id=t.id";
   const visibleTasks =
-    "WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL ORDER BY t.rowid DESC";
+    "WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL AND (f.opens_at IS NULL OR f.opens_at<=?) ORDER BY t.rowid DESC";
   const studentProgress = db.prepare(
     `SELECT ${taskProgressColumns} ${taskMaterialJoin} ${visibleTasks}`,
   );
@@ -365,6 +377,7 @@ export function createLearning(
         return item;
       };
       let catalogEntry;
+      let followUp;
       const fromGroupPath = operation === "group-path-assign";
       if (fromGroupPath) {
         const group = groupFromInput();
@@ -374,7 +387,11 @@ export function createLearning(
         input = { ...catalogEntry, groupId: group.id, rights: true };
         operation = "assign";
       }
-      if (["path-report", "path-save", "path-assign"].includes(operation)) {
+      if (
+        ["path-report", "path-save", "path-assign", "path-follow-up"].includes(
+          operation,
+        )
+      ) {
         const profile = getProfile();
         if (profile.parentConsent || profile.schoolReader)
           requireProcessing(profile);
@@ -393,24 +410,45 @@ export function createLearning(
         if (!editable) fail(403, "read_only");
         if (operation === "path-save")
           return savePathway(db, profile, now(), input);
-        if (
-          input.rights !== true ||
-          input.groupId ||
-          !["profile", "group"].includes(input.target)
-        )
-          fail(400, "invalid_input");
-        if (input.target === "group" && (!school || !profile.groupId))
-          fail(403, "forbidden");
-        catalogEntry = catalogForAssignment(input.activityKey);
-        // The server owns the original passage and answer. Ignore any content from the client.
-        input = {
-          ...catalogEntry,
-          ...(input.target === "group"
-            ? { groupId: ownGroup(profile.groupId) }
-            : { profileId: profile.id }),
-          rights: true,
-        };
-        operation = "assign";
+        if (operation === "path-follow-up") {
+          if (input.rights !== true || !followUpDays.includes(input.days))
+            fail(400, "invalid_input");
+          const at = now();
+          const baseline = followUpBaseline(
+            db,
+            text(input.baselineId, 64),
+            profile.id,
+            ws,
+            at,
+          );
+          const paired = baseline && companionText(baseline.key);
+          if (!baseline || baseline.level !== profile.level || !paired)
+            fail(404, "not_found");
+          catalogEntry = catalogForAssignment(paired);
+          const opensAt = readingOpensAt(at, input.days);
+          followUp = { baselineId: baseline.id, opensAt };
+          input = { ...catalogEntry, profileId: profile.id, rights: true };
+          operation = "assign";
+        } else {
+          if (
+            input.rights !== true ||
+            input.groupId ||
+            !["profile", "group"].includes(input.target)
+          )
+            fail(400, "invalid_input");
+          if (input.target === "group" && (!school || !profile.groupId))
+            fail(403, "forbidden");
+          catalogEntry = catalogForAssignment(input.activityKey);
+          // The server owns the original passage and answer. Ignore any content from the client.
+          input = {
+            ...catalogEntry,
+            ...(input.target === "group"
+              ? { groupId: ownGroup(profile.groupId) }
+              : { profileId: profile.id }),
+            rights: true,
+          };
+          operation = "assign";
+        }
       }
       if (
         ["export-profile", "rectify-alias", "confirm-synthetic"].includes(
@@ -824,8 +862,9 @@ export function createLearning(
             ? profiles.filter((p) => p.groupId === groupId && !p.archived)
             : [getProfile()].filter((p) => !p.archived);
       if (fromGroupPath)
-        targets = targets.filter((reader) =>
-          reader.level === catalogEntry.level && allowsProcessing(reader),
+        targets = targets.filter(
+          (reader) =>
+            reader.level === catalogEntry.level && allowsProcessing(reader),
         );
       if (!targets.length && operation !== "save-material")
         fail(409, "empty_target");
@@ -899,6 +938,32 @@ export function createLearning(
         `INSERT INTO learning_tasks(id,profile_id,material_id)
         SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM learning_tasks WHERE profile_id=? AND material_id=?)`,
       );
+      if (followUp) {
+        const profile = targets[0];
+        const prior = db
+          .prepare(
+            `
+          SELECT f.baseline_task_id AS baselineId,f.opens_at AS opensAt
+          FROM learning_tasks t LEFT JOIN reading_follow_ups f ON f.task_id=t.id
+          WHERE t.profile_id=? AND t.material_id=?
+        `,
+          )
+          .get(profile.id, id);
+        if (prior) {
+          if (prior.baselineId !== followUp.baselineId)
+            fail(409, "already_assigned");
+          return { materialId: id, assigned: 0, opensAt: prior.opensAt };
+        }
+        if (followUp.opensAt >= (access.endsAt ?? Infinity))
+          fail(409, "follow_up_outside_term");
+        const taskId = randomUUID();
+        insert.run(taskId, profile.id, id, profile.id, id);
+        db.prepare(
+          "INSERT INTO reading_follow_ups(task_id,baseline_task_id,opens_at) VALUES(?,?,?)",
+        ).run(taskId, followUp.baselineId, followUp.opensAt);
+        reserveAssignments(db, ws, access.kind, access, now(), 1);
+        return { materialId: id, assigned: 1, opensAt: followUp.opensAt };
+      }
       let assigned = 0;
       for (const p of targets)
         assigned += insert.run(randomUUID(), p.id, id, p.id, id).changes;
@@ -987,7 +1052,9 @@ export function createLearning(
       }
       if (operation === "workshop-open" || operation === "workshop-complete") {
         const assignment = workshopAssignment(
-          db, profile.id, text(input.assignmentId, 64),
+          db,
+          profile.id,
+          text(input.assignmentId, 64),
           operation === "workshop-complete" ? now() : undefined,
         );
         if (!assignment) fail(404, "not_found");
@@ -1001,12 +1068,14 @@ export function createLearning(
           ![0, 1].includes(input.revision)
         )
           fail(400, "invalid_input");
+        const at = now();
         const task = db
           .prepare(
-            `SELECT t.id,t.attempts,t.completed_at,m.correct FROM learning_tasks t
-          JOIN learning_materials m ON m.id=t.material_id WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL`,
+            `SELECT t.id,t.attempts,t.completed_at,m.correct ${taskMaterialJoin}
+          WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL
+            AND (f.opens_at IS NULL OR f.opens_at<=?)`,
           )
-          .get(text(input.taskId, 64), profile.id, profile.workspace_id);
+          .get(text(input.taskId, 64), profile.id, profile.workspace_id, at);
         if (!task) fail(404, "not_found");
         if (task.completed_at === null && task.attempts === input.revision) {
           const right = input.choice === task.correct;
@@ -1017,7 +1086,7 @@ export function createLearning(
             "UPDATE learning_tasks SET attempts=attempts+1,understood=?,completed_at=? WHERE id=?",
           ).run(
             Number(right),
-            right || task.attempts === 1 ? now() : null,
+            right || task.attempts === 1 ? at : null,
             task.id,
           );
         }
@@ -1025,12 +1094,19 @@ export function createLearning(
       }
       if (operation !== "student-work") fail(400, "invalid_input");
       const checkOnly = input.checkOnly === true;
+      const at = now();
       const rows = (checkOnly ? studentProgress : studentTasks).all(
         profile.id,
         profile.workspace_id,
+        at,
       );
-      const at = now();
       const workshops = workshopAssignments(db, profile.id);
+      const upcoming = scheduledReadings(
+        db,
+        profile.id,
+        profile.workspace_id,
+        at,
+      );
       const week = readingWeek(at);
       const weekGoal =
         studentWeekGoal.get(week.start, at, profile.id, week.id) ?? null;
@@ -1041,6 +1117,7 @@ export function createLearning(
           profile.level,
           weekGoal,
           workshops,
+          upcoming,
           rows.map(({ id, attempts, understood, completedAt }) => [
             id,
             attempts,
@@ -1083,7 +1160,8 @@ export function createLearning(
           .get(selected.id, profile.id, profile.workspace_id);
       let activity = null;
       if (detail) {
-        const { passage, question, hint, key, firstChoice, reviewChoice } = detail;
+        const { passage, question, hint, key, firstChoice, reviewChoice } =
+          detail;
         const choices = JSON.parse(detail.choices);
         const feedback = readingFeedback(key);
         activity = {
@@ -1093,13 +1171,17 @@ export function createLearning(
           hint,
           choices,
           guide: childGuide(key),
-          retryPrompt: selected.completedAt === null && hint && firstChoice != null
-            ? feedback?.prompts[firstChoice] ?? null
-            : null,
-          review: reviewChoice === null ? null : {
-            expected: choices[reviewChoice],
-            explanation: feedback?.explanation ?? hint,
-          },
+          retryPrompt:
+            selected.completedAt === null && hint && firstChoice != null
+              ? (feedback?.prompts[firstChoice] ?? null)
+              : null,
+          review:
+            reviewChoice === null
+              ? null
+              : {
+                  expected: choices[reviewChoice],
+                  explanation: feedback?.explanation ?? hint,
+                },
         };
       }
       return {
@@ -1108,6 +1190,7 @@ export function createLearning(
         scope: hash("leecontigo/library/" + profile.id),
         weekGoal,
         workshopAssignments: workshops,
+        upcoming,
         tasks,
         revision,
         activity,

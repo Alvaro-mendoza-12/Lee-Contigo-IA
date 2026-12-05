@@ -3,6 +3,7 @@ import { readingWeek, initializeObservedMinutes } from "./weekly-reading.mjs";
 import { interests, stageSkills } from "./pathway-catalog.mjs";
 import { evidenceWindow } from "./pathway-evidence.mjs";
 import { answerFields, answerJoins, readingAnswerRecord } from "./reading-answers.mjs";
+import { followUpReport } from "./reading-follow-up.mjs";
 
 export function initializePathway(db) {
   initializeObservedMinutes(db);
@@ -37,11 +38,12 @@ export function pathwayReport(db, profile, workspaceId, now, editable) {
   });
   const history = db
     .prepare(
-      `SELECT t.id,c.activity_key AS key,m.title,t.completed_at AS completedAt,t.attempts,t.understood,${answerFields} ${base} ${answerJoins} ${scope}
+      `SELECT t.id,c.activity_key AS key,m.title,t.completed_at AS completedAt,t.attempts,t.understood,${answerFields},f.opens_at AS opensAt
+    ${base} ${answerJoins} LEFT JOIN reading_follow_ups f ON f.task_id=t.id ${scope}
     ORDER BY t.completed_at IS NULL DESC,t.completed_at DESC,t.rowid DESC LIMIT 20`,
     )
     .all(profile.id, workspaceId)
-    .map((row) => ({ id: row.id, title: row.title, ...responses(row) }));
+    .map((row) => ({ id: row.id, title: row.title, opensAt: row.opensAt, ...responses(row) }));
   // Pending items never displace recent completed evidence that informs the next reading.
   const evidence = db
     .prepare(
@@ -95,6 +97,8 @@ export function pathwayReport(db, profile, workspaceId, now, editable) {
     target,
     observation,
     history,
+    followUps: followUpReport(db, profile.id, workspaceId, now),
+    readAt: now,
     evidence,
     assigned,
     withdrawn,

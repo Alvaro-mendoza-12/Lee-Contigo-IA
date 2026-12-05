@@ -17,6 +17,7 @@ import {
 import { individualPath, type PathReport } from "../lib/reader-path.ts";
 import type { GroupReadingReport } from "../lib/group-pathway.ts";
 import { readingWeek } from "../servidor-cuentas/weekly-reading.mjs";
+import { companionText, readingOpensAt } from "../servidor-cuentas/reading-follow-up.mjs";
 
 function school(t: TestContext) {
   const db = new DatabaseSync(":memory:");
@@ -71,6 +72,7 @@ function school(t: TestContext) {
       assigned: number;
       code: string;
       materialId: string;
+      opensAt: number;
     };
   const groupId = call("teacher", "group", {
     name: "Colibrí",
@@ -110,6 +112,8 @@ function school(t: TestContext) {
   ) =>
     service.student(token, op, input) as unknown as {
       studentToken: string;
+      revision: string;
+      upcoming: { title: string; opensAt: number }[];
       tasks: { id: string; title: string }[];
       activity: {
         id: string;
@@ -133,11 +137,89 @@ function school(t: TestContext) {
     assign,
     student,
     token,
+    clock,
     advance: (days: number) => {
       stamp += days * 86400000;
     },
   };
 }
+test("una lectura de seguimiento queda reservada hasta la fecha y compara dos resultados del mismo lector", (t) => {
+  const { db, run, report, assign, student, token, profile2, advance, clock } = school(t);
+  const day = 86400000;
+  assign("tinta-grabado");
+  const baselineId = student(token, "student-work").activity.id;
+  const schedule = { baselineId, days: 3, rights: true };
+  assert.throws(() => run("path-follow-up", schedule), { status: 404 });
+  student(token, "submit", {taskId: baselineId, revision: 0, choice: 2});
+  student(token, "submit", {taskId: baselineId, revision: 1, choice: 0});
+  assert.throws(() => run("path-follow-up", { ...schedule, profileId: profile2 }), { status: 404 });
+  assert.throws(() => run("path-follow-up", { ...schedule, days: 2 }), { status: 400 });
+  db.exec("UPDATE workspace_pilots SET ends_at=starts_at+86400000 WHERE workspace_id='club'");
+  assert.throws(() => run("path-follow-up", schedule), /follow_up_outside_term/);
+  db.exec("UPDATE workspace_pilots SET ends_at=starts_at+60*86400000 WHERE workspace_id='club'");
+  db.exec("UPDATE weekly_workspace_usage SET assigned=150 WHERE workspace_id='club'");
+  assert.throws(() => run("path-follow-up", schedule), /assignment_quota/);
+  assert.deepEqual(report().followUps, []);
+  db.exec("UPDATE weekly_workspace_usage SET assigned=1 WHERE workspace_id='club'");
+  const outcome = run("path-follow-up", schedule);
+  assert.equal(outcome.assigned, 1);
+  const open = outcome.opensAt;
+  assert.equal(open, Date.UTC(2026, 5, 13, 5));
+  assert.equal(readingOpensAt(Date.UTC(2027, 0, 1, 4, 59, 59), 3), Date.UTC(2027, 0, 3, 5));
+  const retry = run("path-follow-up", { ...schedule, days: 7 });
+  assert.equal(retry.assigned, 0);
+  assert.equal(retry.opensAt, open);
+  assert.equal(assign("papel-con-tiza").assigned, 0);
+  const followUp = report().followUps?.[0];
+  assert.equal(followUp?.available, 0);
+  assert.equal(followUp?.baselineAttempts, 2);
+  const taskId = followUp!.id;
+  const checkUpcoming = (childToken: string) => student(childToken, "student-work").upcoming.map(row => ({ ...row }));
+  assert.deepEqual(checkUpcoming(token), [{ title: "El dibujo debajo del papel", opensAt: open }]);
+  assert.throws(() => student(token, "student-work", { taskId }), {status: 404});
+  assert.throws(() => student(token, "submit", { taskId, revision: 0, choice: 1 }), {status: 404});
+  advance((open - clock() - 1) / day);
+  const fresh = student(run("entry").code, "enter").studentToken;
+  const before = student(fresh, "student-work", {checkOnly: true}).revision;
+  assert.equal(checkUpcoming(fresh).length, 1);
+  advance(1 / day);
+  assert.notEqual(student(fresh, "student-work", {checkOnly: true}).revision, before);
+  assert.deepEqual(checkUpcoming(fresh), []);
+  assert.equal(student(fresh, "student-work").activity.id, taskId);
+  student(fresh, "submit", {taskId,revision:0,choice:1});
+  const finished = report().followUps?.[0];
+  assert.equal(finished?.completedAt, open);
+  assert.equal(finished?.baselineUnderstood, 1);
+  assert.equal(finished?.attempts, 1);
+  assert.equal(finished?.understood, 1);
+  const exported = run("export-profile", {}, "owner") as unknown as { activities: { title: string; opensAt: number | null }[] };
+  assert.equal(exported.activities.find(({ title }) => title === "El dibujo debajo del papel")?.opensAt, open);
+  run("archive", {}, "owner");
+  run("delete-profile", { confirm: true }, "owner");
+  assert.equal(db.prepare("SELECT COUNT(*) AS amount FROM reading_follow_ups").get()?.amount, 0);
+});
+
+test("la programación respeta textos ya asignados y empareja la misma habilidad y modalidad", (t) => {
+  const { assign, run, student, token } = school(t);
+  assign("tinta-grabado");
+  const baselineId = student(token, "student-work").activity.id;
+  student(token, "submit", { taskId: baselineId, revision: 0, choice: 0 });
+  assign("papel-con-tiza");
+  assert.throws(() => run("path-follow-up", { baselineId, days: 3, rights: true }), /already_assigned/);
+  let pairs = 0;
+  for (const item of pathwayCatalog) {
+    const key = companionText(item.key);
+    if (!key) continue;
+    pairs++;
+    assert.equal(companionText(key), item.key);
+    const other = pathwayCatalog.find(x => x.key === key);
+    assert.equal(other?.skill, item.skill);
+    assert.equal(other?.level, item.level);
+    assert.equal(other?.mode, item.mode);
+  }
+  assert.equal(pairs, 8);
+});
+
 test("la ruta registra opciones reales sin duplicarlas ni adelantar la respuesta esperada", (t) => {
   const { db, run, report, assign, student, token, profile2 } = school(t);
   const { materialId } = assign("tinta-grabado");
@@ -249,7 +331,7 @@ test("el interés decide entre dos prácticas posibles y el objetivo adulto pued
 });
 
 test("el catálogo original cubre las ocho habilidades, las tres modalidades y los ocho temas", () => {
-  assert.equal(new Set(pathwayCatalog.map((a) => a.key)).size, 26);
+  assert.equal(new Set(pathwayCatalog.map((a) => a.key)).size, 28);
   assert.equal(new Set(pathwayCatalog.map((a) => a.topic)).size, 8);
   assert.ok(new Set(pathwayCatalog.map((a) => a.genre)).size >= 10);
   for (const [level, skills] of Object.entries(stageSkills))

@@ -11,8 +11,14 @@ import {
 import {
   skillTitle,
   type PathReport,
+  type PathHistoryRow,
   type CatalogItem,
 } from "@/lib/reader-path";
+import {
+  companionText,
+  followUpDays,
+} from "@/servidor-cuentas/reading-follow-up.mjs";
+import { evidenceWindow } from "@/servidor-cuentas/pathway-evidence.mjs";
 import { PathOverview, ActivityPreview } from "./overview";
 import { PathForm } from "./form";
 import { DraftWorkshop } from "./draft-workshop";
@@ -103,6 +109,50 @@ export default async function PathPage({
       </PathForm>
     );
   }
+  function schedule(row: PathHistoryRow) {
+    if (
+      !report.editable ||
+      row.completedAt === null ||
+      report.readAt === undefined ||
+      row.completedAt < report.readAt - evidenceWindow
+    )
+      return null;
+    const key = companionText(row.key);
+    if (!key || report.assigned.includes(key) || report.withdrawn.includes(key))
+      return null;
+    const item = pathwayCatalog.find(
+      (entry) => entry.key === key && entry.level === report.level,
+    );
+    if (!item) return null;
+    return (
+      <div className={styles.answers}>
+        <ActivityPreview
+          item={item}
+          label={`Programar seguimiento con «${item.title}»`}
+        >
+          <PathForm {...scope} part="follow-up" button="Programar lectura">
+            <input type="hidden" name="baselineId" value={row.id} />
+            <label>
+              Cuándo podrá abrirla
+              <select name="days" defaultValue="3" required>
+                {followUpDays.map((days) => (
+                  <option key={days} value={days}>
+                    En {days} días
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>
+                <input type="checkbox" name="reviewed" required /> Revisé el
+                texto y la pregunta.
+              </span>
+            </label>
+          </PathForm>
+        </ActivityPreview>
+      </div>
+    );
+  }
   return (
     <article className={styles.page}>
       <nav className={styles.nav} aria-label="Navegación del perfil">
@@ -118,7 +168,7 @@ export default async function PathPage({
           Guía del taller de lectura y escritura
         </Link>
       </nav>
-      <PathOverview report={report} assign={assign} />
+      <PathOverview report={report} assign={assign} schedule={schedule} />
       {report.editable && (
         <section className={styles.panel}>
           <h2>Lo que acuerdan al leer juntos</h2>
