@@ -10,12 +10,14 @@ export function WorkshopAssignmentForm({
   profileId,
   level,
   titles,
+  initialVariant,
   group,
 }: {
   workspaceId: string;
   profileId: string;
   level: Stage;
   titles: Record<WorkshopVariant, string>;
+  initialVariant: WorkshopVariant;
   group?: { id: string; name: string } | null;
 }) {
   const [message, submit, pending] = useActionState(assignWorkshopPractice, "");
@@ -27,7 +29,7 @@ export function WorkshopAssignmentForm({
       {group && <input type="hidden" name="groupId" value={group.id} />}
       <label>
         Texto de la práctica
-        <select name="variant" required>
+        <select name="variant" defaultValue={initialVariant} required>
           <option value="primera">{titles.primera}</option>
           <option value="nuevo">{titles.nuevo}</option>
         </select>

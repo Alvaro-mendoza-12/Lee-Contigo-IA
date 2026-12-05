@@ -43,10 +43,12 @@ export default function ReaderPrivacy() {
       <p>
         Usa un alias que permita reconocer el perfil en casa. El aula guarda el
         nivel de lectura y, a medida que se usa, las actividades asignadas, el
-        avance, las opciones que eligió en las preguntas y las metas. La persona adulta que autorizó el perfil puede
-        consultarlos para preparar y acompañar las lecturas. Mantén fuera del
-        perfil el nombre completo, el documento de identidad, la dirección, las
-        fotos y los datos de salud.
+        avance, las opciones que eligió en las preguntas, las metas y el apoyo
+        que su acompañante observó en las actividades. La persona adulta que
+        autorizó el perfil puede consultarlos para preparar y acompañar las
+        lecturas. Los borradores del taller se quedan en la página. Mantén fuera
+        del perfil el nombre completo, el documento de identidad, la dirección,
+        las fotos y los datos de salud.
       </p>
 
       <h2>Cómo retirar el permiso</h2>

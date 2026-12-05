@@ -1,4 +1,4 @@
-import { workshopAssignments } from "./workshop-assignments.mjs";
+import { workshopAssignments, workshopObservationReport } from "./workshop-assignments.mjs";
 import { answerFields, answerJoins, readingAnswerRecord } from "./reading-answers.mjs";
 import { exportFollowUpObservations } from "./reading-follow-up.mjs";
 
@@ -66,6 +66,9 @@ export function exportProfile(db, profile, workspaceId) {
     followUpObservations: exportFollowUpObservations(db, profileId, workspaceId),
     workshopAssignments: workshopAssignments(db, profileId).map(
       ({ stage, variant, assignedAt, completedAt }) => ({ stage, variant, assignedAt, completedAt }),
+    ),
+    workshopObservations: workshopObservationReport(db, profileId).map(
+      ({ stage, variant, skill, support, observedAt }) => ({ stage, variant, skill, support, observedAt }),
     ),
   };
 }

@@ -42,6 +42,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       DROP TABLE reading_follow_ups;
       DROP TABLE reading_task_answers;
@@ -70,7 +71,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   openAccounts(migrated).close();
   const latest = new DatabaseSync(migrated);
   try {
-    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 16);
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 17);
     assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
     const rows = () => latest
       .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
@@ -113,6 +114,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       DROP TABLE reading_follow_ups;
       DROP TABLE reading_task_answers;
@@ -130,7 +132,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   openAccounts(migrated).close();
   const current = new DatabaseSync(migrated);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 16);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 17);
     assert.deepEqual({...current.prepare("SELECT attempts,understood,completed_at FROM learning_tasks WHERE id='t'").get()}, {
       attempts: 2, understood: 1, completed_at: 20,
     });
@@ -159,6 +161,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       DROP TABLE reading_follow_ups;
       INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
@@ -176,7 +179,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   openAccounts(next).close();
   const current = new DatabaseSync(next);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 16);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 17);
     assert.equal(current.prepare("SELECT choice FROM reading_task_answers WHERE task_id='t'").get()?.choice, 0);
     assert.deepEqual(current.prepare("SELECT * FROM reading_follow_ups").all(), []);
     const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -202,6 +205,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   try {
     previous.exec(`
       PRAGMA foreign_keys=ON;
+      DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
       INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
       INSERT INTO learning_profiles(id,workspace_id,alias,level) VALUES('p','familia','Ceibo','fluidez');
@@ -219,7 +223,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 16);
+  assert.equal(verifyDatabase(after), 17);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_ups").get() }, {
@@ -237,6 +241,55 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
       assert.throws(check);
     }
     migrated.exec("DROP TABLE reading_follow_up_observations");
+    assert.throws(() => verifyDatabase(after), /base_invalida/);
+  } finally {
+    migrated.close();
+  }
+});
+
+test("la migración de v16 conserva las prácticas y el respaldo exige sus observaciones", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-taller-v16-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const before = join(dir, "anterior.sqlite");
+  const after = join(dir, "migrada.sqlite");
+  openAccounts(before).close();
+  const previous = new DatabaseSync(before);
+  try {
+    previous.exec(`
+      PRAGMA foreign_keys=ON;
+      DROP TABLE workshop_observations;
+      INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
+      INSERT INTO learning_profiles(id,workspace_id,alias,level) VALUES('p','familia','Ceibo','fluidez');
+      INSERT INTO workshop_assignments VALUES('primera','p','fluidez','primera',10,20);
+      INSERT INTO workshop_assignments VALUES('nuevo','p','fluidez','nuevo',12,NULL);
+      PRAGMA user_version=16;
+    `);
+  } finally {
+    previous.close();
+  }
+  await copyFile(before, after);
+  openAccounts(after).close();
+  openAccounts(after).close();
+  assert.equal(verifyDatabase(before), 16);
+  assert.equal(verifyDatabase(after), 17);
+  const migrated = new DatabaseSync(after);
+  try {
+    assert.deepEqual(
+      migrated.prepare("SELECT completed_at FROM workshop_assignments ORDER BY assigned_at").all().map(({ completed_at }) => completed_at),
+      [20, null],
+    );
+    assert.deepEqual(migrated.prepare("SELECT * FROM workshop_observations").all(), []);
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    if (spawnSync(python, ["--version"], { windowsHide: true }).status === 0) {
+      const script = fileURLToPath(new URL("../operaciones/comparar-bases.py", import.meta.url));
+      const check = () => execFileSync(python, [script, before, after, "migracion"], {
+        windowsHide: true, stdio: "pipe", timeout: 10000,
+      });
+      assert.doesNotThrow(check);
+      migrated.exec("INSERT INTO workshop_observations VALUES('primera','reading','juntos',30)");
+      assert.throws(check);
+    }
+    migrated.exec("DROP TABLE workshop_observations");
     assert.throws(() => verifyDatabase(after), /base_invalida/);
   } finally {
     migrated.close();

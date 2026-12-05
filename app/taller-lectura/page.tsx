@@ -8,7 +8,11 @@ import {
   type WorkshopAssignment,
   type WorkshopVariant,
 } from "@/lib/learning";
-import { workshopLesson } from "@/lib/literacy-workshop";
+import {
+  workshopCriteria,
+  workshopCriterionKeys,
+  workshopLesson,
+} from "@/lib/literacy-workshop";
 import { readingAccess, requireReadingAccess } from "@/lib/reading-access";
 import { learnerRequest } from "@/app/aprender/session";
 import { Workshop } from "./workshop";
@@ -162,24 +166,17 @@ export default async function WorkshopPage({
             <ClipboardList aria-hidden="true" />
             <div>
               <h2 id="taller-docente">Qué observar al acompañar</h2>
-              <p>{lesson.observation}</p>
               <dl>
-                <div>
-                  <dt>Escritura</dt>
-                  <dd>{lesson.criteria.writing}</dd>
-                </div>
-                <div>
-                  <dt>Ortografía</dt>
-                  <dd>{lesson.criteria.spelling}</dd>
-                </div>
-                <div>
-                  <dt>Resolución de problemas</dt>
-                  <dd>{lesson.criteria.problem}</dd>
-                </div>
+                {workshopCriterionKeys.map((skill) => (
+                  <div key={skill}>
+                    <dt>{workshopCriteria[skill]}</dt>
+                    <dd>{lesson.criteria[skill]}</dd>
+                  </div>
+                ))}
               </dl>
               <p>
                 Pídele que lo intente antes de mostrarle el ejemplo. Registra en
-                el plan semanal cuánto apoyo necesitó.
+                el plan semanal cuánto apoyo necesitó en esta práctica.
               </p>
               <Link
                 className={`${styles.textLink} ${styles.guideLink}`}

@@ -32,9 +32,12 @@ import {
 import {
   assignWorkshop,
   initializeWorkshopAssignments,
+  initializeWorkshopObservations,
+  saveWorkshopObservations,
   workshopAssignment,
   prepareWorkshopAssignments,
   workshopGroupProgress,
+  workshopObservationReport,
 } from "./workshop-assignments.mjs";
 
 export function migrateLearningLibrary(db) {
@@ -91,6 +94,7 @@ export function initializeLearning(db) {
   initializeSchoolConsent(db);
   initializePathway(db);
   initializeWorkshopAssignments(db);
+  initializeWorkshopObservations(db);
   initializeReadingAnswers(db);
   initializeReadingFollowUps(db);
   initializeFollowUpObservations(db);
@@ -564,10 +568,14 @@ export function createLearning(
         if (operation === "weekly-save") return report;
         const group = groups.find(({ id }) => id === profile.groupId);
         const readers = group && groupReaders(group.id);
+        const canReviewWorkshop = allowsProcessing(profile);
         return {
           ...report,
-          workshopAssignments: allowsProcessing(profile)
+          workshopAssignments: canReviewWorkshop
             ? assignedWorkshops.all(profile.id)
+            : [],
+          workshopEvidence: canReviewWorkshop
+            ? workshopObservationReport(db, profile.id)
             : [],
           workshopGroup:
             group && readers && access.active
@@ -578,6 +586,14 @@ export function createLearning(
                 }
               : null,
         };
+      }
+      if (operation === "workshop-observe") {
+        const profile = getProfile();
+        requireProcessing(profile);
+        if (!access.active || profile.archived) fail(403, "read_only");
+        return saveWorkshopObservations(
+          db, profile.id, text(input.assignmentId, 64), now(), input.changes,
+        );
       }
       if (
         operation === "workshop-assign" ||

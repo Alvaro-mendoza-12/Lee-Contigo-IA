@@ -1,11 +1,35 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
-import { workshopTransfer } from "../../lib/literacy-workshop";
+import {
+  literacyWorkshop,
+  workshopTransfer,
+  type WorkshopLesson,
+} from "../../lib/literacy-workshop";
 import { addReader, getEntry } from "./helpers/aula";
 import { grantPilot, openAccount } from "./helpers/comercial";
 
-test("una práctica asignada enlaza el plan adulto y el taller del lector sin enviar su borrador", async ({
+async function answerWorkshop(page: Page, lesson: WorkshopLesson) {
+  for (const [index, question] of lesson.questions.entries()) {
+    await page
+      .getByRole("radio", {
+        name: question.choices[question.correct],
+        exact: true,
+      })
+      .check();
+    await page.getByRole("button", { name: "Comprobar mi respuesta" }).click();
+    await page
+      .getByRole("button", {
+        name:
+          index === lesson.questions.length - 1
+            ? "Ir a escribir"
+            : "Siguiente actividad",
+      })
+      .click();
+  }
+}
+
+test("el taller enlaza dos prácticas con las observaciones adultas y mantiene privado el borrador", async ({
   page,
   browser,
   baseURL,
@@ -35,6 +59,7 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
   await expect(
     assignments.getByText("Pendiente", { exact: true }),
   ).toBeVisible();
+  await expect(assignments.getByText(/^Registrar apoyo/)).toHaveCount(0);
   await assignments
     .getByRole("link", { name: "Abrir guía de " + lesson.title })
     .click();
@@ -67,25 +92,7 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
     await expect(
       child.getByRole("region", { name: "Qué observar al acompañar" }),
     ).toHaveCount(0);
-    for (const [index, question] of lesson.questions.entries()) {
-      await child
-        .getByRole("radio", {
-          name: question.choices[question.correct],
-          exact: true,
-        })
-        .check();
-      await child
-        .getByRole("button", { name: "Comprobar mi respuesta" })
-        .click();
-      await child
-        .getByRole("button", {
-          name:
-            index === lesson.questions.length - 1
-              ? "Ir a escribir"
-              : "Siguiente actividad",
-        })
-        .click();
-    }
+    await answerWorkshop(child, lesson);
     await expect(
       child.getByText(lesson.writing.plan, { exact: true }),
     ).toBeVisible();
@@ -139,6 +146,120 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
     await expect(
       assignments.getByText("Marcada como terminada", { exact: true }),
     ).toBeVisible();
+    const record = (adultPage: Page, title: string) =>
+      adultPage
+        .getByRole("region", { name: "Prácticas del taller" })
+        .getByRole("listitem")
+        .filter({
+          has: adultPage.getByRole("link", { name: "Abrir guía de " + title }),
+        });
+    const first = record(page, lesson.title);
+    await first.getByText(/^Registrar apoyo/).click();
+    await first
+      .getByLabel("Comprensión", { exact: true })
+      .selectOption("independiente");
+    await first
+      .getByLabel("Resolución de problemas", { exact: true })
+      .selectOption("en_proceso");
+    await first.getByRole("button", { name: "Guardar observaciones" }).click();
+    await expect(first.getByRole("status")).toHaveText(
+      "Observaciones de la práctica guardadas.",
+    );
+    await expect(
+      page.getByRole("complementary", { name: "Próximo paso del taller" }),
+    ).toContainText("Próximo paso en resolución de problemas");
+
+    const parallel = await page.context().newPage();
+    try {
+      await parallel.goto(page.url());
+      const otherEdit = record(parallel, lesson.title);
+      await otherEdit.getByText(/^Registrar apoyo/).click();
+      await otherEdit
+        .getByLabel("Comprensión", { exact: true })
+        .selectOption("en_proceso");
+      await first
+        .getByLabel("Comprensión", { exact: true })
+        .selectOption("juntos");
+      await first
+        .getByRole("button", { name: "Guardar observaciones" })
+        .click();
+      await expect(first.getByRole("status")).toHaveText(
+        "Observaciones de la práctica guardadas.",
+      );
+      await otherEdit
+        .getByRole("button", { name: "Guardar observaciones" })
+        .click();
+      await expect(otherEdit.getByRole("status")).toContainText(
+        "Otra persona guardó cambios",
+      );
+      await otherEdit
+        .getByRole("button", { name: "Cargar lo guardado" })
+        .click();
+      await expect(
+        otherEdit.getByLabel("Comprensión", { exact: true }),
+      ).toHaveValue("juntos");
+    } finally {
+      await parallel.close();
+    }
+
+    const another = literacyWorkshop.fluidez;
+    await assignments
+      .getByText("Asignar una práctica del taller", { exact: true })
+      .click();
+    await assignments
+      .getByLabel("Texto de la práctica")
+      .selectOption("primera");
+    await assignments.getByRole("button", { name: "Asignar práctica" }).click();
+    await expect(
+      record(page, another.title).getByText("Pendiente"),
+    ).toBeVisible();
+    await child.reload();
+    await child.getByRole("link", { name: new RegExp(another.title) }).click();
+    await answerWorkshop(child, another);
+    await child.getByRole("button", { name: "Empezar a escribir" }).click();
+    await child.getByRole("button", { name: "Revisar mi texto" }).click();
+    await child.getByRole("button", { name: "Terminar práctica" }).click();
+    await expect(
+      child.getByRole("heading", { name: "Práctica terminada" }),
+    ).toBeVisible();
+    await page.reload();
+    const second = record(page, another.title);
+    await second.getByText(/^Registrar apoyo/).click();
+    await second
+      .getByLabel("Comprensión", { exact: true })
+      .selectOption("independiente");
+    await second.getByRole("button", { name: "Guardar observaciones" }).click();
+    await expect(second.getByRole("status")).toHaveText(
+      "Observaciones de la práctica guardadas.",
+    );
+    await page.reload();
+    await assignments.getByText(/^Comparar dos textos/).click();
+    const reading = assignments
+      .getByRole("heading", { name: "Comprensión" })
+      .locator("..");
+    await expect(
+      reading.getByText("Lo hizo con ayuda", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      reading.getByText("Lo hizo por su cuenta", { exact: true }),
+    ).toBeVisible();
+    const problem = assignments
+      .getByRole("heading", { name: "Resolución de problemas" })
+      .locator("..");
+    await expect(
+      problem.getByText("Sin observar", { exact: true }),
+    ).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 780 });
+    await record(page, another.title)
+      .getByText(/^Registrar apoyo/)
+      .click();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+    expect(
+      (await new AxeBuilder({ page }).include("#practicas-taller").analyze())
+        .violations,
+    ).toEqual([]);
   } finally {
     await childContext.close();
   }

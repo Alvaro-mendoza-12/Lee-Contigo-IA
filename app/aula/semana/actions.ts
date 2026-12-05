@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { workshopCriterionKeys } from "@/lib/literacy-workshop";
+import { observationLabels } from "@/lib/weekly-plan";
 import {
   adultServiceRequest,
   sameWorkspaceOrigin,
@@ -49,6 +51,74 @@ export async function assignWorkshopPractice(
   return assigned === 1
     ? "Práctica asignada a un lector."
     : `Práctica asignada a ${assigned} lectores.`;
+}
+
+type WorkshopReviewResult = {
+  message: string;
+  saved?: boolean;
+  conflict?: boolean;
+};
+
+export async function saveWorkshopReview(
+  context: { workspaceId: string; profileId: string; assignmentId: string },
+  form: FormData,
+): Promise<WorkshopReviewResult> {
+  if (!(await sameWorkspaceOrigin()))
+    return { message: "Vuelve a abrir el plan desde tu cuenta." };
+  const changes = workshopCriterionKeys
+    .filter((skill) => form.has("previous-" + skill))
+    .map((skill) => ({
+      skill,
+      support: form.get(skill),
+      previous: form.get("previous-" + skill),
+    }));
+  const validValue = (value: FormDataEntryValue | null) =>
+    typeof value === "string" &&
+    (value === "" || Object.hasOwn(observationLabels, value));
+  if (
+    !changes.length ||
+    !changes.every(
+      ({ support, previous }) => validValue(support) && validValue(previous),
+    )
+  )
+    return { message: "Revisa las opciones que seleccionaste." };
+  const reply = await adultServiceRequest("learning", {
+    operation: "workshop-observe",
+    input: {
+      ...context,
+      changes: changes.map(({ skill, support, previous }) => ({
+        skill,
+        support: support || null,
+        previous: previous || null,
+      })),
+    },
+  });
+  if (reply.status === 401)
+    return {
+      message: "Tu sesión terminó. Vuelve a entrar con tu cuenta adulta.",
+    };
+  if (reply.status === 403 || reply.status === 404)
+    return { message: "Esta práctica no admite cambios con tu acceso actual." };
+  if (reply.status === 409) {
+    const result = await reply.json().catch(() => null);
+    if (result?.error === "workshop_observation_changed") {
+      revalidatePath("/aula/semana");
+      return {
+        conflict: true,
+        message:
+          "Otra persona guardó cambios en esta práctica. Carga lo guardado para continuar.",
+      };
+    }
+    return {
+      message: "El lector debe terminar esta práctica antes de registrarla.",
+    };
+  }
+  if (!reply.ok)
+    return {
+      message: "No pudimos guardar las observaciones. Inténtalo de nuevo.",
+    };
+  revalidatePath("/aula/semana");
+  return { message: "Observaciones de la práctica guardadas.", saved: true };
 }
 
 export async function saveWeek(

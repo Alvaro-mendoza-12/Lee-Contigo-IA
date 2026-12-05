@@ -62,27 +62,84 @@
   font-weight: 800;
 }
 
-.assignments {
+.assignments,
+.reviewList {
   display: grid;
   gap: 0.55rem;
   padding: 0;
   list-style: none;
 }
 
-.assignments li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.25rem 1rem;
+.assignments li,
+.reviewList li {
   border: 1px solid #c8dacf;
   border-radius: 0.7rem;
   padding: 0.7rem 0.85rem;
   background: var(--sage);
 }
 
-.guideLink {
+.assignments li,
+.reviewHeading,
+.reviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.reviewHeading a,
+.reviewFields legend {
   font-weight: 750;
+}
+
+.reviewFields,
+.reviewResults {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.reviewFields > div,
+.reviewResults > div {
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  padding: 0.75rem;
+  background: var(--white);
+  border-radius: 0.75rem;
+}
+
+.reviewResults dt {
+  font-weight: 750;
+}
+
+.reviewFields p,
+.reviewResults dd,
+.workshopNext p {
+  margin: 0;
+}
+
+.reviewFields select {
+  width: 100%;
+}
+
+.reviewActions {
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.workshopNext {
+  display: grid;
+  gap: 0.35rem;
+  margin: 1rem 0;
+  padding: 0.85rem;
+  background: var(--mint);
+  border-radius: 0.75rem;
 }
 
 @media print {

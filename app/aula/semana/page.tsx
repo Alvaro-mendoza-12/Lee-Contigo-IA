@@ -13,9 +13,10 @@ import {
   type Skill,
   type Support,
 } from "@/lib/weekly-plan";
-import { stages, type Stage, type WorkshopVariant } from "@/lib/learning";
-import { workshopLesson } from "@/lib/literacy-workshop";
-import { WeeklyForm, WorkshopAssignmentForm } from "./forms";
+import { stages } from "@/lib/learning";
+import { workshopGuideUrl } from "@/lib/literacy-workshop";
+import { WeeklyForm } from "./forms";
+import { WorkshopPractices } from "./workshop-practices";
 import styles from "../learning.module.css";
 import reportStyles from "./semana.module.css";
 
@@ -62,10 +63,6 @@ export default async function WeekPage({
   };
   const prefix = "Semana del " + weekLabel(current.id);
   const count = current.alone + current.hinted + current.review;
-  const workshopGuide = (stage: Stage, variant: WorkshopVariant) =>
-    "/taller-lectura?" +
-    new URLSearchParams({ etapa: stage, texto: variant, espacio, perfil }) +
-    "#guia-taller";
   return (
     <article className={styles.shell}>
       <nav className={styles.nav}>
@@ -169,87 +166,31 @@ export default async function WeekPage({
         )}
       </section>
       {report.workshopAssignments && (
-        <section className={styles.card} aria-labelledby="practicas-taller">
-          <h2 id="practicas-taller">Prácticas del taller</h2>
-          <p>
-            El lector encuentra la práctica en Mis lecturas y marca cuándo la
-            termina. Usa las observaciones de abajo para registrar cómo le fue.
-          </p>
-          {report.workshopAssignments.length ? (
-            <ul className={reportStyles.assignments}>
-              {report.workshopAssignments.map(
-                ({ id, stage, variant, completedAt }) => (
-                  <li key={id}>
-                    <Link
-                      href={workshopGuide(stage, variant)}
-                      className={reportStyles.guideLink}
-                      aria-label={`Abrir guía de ${workshopLesson(stage, variant).title}`}
-                    >
-                      {workshopLesson(stage, variant).title}
-                    </Link>
-                    <span>
-                      {completedAt === null
-                        ? "Pendiente"
-                        : "Marcada como terminada"}
-                    </span>
-                  </li>
-                ),
-              )}
-            </ul>
-          ) : (
-            <p>Este lector aún no tiene prácticas del taller asignadas.</p>
-          )}
-          {!!report.workshopGroup?.progress.length && (
-            <details className={styles.disclosure}>
-              <summary>Avance del grupo {report.workshopGroup.name}</summary>
-              <ul className={reportStyles.assignments}>
-                {report.workshopGroup.progress.map(
-                  ({ stage, variant, assigned, completed }) => (
-                    <li key={stage + variant}>
-                      <strong>{workshopLesson(stage, variant).title}</strong>
-                      <span>
-                        {completed} de {assigned} marcaron la práctica como
-                        terminada
-                      </span>
-                    </li>
-                  ),
-                )}
-              </ul>
-            </details>
-          )}
-          {report.editable && (
-            <details className={styles.disclosure}>
-              <summary>Asignar una práctica del taller</summary>
-              <WorkshopAssignmentForm
-                workspaceId={espacio}
-                profileId={perfil}
-                level={report.level}
-                titles={{
-                  primera: workshopLesson(report.level, "primera").title,
-                  nuevo: workshopLesson(report.level, "nuevo").title,
-                }}
-                group={report.workshopGroup}
-              />
-            </details>
-          )}
-        </section>
+        <WorkshopPractices
+          report={report}
+          workspaceId={espacio}
+          profileId={perfil}
+        />
       )}
       <section
         id="observaciones-del-taller"
         className={styles.card}
         aria-labelledby="taller-del-lector"
       >
-        <h2 id="taller-del-lector">Escritura, ortografía y resolución</h2>
+        <h2 id="taller-del-lector">Observaciones de otras actividades</h2>
         <p>
-          Registra lo que el lector pudo hacer al escribir o resolver un
-          problema. Para comparar, observa la misma habilidad con otro texto de
-          dificultad parecida.
+          Anota lo que observaste durante la semana al escribir, revisar la
+          ortografía o resolver un problema, por ejemplo en el cuaderno.
         </p>
-        <Link href={workshopGuide(report.level, "primera")}>
+        <Link
+          href={workshopGuideUrl(report.level, "primera", { espacio, perfil })}
+        >
           Abrir el taller y su guía
         </Link>
         <p>
-          <Link href={workshopGuide(report.level, "nuevo")}>
+          <Link
+            href={workshopGuideUrl(report.level, "nuevo", { espacio, perfil })}
+          >
             Usar otro texto de la misma etapa
           </Link>
         </p>

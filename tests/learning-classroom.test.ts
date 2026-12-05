@@ -82,6 +82,8 @@ function fixture(t: TestContext, initialTime = Date.now()) {
       materials: { id: string; title: string }[];
       material: { passage: string };
       workshopAssignments: WorkshopAssignment[];
+      workshopEvidence: NonNullable<WeeklyReport["workshopEvidence"]>;
+      workshopObservations: { stage: string; variant: string; skill: string; support: string; observedAt: number }[];
       workshopGroup: WeeklyReport["workshopGroup"];
     };
   }
@@ -198,6 +200,55 @@ test("cada docente registra y consulta las observaciones del taller solo en su g
   assert.deepEqual(report().weeks[0].observations, [
     { skill: "problemas", support: "independiente" },
   ]);
+});
+
+test("las observaciones siguen el texto completado y respetan el alcance del docente y los cambios simultáneos", (t) => {
+  const { db, adult, child, advance } = fixture(t);
+  const groupId = adult("titular", "colegio", "group", {
+    name: "Taller Sur", course: "Lectura", responsible: "uno",
+  }).id;
+  const profileId = adult("titular", "colegio", "profile", { alias: "Cedro", level: "inicial", groupId }).id;
+  const other = adult("titular", "colegio", "profile", { alias: "Nogal", level: "inicial", groupId }).id;
+  const weekly = () => adult("uno", "colegio", "weekly-report", { profileId });
+  for (const variant of ["primera", "nuevo"]) {
+    adult("uno", "colegio", "workshop-assign", { profileId, target: "profile", stage: "inicial", variant });
+  }
+  const first = weekly().workshopAssignments.find(({ variant }) => variant === "primera")!;
+  const later = weekly().workshopAssignments.find(({ variant }) => variant === "nuevo")!;
+  const token = child(adult("uno", "colegio", "entry", { profileId }).code, "enter").studentToken;
+  const writing = { skill: "writing", support: "juntos", previous: null };
+  const mark = (user: string, assignmentId: string, changes: unknown[], reader = profileId) =>
+    adult(user, "colegio", "workshop-observe", { profileId: reader, assignmentId, changes });
+  assert.throws(() => mark("uno", first.id, [writing]), /workshop_unfinished/);
+  child(token, "workshop-complete", { assignmentId: first.id });
+  assert.throws(() => mark("dos", first.id, [writing]), /not_found/);
+  assert.throws(() => mark("uno", first.id, [writing], other), /not_found/);
+  assert.throws(() => mark("uno", first.id, [writing, writing]), /invalid_input/);
+  assert.throws(() => mark("uno", first.id, [{ ...writing, support: "nota" }]), /invalid_input/);
+  mark("uno", first.id, [writing]);
+  const before = adult("titular", "colegio", "export-profile", { profileId }).workshopObservations;
+  advance(5000);
+  mark("uno", first.id, [writing]);
+  assert.deepEqual(adult("titular", "colegio", "export-profile", { profileId }).workshopObservations, before);
+  assert.throws(() => mark("titular", first.id, [
+    { skill: "spelling", support: "en_proceso", previous: null },
+    { ...writing, support: "independiente" },
+  ]), /workshop_observation_changed/);
+  assert.equal(weekly().workshopEvidence.length, 1);
+  child(token, "workshop-complete", { assignmentId: later.id });
+  mark("uno", later.id, [{ ...writing, support: "independiente" }]);
+  const exported = adult("titular", "colegio", "export-profile", { profileId }).workshopObservations;
+  assert.deepEqual(exported.map(({ variant, support }) => [variant, support]).sort(), [
+    ["nuevo", "independiente"], ["primera", "juntos"],
+  ]);
+  assert.equal(Object.hasOwn(child(token, "student-work"), "workshopEvidence"), false);
+  assert.equal(Object.hasOwn(child(token, "workshop-open", { assignmentId: first.id }), "observations"), false);
+  mark("uno", first.id, [{ ...writing, support: null, previous: "juntos" }]);
+  assert.deepEqual(weekly().workshopEvidence.map(({ assignmentId }) => assignmentId), [later.id]);
+  adult("titular", "colegio", "archive", { profileId });
+  assert.throws(() => mark("titular", first.id, [writing]), /read_only/);
+  adult("titular", "colegio", "delete-profile", { profileId, confirm: true });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM workshop_observations").get()?.n, 0);
 });
 for (const transition of ["revocation", "suspension", "expiry"]) {
   test(

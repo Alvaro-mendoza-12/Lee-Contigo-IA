@@ -39,11 +39,14 @@ export default function SchoolPrivacy() {
       <h2>Qué se guarda y quién puede verlo</h2>
       <p>
         El perfil guarda un alias, la etapa lectora, las actividades y su
-        progreso, incluidas las opciones elegidas en las preguntas. El titular del colegio organiza las plazas. Un docente
-        autorizado puede ver las lecturas de sus propios grupos. La constancia
-        de autorización queda vinculada a la cuenta adulta que la otorgó. Usa un
-        apodo y mantén fuera del aula el nombre completo, los documentos, las
-        fotos, las direcciones y los datos de contacto del menor.
+        progreso, incluidas las opciones elegidas en las preguntas y el apoyo
+        que observó el docente. El titular del colegio organiza las plazas. Un
+        docente autorizado puede ver las actividades y observaciones de sus
+        propios grupos. Los borradores del taller se quedan en la página. La
+        constancia de autorización queda vinculada a la cuenta adulta que la
+        otorgó. Usa un apodo y mantén fuera del aula el nombre completo, los
+        documentos, las fotos, las direcciones y los datos de contacto del
+        menor.
       </p>
       <h2>Consultar o retirar el permiso</h2>
       <p>

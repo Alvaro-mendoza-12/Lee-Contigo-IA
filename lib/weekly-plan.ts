@@ -1,4 +1,5 @@
 import type { Stage, WorkshopAssignment, WorkshopVariant } from "./learning";
+import type { WorkshopCriterion } from "./literacy-workshop";
 
 export const weeklySkills = {
   sonidos: {
@@ -65,6 +66,11 @@ export const observationLabels = {
   independiente: "Lo hizo por su cuenta",
 } as const;
 export type Support = keyof typeof observationLabels;
+export type WorkshopEvidence = {
+  assignmentId: string;
+  skill: WorkshopCriterion;
+  support: Support;
+};
 export type ReadingWeek = {
   minutes?: number;
   id: string;
@@ -80,6 +86,7 @@ export type WeeklyReport = {
   editable: boolean;
   weeks: ReadingWeek[];
   workshopAssignments?: WorkshopAssignment[];
+  workshopEvidence?: WorkshopEvidence[];
   workshopGroup?: {
     id: string;
     name: string;

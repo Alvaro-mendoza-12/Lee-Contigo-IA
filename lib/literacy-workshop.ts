@@ -1,7 +1,30 @@
 import type { Stage, WorkshopVariant } from "./learning";
 
+export const workshopCriteria = {
+  reading: "Comprensión",
+  writing: "Escritura",
+  spelling: "Ortografía",
+  problem: "Resolución de problemas",
+} as const;
+export type WorkshopCriterion = keyof typeof workshopCriteria;
+export const workshopCriterionKeys = Object.keys(
+  workshopCriteria,
+) as WorkshopCriterion[];
+
 export function workshopLesson(stage: Stage, variant: WorkshopVariant) {
   return (variant === "nuevo" ? workshopTransfer : literacyWorkshop)[stage];
+}
+
+export function workshopGuideUrl(
+  stage: Stage,
+  variant: WorkshopVariant,
+  contexto: { espacio: string; perfil: string },
+) {
+  return (
+    "/taller-lectura?" +
+    new URLSearchParams({ etapa: stage, texto: variant, ...contexto }) +
+    "#guia-taller"
+  );
 }
 
 export type WorkshopQuestion = {
@@ -26,12 +49,7 @@ export type WorkshopLesson = {
     checklist: readonly string[];
     example: string;
   };
-  observation: string;
-  criteria: {
-    writing: string;
-    spelling: string;
-    problem: string;
-  };
+  criteria: Record<WorkshopCriterion, string>;
 };
 
 export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
@@ -87,9 +105,9 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
       ],
       example: "Leo trajo dos vasos. Después plantaron todas las semillas.",
     },
-    observation:
-      "Pide que señale «otros dos» y explique qué son. Observa si puede contar lo que pasó antes de escribirlo.",
     criteria: {
+      reading:
+        "Pídele que señale «otros dos» y explique qué son y por qué ayudaron a Ana.",
       writing:
         "Cuenta en orden qué hizo Leo y qué pasó después. Pídele que relea y revise la mayúscula y el punto.",
       spelling:
@@ -156,9 +174,9 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
       example:
         "Llegaba poca agua porque el tubo perdía agua. Primero guardaron dos litros para los brotes. Después dieron tres litros a cada jardinera.",
     },
-    observation:
-      "Pide que diferencie la causa del problema de la solución. En el reparto, observa si puede explicar por qué aparta dos litros primero.",
     criteria: {
+      reading:
+        "Pídele que diferencie la causa del problema de la solución y señale en qué párrafo encontró cada una.",
       writing:
         "Explica la causa y ordena los pasos del reparto. Pídele que relea el conector que usó y compruebe que une las ideas.",
       spelling:
@@ -231,9 +249,9 @@ export const literacyWorkshop: Record<Stage, WorkshopLesson> = {
       example:
         "Recomiendo el banco del patio para leer al mediodía. Tuvo 110 cm de sombra frente a 80 cm en el jardín. Volvería a medir si la lectura cambia de hora.",
     },
-    observation:
-      "Observa si distingue las mediciones iniciales de los datos comparables y reconoce en qué condiciones cambiaría su decisión.",
     criteria: {
+      reading:
+        "Pídele que señale cuándo se tomó cada medida y explique por qué Julia propone repetir la comparación.",
       writing:
         "Justifica la recomendación con las dos medidas comparables. Pídele que relea su razón y revise si explicó cuándo repetir la medición.",
       spelling:
@@ -296,9 +314,9 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
       ],
       example: "Omar acercó tres macetas. Al final pusieron tierra en todas.",
     },
-    observation:
-      "Comprueba si explica a qué se refiere «otras tres» y si ordena la acción de Omar y lo que hicieron después.",
     criteria: {
+      reading:
+        "Pídele que señale a qué se refiere «otras tres» y explique cómo lo supo al releer el párrafo.",
       writing:
         "Cuenta qué acercó Omar y qué hicieron al final. Pídele que relea y revise la mayúscula y el punto.",
       spelling:
@@ -366,9 +384,9 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
       example:
         "Lara tuvo una idea porque la lluvia mojó los carteles. Primero guardaron dos fundas para la entrada. Después dieron cuatro a cada mesa.",
     },
-    observation:
-      "Pide que justifique la causa con el primer párrafo y que explique por qué apartó dos fundas antes del reparto.",
     criteria: {
+      reading:
+        "Pídele que diferencie el problema de la propuesta de Lara y señale la frase que explica por qué se mojaron los carteles.",
       writing:
         "Explica por qué usaron fundas y cómo las repartieron. Pídele que relea el conector que une los pasos o explica la causa.",
       spelling:
@@ -441,9 +459,9 @@ export const workshopTransfer: Record<Stage, WorkshopLesson> = {
       example:
         "Recomiendo la plaza porque en la nueva prueba tomó 9 minutos y el parque, 13. Volvería a medir si cambia el estado del piso.",
     },
-    observation:
-      "Comprueba si usa la segunda medición para justificar la recomendación y si reconoce qué condición podría cambiar el resultado.",
     criteria: {
+      reading:
+        "Pídele que señale qué cambió entre las primeras pruebas y explique por qué Luz propone igualar las condiciones.",
       writing:
         "Recomienda un camino con los tiempos de la nueva prueba. Pídele que relea su razón y revise cuándo propone volver a comprobarla.",
       spelling:

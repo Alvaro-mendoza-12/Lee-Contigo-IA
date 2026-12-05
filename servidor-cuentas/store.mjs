@@ -32,7 +32,7 @@ import {
 } from "./self-registration.mjs";
 import { initializePathway } from "./pathway.mjs";
 import { migrateWeeklyObservations } from "./weekly-reading.mjs";
-import { initializeWorkshopAssignments } from "./workshop-assignments.mjs";
+import { initializeWorkshopAssignments, initializeWorkshopObservations } from "./workshop-assignments.mjs";
 import { initializeReadingAnswers } from "./reading-answers.mjs";
 import {
   initializeFollowUpObservations,
@@ -111,10 +111,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 16) return;
+    if (marker === appId && version === 17) return;
+    function upgradeWorkshopObservations() {
+      initializeWorkshopObservations(db);
+      db.exec("PRAGMA user_version = 17");
+    }
+    if (marker === appId && version === 16) return upgradeWorkshopObservations();
     function upgradeFollowUpObservations() {
       initializeFollowUpObservations(db);
-      db.exec("PRAGMA user_version = 16");
+      upgradeWorkshopObservations();
     }
     if (marker === appId && version === 15) return upgradeFollowUpObservations();
     function upgradeReadingFollowUps() {
