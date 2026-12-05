@@ -132,7 +132,7 @@ LEECONTIGO_LOAD_SECONDS=300 node --experimental-strip-types --test --test-name-p
 
 El ensayo de contención comprueba que la consulta de vigencia y el informe docente puedan leer datos confirmados mientras otra conexión tiene una transacción de escritura abierta. Las operaciones de guardar conservan su transacción de escritura, incluidas las comprobaciones de plazas y permisos.
 
-Para ensayar una jornada con más colegios, ajusta `LEECONTIGO_LOAD_SCHOOLS`. Cada colegio añade 25 lectores. Los grupos entran en tandas y luego se solapan durante todo el tramo cronometrado. En el informe aparecen separados los accesos, la vigencia, el guardado y los informes docentes. El laboratorio admite hasta 48 colegios y 20 minutos por ejecución. El alcance se limita a la API de cuentas en loopback.
+Para ensayar una jornada con más colegios, ajusta `LEECONTIGO_LOAD_SCHOOLS`. Cada colegio añade 25 lectores. La preparación de las invitaciones se reparte en ventanas simuladas. Los grupos entran en tandas y luego se solapan durante todo el tramo cronometrado con tiempo real. El informe mide los accesos, la vigencia, el guardado y los informes docentes. El laboratorio admite hasta 48 colegios y 20 minutos por ejecución. El alcance se limita a la API de cuentas en loopback.
 
 ```sh
 LEECONTIGO_LOAD_SCHOOLS=24 LEECONTIGO_LOAD_SECONDS=720 node --experimental-strip-types --test --test-name-pattern='carga sostenida' tests/identity-load.test.ts

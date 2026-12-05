@@ -190,10 +190,14 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
   assert.ok(
     Number.isInteger(schoolCount) && schoolCount >= 1 && schoolCount <= 48,
   );
-  const harness = await identityHarness(t);
+  let setupOffset = 0;
+  const harness = await identityHarness(t, () => Date.now() + setupOffset);
   const schools: Awaited<ReturnType<typeof schoolFixture>>[] = [];
-  for (let index = 1; index <= schoolCount; index++)
+  for (let index = 1; index <= schoolCount; index++) {
+    // Schools already exist at the start of a school day. Give setup its own invitation windows.
+    if (index > 1 && (index - 1) % 20 === 0) setupOffset += 60_000;
     schools.push(await schoolFixture(harness, index, seats));
+  }
   const stats = new Map<string, number[]>();
   async function measure(
     operation: string,
