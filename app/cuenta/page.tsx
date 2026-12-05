@@ -80,7 +80,7 @@ export default async function AdultAccountPage({
     : access.status === "signed-out" && mode === "register"
       ? "Crear mi cuenta de LeeContigo"
       : mode === "recover"
-        ? "Recuperar el acceso"
+        ? "Cambia tu contraseña"
         : "Inicia sesión";
   const config =
     (invited && access.status === "signed-out") ||
@@ -117,8 +117,7 @@ export default async function AdultAccountPage({
           <h1>{heading}</h1>
           {aviso === "recuperada" && (
             <p role="status">
-              Ya puedes entrar con tu nueva contraseña. Las sesiones anteriores
-              se han cerrado.
+              Contraseña cambiada. Ya puedes entrar con tu nueva contraseña.
             </p>
           )}
           {aviso === "registro" &&

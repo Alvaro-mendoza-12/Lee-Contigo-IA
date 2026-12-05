@@ -269,7 +269,8 @@ test(
     const actionLink = (type: string, code: string) =>
       `${inboxOrigin}/cuenta/codigo#tipo=${type}&codigo=${code}`;
 
-    assert.match(recover.text, /Cambia tu contraseña de LeeContigo/);
+    assert.match(recover.text, /Código de recuperación de LeeContigo/);
+    assert.match(recover.text, /Copiar código/);
     assert.match(verify.text, /Verifica tu correo en LeeContigo/);
     assertLinks(recover, [
       `${inboxOrigin}/cuenta?accion=recuperar#codigo=${recoveryCode}`,

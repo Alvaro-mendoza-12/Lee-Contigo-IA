@@ -366,9 +366,21 @@
   margin-top: 3px;
   accent-color: var(--forest);
 }
-.recoveryStep {
-  margin: 0;
-  font-size: 1.15rem;
+.recoveryCode {
+  display: grid;
+  gap: 0.2rem;
+}
+.recoveryActions {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+}
+.recoveryActions button {
+  font-size: 0.9rem;
+}
+.recoveryActions button:disabled {
+  cursor: wait;
+  opacity: 0.75;
 }
 .recoveryNotice {
   margin: 0;

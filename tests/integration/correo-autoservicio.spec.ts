@@ -95,6 +95,15 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
   const password = "Ensayo ficticio de cuenta";
   const newPassword = "Nueva clave del ensayo";
   const recovery = await browser.newPage({ baseURL });
+  await recovery.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText(value: string) {
+          sessionStorage.setItem("codigo-ficticio-copiado", value);
+        },
+      },
+    });
+  });
 
   try {
     await registerAdult(page, email, password);
@@ -130,14 +139,20 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
     );
     await recovery.goto("/cuenta?accion=recuperar");
     const recoveryEmail = recovery.getByLabel("Correo de tu cuenta");
+    const recoveryCode = recovery.getByLabel("Código de recuperación");
+    const newSecret = recovery.getByLabel("Nueva contraseña");
     await expect(recoveryEmail).toHaveCount(1);
-    await expect(recovery.getByLabel("Código de recuperación")).toHaveCount(0);
+    await expect(recoveryCode).toBeVisible();
+    await expect(newSecret).toBeVisible();
+    await expect(recovery.getByLabel("Clave de respaldo")).toHaveCount(0);
     await recoveryEmail.fill(email);
+    await newSecret.fill(newPassword);
     await recovery
       .getByRole("button", { name: "Enviar código de recuperación" })
       .click();
     await expect(recovery.getByText(/Solicitud recibida/)).toBeVisible();
     await expect(recoveryEmail).toHaveValue(email);
+    await expect(newSecret).toHaveValue(newPassword);
     await expect
       .poll(() => notices(outbox))
       .toEqual([
@@ -153,20 +168,20 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       throw new Error("Falta el código de recuperación.");
     await recovery.goto("about:blank");
     await recovery.setContent(noticeMail(baseURL!, "recover", reset.code).html);
-    await recovery.getByRole("link", { name: "Cambiar mi contraseña" }).click();
-    await expect(recovery.getByText("Código cargado.")).toBeVisible();
-    await expect(recovery.getByLabel("Código de recuperación")).toHaveValue(
-      reset.code,
-    );
+    await recovery.getByRole("link", { name: "Copiar código" }).click();
+    await expect(recoveryCode).toHaveValue(reset.code);
     await expect(recovery).toHaveURL(/\/cuenta\?accion=recuperar$/);
+    await recovery.getByRole("button", { name: "Copiar código" }).click();
+    await expect(recovery.getByText("Código copiado.")).toBeVisible();
+    const copied = await recovery.evaluate(() =>
+      sessionStorage.getItem("codigo-ficticio-copiado"),
+    );
+    expect(copied).toBe(reset.code);
     await page.goto(`/cuenta?accion=recuperar#codigo=${reset.code}`);
     await expect(page.getByLabel("Código de recuperación")).toHaveValue(
       reset.code,
     );
     await expect(page).toHaveURL(/\/cuenta\?accion=recuperar$/);
-    await expect(
-      recovery.getByRole("button", { name: "Enviar código de recuperación" }),
-    ).toHaveCount(0);
     const resetPassword = recovery.getByRole("button", {
       name: "Cambiar mi contraseña",
     });
@@ -181,9 +196,10 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
     ).toBeVisible();
     expect((await page.request.get("/cuenta/datos")).status()).toBe(200);
 
+    await recovery.goto("/cuenta?accion=recuperar");
     await recoveryEmail.fill(email);
-    await recovery.getByLabel("Código de recuperación").fill(reset.code);
-    await recovery.getByLabel("Nueva contraseña").fill(newPassword);
+    await recoveryCode.fill(copied!);
+    await newSecret.fill(newPassword);
     await resetPassword.click();
     await expect(
       recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
@@ -275,19 +291,14 @@ test("un adulto que aún no confirmó el correo recupera su espacio con el códi
 
     await recovery.goto("/cuenta?accion=recuperar");
     await expect(
-      recovery.getByRole("heading", { name: "Solicita el código" }),
-    ).toBeVisible();
-    await expect(
       recovery.getByRole("heading", { name: "Cambia tu contraseña" }),
-    ).toHaveCount(0);
+    ).toBeVisible();
     await recovery.getByLabel("Correo de tu cuenta").fill(email);
     await recovery
       .getByRole("button", { name: "Enviar código de recuperación" })
       .click();
     await expect(recovery.getByText(/Solicitud recibida/)).toBeVisible();
-    await expect(
-      recovery.getByRole("heading", { name: "Cambia tu contraseña" }),
-    ).toBeFocused();
+    await expect(recovery.getByLabel("Correo de tu cuenta")).toHaveValue(email);
     await expect.poll(() => notices(outbox)).toHaveLength(2);
     const reset = (await notices(outbox)).find(
       (message) => message.purpose === "recover",

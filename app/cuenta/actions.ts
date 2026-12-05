@@ -35,9 +35,7 @@ export async function requestAccountNotice(_previous: string, _data: FormData) {
     : "No pudimos enviar el código. Vuelve a intentarlo más tarde o contacta con soporte.";
 }
 
-type RecoveryRequest =
-  | { accepted: false; message: string }
-  | { accepted: true; message: string; email: string };
+type RecoveryRequest = { accepted: boolean; message: string };
 
 export async function requestRecoveryCode(
   _previous: RecoveryRequest,
@@ -61,9 +59,7 @@ export async function requestRecoveryCode(
   return response.ok
     ? {
         accepted: true,
-        email: email.trim(),
-        message:
-          "Solicitud recibida. Revisa tu correo y la carpeta de correo no deseado.",
+        message: "Solicitud recibida. Revisa tu correo y pega aquí el código.",
       }
     : {
         accepted: false,

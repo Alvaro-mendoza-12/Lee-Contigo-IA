@@ -56,7 +56,7 @@ function renderMail({
     subject,
     description,
     ...actions.map(({ label, guidance, link, code }) =>
-      [code ? `Código\n${code}` : null, label, link, guidance]
+      [code ? `Código de un solo uso\n${code}` : null, label, link, guidance]
         .filter(Boolean)
         .join("\n"),
     ),
@@ -101,11 +101,11 @@ const notices = {
     action: "Confirmar mi correo",
   },
   recover: {
-    subject: "Cambia tu contraseña de LeeContigo",
+    subject: "Código de recuperación de LeeContigo",
     heading: "Cambia tu contraseña",
-    description: "Abre el formulario con tu código ya escrito.",
+    description: "Usa este código en LeeContigo.",
     type: "recuperar",
-    action: "Cambiar mi contraseña",
+    action: "Copiar código",
   },
 };
 
@@ -125,7 +125,7 @@ export function noticeMail(origin, purpose, code) {
         code,
         notice.action,
         purpose === "recover"
-          ? "Vence en 15 minutos. Para copiarlo en el celular, mantén pulsado el código."
+          ? "Vence en 15 minutos."
           : "Vence en 15 minutos y se usa una sola vez.",
       ),
     ],

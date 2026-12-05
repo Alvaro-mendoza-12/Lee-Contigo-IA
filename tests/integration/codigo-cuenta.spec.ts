@@ -10,7 +10,7 @@ test("el correo de recuperación cabe a 320 px y muestra el código antes del bo
     noticeMail("https://lectura.example.invalid", "recover", "0123456789").html,
   );
   const code = page.locator("code");
-  const action = page.getByRole("link", { name: "Cambiar mi contraseña" });
+  const action = page.getByRole("link", { name: "Copiar código" });
   await expect(code).toHaveText("0123456789");
   await expect(action).toBeInViewport();
   await expect(action).toHaveAttribute(
@@ -38,9 +38,31 @@ test("un correo de recuperación anterior puede abrir el formulario con su códi
     "0123456789",
   );
   await expect(page).toHaveURL(/\/cuenta\?accion=recuperar$/);
-  await expect(
-    page.getByRole("heading", { name: "Cambia tu contraseña" }),
-  ).toBeFocused();
+  await expect(page.getByRole("button", { name: "Copiar código" })).toBeFocused();
+});
+
+test("la recuperación selecciona el código si el navegador deniega el portapapeles", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        async writeText() {
+          throw new Error("Permiso ficticio denegado");
+        },
+      },
+    });
+  });
+  await page.goto("/cuenta?accion=recuperar#codigo=0123456789");
+  await page.getByRole("button", { name: "Copiar código" }).click();
+  const field = page.getByLabel("Código de recuperación");
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate((input: HTMLInputElement) =>
+      input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0),
+    ),
+  ).toBe("0123456789");
+  await expect(page.getByRole("status")).toContainText("Código seleccionado");
 });
 
 test("el enlace breve limpia el fragmento, copia los dígitos y abre la verificación", async ({
