@@ -25,13 +25,13 @@ import {
   followUpDays,
   initializeReadingFollowUps,
   readingOpensAt,
-  scheduledReadings,
+  prepareScheduledReadings,
 } from "./reading-follow-up.mjs";
 import {
   assignWorkshop,
   initializeWorkshopAssignments,
   workshopAssignment,
-  workshopAssignments,
+  prepareWorkshopAssignments,
   workshopGroupProgress,
 } from "./workshop-assignments.mjs";
 
@@ -181,6 +181,26 @@ export function createLearning(
     until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END
     RETURNING attempts,until_ms
   `);
+  const studentByCredential = (scope) => db.prepare(`
+    SELECT p.id,p.workspace_id,p.alias,p.level,p.synthetic_declared_at,
+    c.parent,c.version,c.accepted_at,c.revoked_at,
+    sc.parent AS schoolParent,sc.agreement_ref AS agreement,sc.version AS schoolVersion,sc.revoked_at AS schoolRevokedAt,
+    EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=p.workspace_id AND m.subject=c.parent AND m.role='owner') AS parentOwnsSpace
+    FROM learning_profiles p LEFT JOIN parent_consents c ON c.profile_id=p.id
+    LEFT JOIN school_consents sc ON sc.profile_id=p.id
+    WHERE p.${scope}_hash=? AND p.${scope}_until>? AND p.archived=0
+  `);
+  const profileByCode = studentByCredential("entry");
+  const profileBySession = studentByCredential("session");
+  const assignedWorkshops = prepareWorkshopAssignments(db);
+  const upcomingReadings = prepareScheduledReadings(db);
+  const questionForAnswer = db.prepare(`
+    SELECT t.id,t.attempts,t.completed_at,m.correct ${taskMaterialJoin}
+    WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL
+      AND (f.opens_at IS NULL OR f.opens_at<=?)
+  `);
+  const saveAnswer = db.prepare("INSERT INTO reading_task_answers(task_id,revision,choice) VALUES(?,?,?)");
+  const saveAttempt = db.prepare("UPDATE learning_tasks SET attempts=attempts+1,understood=?,completed_at=? WHERE id=?");
 
   function adult(subject, operation, input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input))
@@ -519,7 +539,7 @@ export function createLearning(
         return {
           ...report,
           workshopAssignments: allowsProcessing(profile)
-            ? workshopAssignments(db, profile.id)
+            ? assignedWorkshops.all(profile.id)
             : [],
           workshopGroup:
             group && readers && access.active
@@ -1000,18 +1020,7 @@ export function createLearning(
       fail(401, "invalid_credentials");
     const readOnly = studentReadOperations.has(operation);
     const result = atomic(db, () => {
-      const scope = entering ? "entry" : "session";
-      const profile = db
-        .prepare(
-          `SELECT p.id,p.workspace_id,p.alias,p.level,p.synthetic_declared_at,
-        c.parent,c.version,c.accepted_at,c.revoked_at,
-        sc.parent AS schoolParent,sc.agreement_ref AS agreement,sc.version AS schoolVersion,sc.revoked_at AS schoolRevokedAt,
-        EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=p.workspace_id AND m.subject=c.parent AND m.role='owner') AS parentOwnsSpace
-        FROM learning_profiles p LEFT JOIN parent_consents c ON c.profile_id=p.id
-        LEFT JOIN school_consents sc ON sc.profile_id=p.id
-        WHERE p.${scope}_hash=? AND p.${scope}_until>? AND p.archived=0`,
-        )
-        .get(hash(credential), now());
+      const profile = (entering ? profileByCode : profileBySession).get(hash(credential), now());
       if (!profile) return deniedStudentAccess(entering, 401, "invalid_credentials");
       if (
         profile.synthetic_declared_at === null &&
@@ -1035,7 +1044,7 @@ export function createLearning(
         ).run(profile.id);
         return { ok: true };
       }
-      const term = commercial.license(profile.workspace_id);
+      const term = commercial.licenseTerm(profile.workspace_id);
       if (!term.active) return deniedStudentAccess(entering, 403, "license_inactive");
       if (operation === "student-session")
         return { scope: hash("leecontigo/library/" + profile.id) };
@@ -1069,22 +1078,12 @@ export function createLearning(
         )
           fail(400, "invalid_input");
         const at = now();
-        const task = db
-          .prepare(
-            `SELECT t.id,t.attempts,t.completed_at,m.correct ${taskMaterialJoin}
-          WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL
-            AND (f.opens_at IS NULL OR f.opens_at<=?)`,
-          )
-          .get(text(input.taskId, 64), profile.id, profile.workspace_id, at);
+        const task = questionForAnswer.get(text(input.taskId, 64), profile.id, profile.workspace_id, at);
         if (!task) fail(404, "not_found");
         if (task.completed_at === null && task.attempts === input.revision) {
           const right = input.choice === task.correct;
-          db.prepare(
-            "INSERT INTO reading_task_answers(task_id,revision,choice) VALUES(?,?,?)",
-          ).run(task.id, input.revision, input.choice);
-          db.prepare(
-            "UPDATE learning_tasks SET attempts=attempts+1,understood=?,completed_at=? WHERE id=?",
-          ).run(
+          saveAnswer.run(task.id, input.revision, input.choice);
+          saveAttempt.run(
             Number(right),
             right || task.attempts === 1 ? at : null,
             task.id,
@@ -1100,9 +1099,8 @@ export function createLearning(
         profile.workspace_id,
         at,
       );
-      const workshops = workshopAssignments(db, profile.id);
-      const upcoming = scheduledReadings(
-        db,
+      const workshops = assignedWorkshops.all(profile.id);
+      const upcoming = upcomingReadings.all(
         profile.id,
         profile.workspace_id,
         at,

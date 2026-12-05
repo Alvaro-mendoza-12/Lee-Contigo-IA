@@ -15,12 +15,14 @@ export function initializeWorkshopAssignments(db) {
 const fields =
   "id,stage,variant,assigned_at AS assignedAt,completed_at AS completedAt";
 
+export function prepareWorkshopAssignments(db) {
+  return db.prepare(
+    `SELECT ${fields} FROM workshop_assignments WHERE profile_id=? ORDER BY assigned_at DESC,rowid DESC`,
+  );
+}
+
 export function workshopAssignments(db, profileId) {
-  return db
-    .prepare(
-      `SELECT ${fields} FROM workshop_assignments WHERE profile_id=? ORDER BY assigned_at DESC,rowid DESC`,
-    )
-    .all(profileId);
+  return prepareWorkshopAssignments(db).all(profileId);
 }
 
 export function workshopGroupProgress(db, profiles) {

@@ -46,17 +46,15 @@ export function followUpBaseline(db, id, profileId, workspaceId, at) {
     .get(id, profileId, workspaceId, at - evidenceWindow, at);
 }
 
-export function scheduledReadings(db, profileId, workspaceId, at) {
-  return db
-    .prepare(
+export function prepareScheduledReadings(db) {
+  return db.prepare(
       `
     SELECT m.title,f.opens_at AS opensAt FROM reading_follow_ups f
     JOIN learning_tasks t ON t.id=f.task_id JOIN learning_materials m ON m.id=t.material_id
     WHERE t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL AND f.opens_at>?
     ORDER BY f.opens_at,t.id
   `,
-    )
-    .all(profileId, workspaceId, at);
+  );
 }
 
 export function followUpReport(db, profileId, workspaceId, at) {

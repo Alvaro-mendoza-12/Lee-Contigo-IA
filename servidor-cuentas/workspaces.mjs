@@ -121,6 +121,11 @@ export function createWorkspaces(db, now, write) {
   const current = db.prepare(
     "SELECT * FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? AND ends_at>? ORDER BY starts_at DESC LIMIT 1",
   );
+  const licenseWorkspace = db.prepare("SELECT suspended,personal FROM workspaces WHERE id=?");
+  const previousTerm = db.prepare(
+    "SELECT plan_id,ends_at,source FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? ORDER BY ends_at DESC LIMIT 1",
+  );
+  const starterTerm = db.prepare("SELECT kind,ends_at FROM workspace_starter_terms WHERE workspace_id=?");
   const event = db.prepare(
     "INSERT INTO workspace_events(workspace_id,created_at,action,actor,target) VALUES (?,?,?,?,?)",
   );
@@ -134,26 +139,12 @@ export function createWorkspaces(db, now, write) {
       fail(403, "forbidden");
     return result;
   }
-  function license(id) {
-    const space = db
-      .prepare("SELECT suspended,personal FROM workspaces WHERE id=?")
-      .get(id);
+  function licenseTerm(id) {
+    const space = licenseWorkspace.get(id);
     const t = now();
     const term = current.get(id, t, t);
-    const last =
-      term ??
-      db
-        .prepare(
-          "SELECT plan_id,ends_at,source FROM workspace_access_terms WHERE workspace_id=? AND starts_at<=? ORDER BY ends_at DESC LIMIT 1",
-        )
-        .get(id, t);
-    const starter =
-      !last &&
-      db
-        .prepare(
-          "SELECT kind,ends_at FROM workspace_starter_terms WHERE workspace_id=?",
-        )
-        .get(id);
+    const last = term ?? previousTerm.get(id, t);
+    const starter = !last && starterTerm.get(id);
     if (starter) {
       const active =
         !space.suspended && (starter.ends_at === null || t < starter.ends_at);
@@ -165,7 +156,6 @@ export function createWorkspaces(db, now, write) {
             ? 1
             : starterPlan(starter.kind).seats
           : 0,
-        used: usedSeats.get(id).n,
         planId: null,
         endsAt: starter.ends_at,
         suspended: Boolean(space.suspended),
@@ -178,11 +168,13 @@ export function createWorkspaces(db, now, write) {
         ? Math.min(1, term?.seats ?? 0)
         : (term?.seats ?? 0),
       ...(space?.personal ? { personal: true } : {}),
-      used: usedSeats.get(id).n,
       planId: last?.plan_id ?? null,
       endsAt: last?.ends_at ?? null,
       suspended: Boolean(space?.suspended),
     };
+  }
+  function license(id) {
+    return { ...licenseTerm(id), used: usedSeats.get(id).n };
   }
   function access(subject, id) {
     const row = requireMember(subject, id);
@@ -631,6 +623,7 @@ export function createWorkspaces(db, now, write) {
   return {
     execute,
     license,
+    licenseTerm,
     access,
     requireSeat,
     grantPilot,

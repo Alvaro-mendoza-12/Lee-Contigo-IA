@@ -1,7 +1,7 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,20 +11,54 @@ import { identityServer } from "../servidor-cuentas/server.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 
-async function identityHarness(t: TestContext, now = Date.now) {
+async function identityHarness(
+  t: TestContext,
+  now = Date.now,
+  separateServer = false,
+) {
+  if (separateServer && (process.platform !== "linux" || tmpdir() !== "/lab"))
+    throw new Error(
+      "La prueba con procesos separados requiere el laboratorio de contenedores.",
+    );
   const directory = await mkdtemp(join(tmpdir(), "leecontigo-carga-"));
   const filename = join(directory, "colegio-ficticio.sqlite");
   const store = openAccounts(filename, now);
-  const secret = "1".repeat(64);
-  const service = identityServer(store, secret);
+  const secret = randomBytes(32).toString("hex");
+  const service = separateServer ? undefined : identityServer(store, secret);
   t.after(async () => {
-    await new Promise<void>((done) => service.close(() => done()));
+    if (service) await new Promise<void>((done) => service.close(() => done()));
     store.close();
-    await rm(directory, { recursive: true, force: true });
+    if (service) await rm(directory, { recursive: true, force: true });
   });
 
-  await new Promise<void>((done) => service.listen(0, "127.0.0.1", done));
-  const origin = "http://127.0.0.1:" + (service.address() as AddressInfo).port;
+  if (service)
+    await new Promise<void>((done) => service.listen(0, "127.0.0.1", done));
+  const origin =
+    "http://127.0.0.1:" +
+    (service ? (service.address() as AddressInfo).port : 4782);
+
+  async function startSeparateServer(clockOffset: number) {
+    if (!separateServer) return;
+    // Both isolated containers mount this scratch directory. Only this test creates the marker.
+    await writeFile(
+      "/lab/identity-load.json",
+      JSON.stringify({ filename, secret, clockOffset }),
+      { flag: "wx", mode: 0o600 },
+    );
+    for (let attempt = 0; attempt < 50; attempt++) {
+      const response = await fetch(origin + "/healthz", {
+        signal: AbortSignal.timeout(1000),
+      }).catch(() => null);
+      if (response?.ok) {
+        await response.arrayBuffer();
+        return;
+      }
+      await delay(100);
+    }
+    throw new Error(
+      "El servicio de cuentas del contenedor de ensayo no arrancó.",
+    );
+  }
 
   async function request(operation: string, input: object) {
     const started = performance.now();
@@ -60,7 +94,15 @@ async function identityHarness(t: TestContext, now = Date.now) {
       sessionToken: account.sessionToken,
     };
   }
-  return { store, filename, directory, password, register, request };
+  return {
+    store,
+    filename,
+    directory,
+    password,
+    register,
+    request,
+    startSeparateServer,
+  };
 }
 
 async function schoolFixture(
@@ -191,24 +233,35 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
     Number.isInteger(schoolCount) && schoolCount >= 1 && schoolCount <= 48,
   );
   let setupOffset = 0;
-  const harness = await identityHarness(t, () => Date.now() + setupOffset);
+  const harness = await identityHarness(
+    t,
+    () => Date.now() + setupOffset,
+    process.env.LEECONTIGO_LOAD_SEPARATE_SERVER === "1",
+  );
   const schools: Awaited<ReturnType<typeof schoolFixture>>[] = [];
   for (let index = 1; index <= schoolCount; index++) {
     // Schools already exist at the start of a school day. Give setup its own invitation windows.
     if (index > 1 && (index - 1) % 20 === 0) setupOffset += 60_000;
     schools.push(await schoolFixture(harness, index, seats));
   }
+  await harness.startSeparateServer(setupOffset);
   const stats = new Map<string, number[]>();
   async function measure(
     operation: string,
     credentials: object,
     input: object = {},
   ) {
-    const result = await harness.request("learning", {
-      operation,
-      ...credentials,
-      input,
-    });
+    const result = await harness
+      .request("learning", {
+        operation,
+        ...credentials,
+        input,
+      })
+      .catch((error: unknown) => {
+        throw new Error(`Falló la solicitud de ${operation}.`, {
+          cause: error,
+        });
+      });
     const key =
       operation === "student-work" && "checkOnly" in input
         ? "vigencia"
@@ -293,7 +346,11 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
   const rounds = Math.max(4, Math.floor(seconds / 15));
   const interval = totalMs / rounds;
   const start = performance.now();
-  const pace = (at: number) => delay(Math.max(0, at - performance.now()));
+  const schedule = new AbortController();
+  const pace = (at: number) =>
+    delay(Math.max(0, at - performance.now()), undefined, {
+      signal: schedule.signal,
+    });
   const snapshot = async () => {
     await pace(start + totalMs / 2);
     const source = new DatabaseSync(harness.filename, { readOnly: true });
@@ -388,7 +445,7 @@ test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", asyn
         }),
       ];
     }),
-  ]);
+  ]).finally(() => schedule.abort());
   const elapsed = Math.round((performance.now() - start) / 1000);
   for (const school of classrooms) {
     const teacher = { sessionToken: school.teacher.sessionToken };
