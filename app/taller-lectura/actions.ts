@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { learnerRequest } from "@/app/aprender/session";
 import { sameWorkspaceOrigin } from "@/lib/workspace-client";
 
@@ -17,6 +18,7 @@ export async function finishWorkshop(
     return "Esta práctica ya no está disponible. Pide ayuda a tu acompañante.";
   if (!reply.ok) return "No pudimos guardar tu avance. Vuelve a intentarlo.";
   revalidatePath("/aprender");
-  revalidatePath("/taller-lectura");
-  return "";
+  redirect(
+    `/taller-lectura?${new URLSearchParams({ tarea: assignmentId, resultado: "guardado" })}`,
+  );
 }

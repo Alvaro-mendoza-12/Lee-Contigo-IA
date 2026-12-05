@@ -83,9 +83,16 @@ test("una práctica asignada enlaza el plan adulto y el taller del lector sin en
     );
     await child.getByRole("button", { name: "Terminar práctica" }).click();
     expect((await finishing).postData() ?? "").not.toContain(draft);
+    await expect(child).toHaveURL(/resultado=guardado$/);
     await expect(
-      child.getByText(/Práctica terminada. Tu acompañante/),
+      child.getByRole("heading", { name: "Práctica terminada" }),
     ).toBeVisible();
+    await expect(
+      child.getByText("Tu acompañante ya puede ver tu avance."),
+    ).toBeVisible();
+    await expect(child).toHaveTitle(
+      "Taller de lectura y escritura · LeeContigo IA",
+    );
     expect(
       await child.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);

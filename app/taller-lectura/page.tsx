@@ -19,9 +19,14 @@ export const metadata = {
 export default async function WorkshopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ etapa?: string; texto?: string; tarea?: string }>;
+  searchParams: Promise<{
+    etapa?: string;
+    texto?: string;
+    tarea?: string;
+    resultado?: string;
+  }>;
 }) {
-  const { etapa, texto, tarea } = await searchParams;
+  const { etapa, texto, tarea, resultado } = await searchParams;
   const reader = tarea ? await readingAccess() : await requireReadingAccess();
   if (!reader || (tarea && reader.kind !== "student")) redirect("/aprender");
   const { scope, kind } = reader;
@@ -45,6 +50,26 @@ export default async function WorkshopPage({
       );
     }
     assignment = (await response.json()) as WorkshopAssignment;
+  }
+  if (
+    resultado === "guardado" &&
+    assignment &&
+    assignment.completedAt !== null
+  ) {
+    return (
+      <ReadingWorkspace scope={scope} kind={kind}>
+        <div className={styles.page}>
+          <section className={styles.hero} aria-labelledby="practica-terminada">
+            <BookOpen aria-hidden="true" />
+            <div>
+              <h1 id="practica-terminada">Práctica terminada</h1>
+              <p>Tu acompañante ya puede ver tu avance.</p>
+              <Link href="/aprender">Volver a mis lecturas</Link>
+            </div>
+          </section>
+        </div>
+      </ReadingWorkspace>
+    );
   }
   const stage =
     assignment?.stage ??
