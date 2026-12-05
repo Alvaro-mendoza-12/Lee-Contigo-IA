@@ -133,13 +133,16 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       localStorage.setItem("tutorial-visto", "true"),
     );
     await recovery.goto("/cuenta?accion=recuperar");
-    await recovery.getByLabel("Correo para recuperar el acceso").fill(email);
+    const recoveryEmail = recovery.getByLabel("Correo de la persona adulta");
+    await expect(recoveryEmail).toHaveCount(1);
+    await recoveryEmail.fill(email);
     await recovery
       .getByRole("button", { name: "Enviar código de recuperación" })
       .click();
     await expect(
       recovery.getByText(/Si ese correo está verificado en una cuenta/),
     ).toBeVisible();
+    await expect(recoveryEmail).toHaveValue(email);
     await expect
       .poll(() => notices(outbox))
       .toEqual([
@@ -154,9 +157,7 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
     const resetPassword = recovery.getByRole("button", {
       name: "Cambiar mi contraseña",
     });
-    await recovery
-      .getByLabel("Correo de la persona adulta")
-      .fill("otro-" + randomUUID() + "@example.invalid");
+    await recoveryEmail.fill("otro-" + randomUUID() + "@example.invalid");
     await recovery.getByLabel("Código de recuperación").fill(reset.code);
     await recovery.getByLabel("Nueva contraseña").fill(newPassword);
     await resetPassword.click();
@@ -167,7 +168,7 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
     ).toBeVisible();
     expect((await page.request.get("/cuenta/datos")).status()).toBe(200);
 
-    await recovery.getByLabel("Correo de la persona adulta").fill(email);
+    await recoveryEmail.fill(email);
     await recovery.getByLabel("Código de recuperación").fill(reset.code);
     await recovery.getByLabel("Nueva contraseña").fill(newPassword);
     await resetPassword.click();
@@ -192,6 +193,30 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
     await recovery.close();
     await rm(outbox, { force: true });
   }
+});
+
+test("el registro personal conserva la selección y los datos del formulario tras un fallo temporal", async ({
+  page,
+}) => {
+  const email = "fallo-registro-" + randomUUID() + "@example.invalid";
+  await page.addInitScript(() => localStorage.setItem("tutorial-visto", "true"));
+  await page.goto("/cuenta?accion=alta");
+  const personal = page.getByRole("radio", { name: "Personal" });
+  await personal.check();
+  await submitRegistration(page, email, "Clave ficticia para reintentar");
+  await expect(
+    page.getByText(/No se pudo conectar con el servicio de cuentas/),
+  ).toBeVisible();
+  await expect(page.getByLabel("Nueva contraseña")).toHaveValue("");
+  await expect(personal).toBeChecked();
+  await expect(page.getByLabel("Correo de la persona adulta")).toHaveValue(email);
+  await expect(page.getByLabel("Nombre de tu espacio familiar")).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /Soy mayor de edad/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /He leído el aviso de privacidad/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Acepto las condiciones de la beta/ })).toBeChecked();
+  await page.getByLabel("Nueva contraseña").fill("Clave ficticia para reintentar");
+  await page.getByRole("button", { name: "Crear mi cuenta" }).click();
+  await expect(page.getByRole("heading", { name: "Mi lectura", exact: true })).toBeVisible();
 });
 
 test("la verificación ofrece ayuda al fallar el envío y permite reintentar con otro código", async ({

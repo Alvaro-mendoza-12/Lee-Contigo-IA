@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   adultAuthConfig,
   callIdentity,
+  canonicalAccountUrl,
   sessionFromResponse,
   validSessionToken,
 } from "../lib/adult-auth.ts";
@@ -14,6 +15,23 @@ const env = {
   NODE_ENV: "production",
 };
 const config = adultAuthConfig(env)!;
+
+test("los accesos de producción en un alias vuelven al dominio de cuentas configurado", () => {
+  const production = { ...config, token: null };
+  const query = {
+    accion: "alta",
+    tipo: "personal",
+    destino: "biblioteca",
+    redirect: "https://otro.example",
+  };
+  assert.equal(
+    canonicalAccountUrl(production, "despliegue.vercel.app", query),
+    "https://lectura.example/cuenta?accion=alta&tipo=personal&destino=biblioteca",
+  );
+  assert.equal(canonicalAccountUrl(production, "LECTURA.EXAMPLE", query), null);
+  assert.equal(canonicalAccountUrl(config, "localhost:4239", query), null);
+  assert.equal(canonicalAccountUrl(null, "despliegue.vercel.app", query), null);
+});
 
 test("acepta únicamente un origen seguro del servicio y una clave dedicada", () => {
   for (const invalid of [

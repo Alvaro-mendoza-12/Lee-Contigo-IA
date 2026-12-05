@@ -16,6 +16,8 @@ import { longAccountCode, mailboxCode } from "@/servidor-cuentas/account-code-fo
 
 const unavailable =
   "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
+const primaryAddress =
+  "Abre LeeContigo desde su dirección principal y vuelve a intentarlo.";
 const policiesUpdated =
   "Los documentos del registro se actualizaron. Recarga la página y confirma las dos casillas.";
 
@@ -25,8 +27,8 @@ export async function requestAccountNotice(
   data: FormData,
 ) {
   const config = adultAuthConfig();
-  if (!config || (await headers()).get("origin") !== config.appOrigin)
-    return unavailable;
+  if (!config) return unavailable;
+  if ((await headers()).get("origin") !== config.appOrigin) return primaryAddress;
   if (purpose === "verify") {
     const response = await workspaceRequest("send-mailbox-proof");
     return response.ok
@@ -52,8 +54,8 @@ export async function requestAccountNotice(
 
 export async function submitAdultAccount(_previous: string, data: FormData) {
   const config = adultAuthConfig();
-  if (!config || (await headers()).get("origin") !== config.appOrigin)
-    return unavailable;
+  if (!config) return unavailable;
+  if ((await headers()).get("origin") !== config.appOrigin) return primaryAddress;
   if (!(data instanceof FormData)) return "Revisa los datos del formulario.";
   const mode = data.get("mode");
   if (mode !== "login" && mode !== "register" && mode !== "recover")

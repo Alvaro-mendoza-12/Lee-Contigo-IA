@@ -6,8 +6,10 @@ import styles from "./cuenta.module.css";
 
 export function MailRequestForm({
   purpose,
+  recoveryEmail,
 }: {
   purpose: "verify" | "recover";
+  recoveryEmail?: { value: string; onChange: (value: string) => void };
 }) {
   const [message, action, pending] = useActionState(
     requestAccountNotice.bind(null, purpose),
@@ -17,13 +19,16 @@ export function MailRequestForm({
     <form action={action} className={styles.form}>
       {purpose === "recover" && (
         <label>
-          Correo para recuperar el acceso
+          Correo de la persona adulta
           <input
             type="email"
             name="email"
             maxLength={254}
             autoComplete="email"
             autoCapitalize="none"
+            spellCheck={false}
+            value={recoveryEmail?.value}
+            onChange={(event) => recoveryEmail?.onChange(event.target.value)}
             required
           />
         </label>

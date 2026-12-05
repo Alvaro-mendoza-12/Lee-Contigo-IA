@@ -1,7 +1,7 @@
 import { appendFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { identityServer } from "../../../servidor-cuentas/server.mjs";
-import { openAccounts } from "../../../servidor-cuentas/store.mjs";
+import { IdentityError, openAccounts } from "../../../servidor-cuentas/store.mjs";
 
 const database = process.env.LEECONTIGO_IDENTITY_DB;
 if (
@@ -14,6 +14,7 @@ if (
   throw new Error("El buzón ficticio requiere la base y el puerto de pruebas.");
 
 const rejectedVerificationRecipients = new Set();
+const failedRegistrations = new Set();
 
 async function record(to, notice) {
   const address = /^([a-z0-9-]+)@example\.invalid$/.exec(to);
@@ -49,7 +50,20 @@ const deliver = Object.assign(
 );
 
 const accounts = openAccounts(database, Date.now, deliver);
-const server = identityServer(accounts, process.env.LEECONTIGO_IDENTITY_TOKEN);
+const server = identityServer({
+  ...accounts,
+  execute(action, body) {
+    if (
+      action === "register" &&
+      /^fallo-registro-[a-z0-9-]+@example\.invalid$/.test(body?.email) &&
+      !failedRegistrations.has(body.email)
+    ) {
+      failedRegistrations.add(body.email);
+      throw new IdentityError(503, "unavailable");
+    }
+    return accounts.execute(action, body);
+  },
+}, process.env.LEECONTIGO_IDENTITY_TOKEN);
 server.once("close", () => accounts.close());
 process.once("SIGINT", () => server.close());
 process.once("SIGTERM", () => server.close());

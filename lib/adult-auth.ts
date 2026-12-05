@@ -74,6 +74,22 @@ export function adultAuthConfig(env: AuthEnvironment = process.env) {
 }
 
 export type AuthConfig = NonNullable<ReturnType<typeof adultAuthConfig>>;
+
+export function canonicalAccountUrl(
+  config: AuthConfig | null,
+  host: string | null,
+  query: Record<string, string | string[] | undefined>,
+) {
+  if (config?.token !== null || !host) return null;
+  const destination = new URL("/cuenta", config.appOrigin);
+  if (host.toLowerCase() === destination.host) return null;
+  for (const key of ["accion", "tipo", "aviso", "destino"]) {
+    const value = query[key];
+    if (typeof value === "string") destination.searchParams.set(key, value);
+  }
+  return destination.href;
+}
+
 export function validSessionToken(value: unknown): value is string {
   return typeof value === "string" && sessionPattern.test(value);
 }

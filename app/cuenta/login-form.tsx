@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import type { AccountMode } from "@/lib/adult-auth";
 import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
 import { submitAdultAccount } from "./actions";
+import { MailRequestForm } from "./mail-request-form";
 import styles from "./cuenta.module.css";
 
 const label = {
@@ -40,23 +41,41 @@ export function AccountForm({
   invited = false,
   initialKind = "family",
   destination,
+  automaticRecovery = false,
 }: {
   mode: AccountMode;
   invited?: boolean;
   initialKind?: AccountKind;
   destination?: "biblioteca" | "verificar" | "espacio" | "consentimiento-escolar";
+  automaticRecovery?: boolean;
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
   const [kind, setKind] = useState(initialKind);
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [recoveryEmail, setRecoveryEmail] = useState("");
   const direct = mode === "register" && !invited;
+  const sharedRecovery = mode === "recover" && automaticRecovery;
   const destinationQuery = destination ? `&destino=${destination}` : "";
   return (
     <>
+      {sharedRecovery && (
+        <MailRequestForm
+          purpose="recover"
+          recoveryEmail={{ value: recoveryEmail, onChange: setRecoveryEmail }}
+        />
+      )}
       <form
         action={submit}
         className={styles.form}
         onSubmit={() => setPasswordVisible(false)}
+        onReset={(event) => {
+          // A returned validation error still triggers React's native form reset.
+          event.preventDefault();
+          for (const name of ["password", "code"]) {
+            const field = event.currentTarget.elements.namedItem(name);
+            if (field instanceof HTMLInputElement) field.value = "";
+          }
+        }}
       >
         <input type="hidden" name="mode" value={mode} />
         {destination && (mode !== "register" || destination === "consentimiento-escolar") && (
@@ -121,18 +140,22 @@ export function AccountForm({
             )}
           </>
         )}
-        <label>
-          Correo de la persona adulta
-          <input
-            name="email"
-            type="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={254}
-            required
-          />
-        </label>
+        {sharedRecovery ? (
+          <input type="hidden" name="email" value={recoveryEmail} />
+        ) : (
+          <label>
+            Correo de la persona adulta
+            <input
+              name="email"
+              type="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              required
+            />
+          </label>
+        )}
         {mode !== "login" && !direct && (
           <label>
             {mode === "register"
@@ -248,7 +271,7 @@ export function AccountForm({
         <button
           className={`button ${styles.submit}`}
           type="submit"
-          disabled={pending}
+          disabled={pending || (sharedRecovery && !recoveryEmail.trim())}
         >
           {pending ? "Un momento…" : label[mode]}
         </button>

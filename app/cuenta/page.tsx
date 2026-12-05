@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { supportLink } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
-import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
+import { adultAuthConfig, callIdentity, canonicalAccountUrl } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { MailRequestForm } from "./mail-request-form";
 import { PanelForm } from "@/app/panel/forms";
@@ -29,8 +30,14 @@ export default async function AdultAccountPage({
     destino?: string | string[];
   }>;
 }) {
+  const query = await searchParams;
+  const auth = adultAuthConfig();
+  if (auth?.token === null) {
+    const canonical = canonicalAccountUrl(auth, (await headers()).get("host"), query);
+    if (canonical) redirect(canonical);
+  }
   const access = await readAdultAccess();
-  const { accion, aviso, tipo, destino } = await searchParams;
+  const { accion, aviso, tipo, destino } = query;
   const destination = destino === "biblioteca" || destino === "verificar" || destino === "espacio" || destino === "consentimiento-escolar" ? destino : undefined;
   if (destination === "espacio" && access.status === "active") redirect("/panel#unirme-a-espacio");
   if (destination === "consentimiento-escolar" && access.status === "active") redirect("/cuenta/consentimiento-escolar");
@@ -52,7 +59,7 @@ export default async function AdultAccountPage({
           : "Cuenta de acompañante";
   const config =
     (invited || mode === "recover") && access.status === "signed-out"
-      ? adultAuthConfig()
+      ? auth
       : null;
   const delivery = config
     ? await callIdentity(config, "enroll", {
@@ -118,6 +125,7 @@ export default async function AdultAccountPage({
                     {settings.accountNotices
                       ? "Te enviaremos un código a tu correo. Introdúcelo aquí con esta misma cuenta."
                       : "Solicita a soporte un código de verificación para tu correo. Cuando lo recibas, introdúcelo aquí con esta misma cuenta."}
+                    {" "}Verificarlo también te permite recuperar tu contraseña.
                   </p>
                   {settings.accountNotices && (
                     <MailRequestForm purpose="verify" />
@@ -291,26 +299,17 @@ export default async function AdultAccountPage({
                     : "Selecciona el espacio que quieres preparar."}
                 </p>
               ) : (
-                <>
-                  <p>
-                    {automatic
-                      ? "Pide un código para tu correo verificado y luego cambia tu contraseña. El código vence en 15 minutos."
-                      : "Contacta a soporte desde el correo de tu cuenta. El equipo comprobará tu titularidad y te ayudará a recuperar el acceso. Los códigos de recuperación vencen a los 15 minutos."}
-                  </p>
-                  {automatic && <MailRequestForm purpose="recover" />}
-                  <a
-                    href={supportLink(
-                      "Recuperar el acceso a mi cuenta de LeeContigo",
-                    )}
-                  >
-                    Solicitar ayuda para recuperar mi cuenta
-                  </a>
-                </>
+                <p>
+                  {automatic
+                    ? "Pide un código para tu correo verificado y luego usa ese código para cambiar tu contraseña. Vence en 15 minutos."
+                    : "Contacta a soporte desde el correo de tu cuenta. El equipo comprobará tu titularidad y te ayudará a recuperar el acceso. Los códigos de recuperación vencen a los 15 minutos."}
+                </p>
               )}
               <AccountForm
                 mode={mode}
                 invited={invited}
                 destination={destination}
+                automaticRecovery={mode === "recover" && Boolean(automatic)}
                 initialKind={
                   tipo === "personal"
                     ? "personal"
@@ -322,6 +321,11 @@ export default async function AdultAccountPage({
                   mode + String(invited) + String(tipo) + String(destination)
                 }
               />
+              {mode === "recover" && (
+                <a href={supportLink("Recuperar el acceso a mi cuenta de LeeContigo")}>
+                  Solicitar ayuda para recuperar mi cuenta
+                </a>
+              )}
               {invited && (
                 <details>
                   <summary>Solicitar mi código de alta</summary>
