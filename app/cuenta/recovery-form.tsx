@@ -28,14 +28,10 @@ export function RecoveryForm({
     accepted: false,
     message: "",
   });
-  const [fromMail, setFromMail] = useState(false);
-  const [copyStatus, setCopyStatus] = useState("");
   const [visible, setVisible] = useState(false);
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
-  const copyButton = useRef<HTMLButtonElement>(null);
   const busy = changing || sending;
-  const requiresKey = error.includes("clave de respaldo");
 
   useEffect(() => {
     function readLink() {
@@ -46,21 +42,12 @@ export function RecoveryForm({
       const parts =
         hash.length <= 96 ? new URLSearchParams(hash.slice(1)) : null;
       const received = parts?.size === 1 && mailboxCode(parts.get("codigo"));
-      if (received)
-        queueMicrotask(() => {
-          if (codeField.current) codeField.current.value = received;
-          setFromMail(true);
-          setCopyStatus("");
-        });
+      if (received && codeField.current) codeField.current.value = received;
     }
     readLink();
     window.addEventListener("hashchange", readLink);
     return () => window.removeEventListener("hashchange", readLink);
   }, []);
-
-  useEffect(() => {
-    if (fromMail) copyButton.current?.focus();
-  }, [fromMail]);
 
   function requestCode() {
     const field = emailField.current;
@@ -71,25 +58,6 @@ export function RecoveryForm({
     startTransition(() => sendCode(data));
   }
 
-  async function copyCode() {
-    const value = mailboxCode(codeField.current?.value);
-    if (!value) {
-      codeField.current?.focus();
-      setCopyStatus("Escribe el código completo para copiarlo.");
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopyStatus("Código copiado.");
-    } catch {
-      codeField.current?.focus();
-      codeField.current?.select();
-      setCopyStatus(
-        "Código seleccionado. Toca Copiar en el menú del dispositivo.",
-      );
-    }
-  }
-
   return (
     <>
       <form
@@ -98,10 +66,8 @@ export function RecoveryForm({
         onSubmit={() => setVisible(false)}
         onReset={(event) => {
           event.preventDefault();
-          for (const name of ["password", "recoveryKey"]) {
-            const field = event.currentTarget.elements.namedItem(name);
-            if (field instanceof HTMLInputElement) field.value = "";
-          }
+          const password = event.currentTarget.elements.namedItem("password");
+          if (password instanceof HTMLInputElement) password.value = "";
         }}
       >
         <input type="hidden" name="mode" value="recover" />
@@ -134,21 +100,10 @@ export function RecoveryForm({
               autoCapitalize="none"
               spellCheck={false}
               maxLength={48}
-              onInput={() => setCopyStatus("")}
               required
             />
           </label>
           <div className={styles.recoveryActions}>
-            {fromMail && (
-              <button
-                ref={copyButton}
-                type="button"
-                className={styles.accountAction}
-                onClick={copyCode}
-              >
-                Copiar código
-              </button>
-            )}
             {automatic && (
               <button
                 type="button"
@@ -160,11 +115,6 @@ export function RecoveryForm({
               </button>
             )}
           </div>
-          {copyStatus && (
-            <p className={styles.recoveryNotice} role="status">
-              {copyStatus}
-            </p>
-          )}
           {request.message && (
             <p
               className={request.accepted ? styles.recoveryNotice : styles.error}
@@ -178,19 +128,6 @@ export function RecoveryForm({
           visible={visible}
           onToggle={() => setVisible((shown) => !shown)}
         />
-        {requiresKey && (
-          <label>
-            Clave de respaldo
-            <input
-              name="recoveryKey"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={43}
-              required
-            />
-          </label>
-        )}
         {error && (
           <p role="alert" className={styles.error}>
             {error}

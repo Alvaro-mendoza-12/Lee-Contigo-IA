@@ -59,7 +59,8 @@ export async function requestRecoveryCode(
   return response.ok
     ? {
         accepted: true,
-        message: "Solicitud recibida. Revisa tu correo y pega aquí el código.",
+        message:
+          "Solicitud recibida. Si el correo pertenece a una cuenta con recuperación por correo, recibirás el código. Revisa también el correo no deseado.",
       }
     : {
         accepted: false,
@@ -133,7 +134,6 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
       ? "Copia el código completo de recuperación que recibiste."
       : "Copia el código completo que te entregó el equipo del piloto.";
   const credentials = { email: email.trim().toLowerCase(), password };
-  const recoveryKey = data.get("recoveryKey");
   const registration = {
     ...credentials,
     adult: true,
@@ -154,10 +154,6 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
         ? {
             ...credentials,
             recoveryCode: code,
-            ...(typeof recoveryKey === "string" &&
-              recoveryKey.trim() && {
-                recoveryKey: recoveryKey.trim(),
-              }),
           }
         : credentials;
   const response = await callIdentity(config, mode, payload);
@@ -165,8 +161,11 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     if (mode === "register" && response.status === 428) return policiesUpdated;
     if (mode === "recover" && response.status === 409) {
       const details = await response.json().catch(() => null);
-      if (details?.error === "recovery_key_required")
-        return "El código es válido. Para recuperar esta cuenta, agrega la clave de respaldo que descargaste desde tu perfil. Si no la tienes, solicita ayuda a soporte desde el mismo correo.";
+      if (
+        details?.error === "recovery_assistance_required" ||
+        details?.error === "recovery_key_required"
+      )
+        return "El código es válido. Este espacio contiene datos privados y el correo aún no estaba confirmado. Solicita ayuda para recuperar tu cuenta.";
     }
     if (response.status === 429) {
       const retry = Number(response.headers.get("Retry-After"));

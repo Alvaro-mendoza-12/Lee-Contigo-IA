@@ -674,16 +674,8 @@ export function openAccounts(
       }
       const current = account.get(email);
       if (!current) throw new IdentityError(400, "invalid_code");
-      if (mailedRecovery && registrations.needsMailbox(current.id)) {
-        // Mail proves the address. A key from the existing account proves its custody.
-        try {
-          registrations.consumeRecoveryKey(email, body.recoveryKey);
-        } catch (error) {
-          if (!(error instanceof IdentityError)) throw error;
-          throw new IdentityError(409, "recovery_key_required");
-        }
-        registrations.recoverMailbox(current.id);
-      }
+      if (mailedRecovery && registrations.needsMailbox(current.id))
+        registrations.recoverMailboxFromCode(current.id);
       db.prepare("UPDATE accounts SET salt=?,password_hash=? WHERE id=?").run(
         salt,
         hash,
@@ -862,7 +854,7 @@ export function openAccounts(
         "institutionType",
       ],
       login: ["email", "password"],
-      recover: ["email", "password", "recoveryCode", "recoveryKey"],
+      recover: ["email", "password", "recoveryCode"],
       session: ["sessionToken"],
       logout: ["sessionToken"],
     };

@@ -95,15 +95,6 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
   const password = "Ensayo ficticio de cuenta";
   const newPassword = "Nueva clave del ensayo";
   const recovery = await browser.newPage({ baseURL });
-  await recovery.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        async writeText(value: string) {
-          sessionStorage.setItem("codigo-ficticio-copiado", value);
-        },
-      },
-    });
-  });
 
   try {
     await registerAdult(page, email, password);
@@ -168,15 +159,10 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       throw new Error("Falta el código de recuperación.");
     await recovery.goto("about:blank");
     await recovery.setContent(noticeMail(baseURL!, "recover", reset.code).html);
-    await recovery.getByRole("link", { name: "Copiar código" }).click();
-    await expect(recoveryCode).toHaveValue(reset.code);
-    await expect(recovery).toHaveURL(/\/cuenta\?accion=recuperar$/);
-    await recovery.getByRole("button", { name: "Copiar código" }).click();
-    await expect(recovery.getByText("Código copiado.")).toBeVisible();
-    const copied = await recovery.evaluate(() =>
-      sessionStorage.getItem("codigo-ficticio-copiado"),
-    );
+    const copied = await recovery.locator("code").innerText();
     expect(copied).toBe(reset.code);
+    await expect(recovery.getByRole("link")).toHaveCount(0);
+    await recovery.goto("/cuenta?accion=recuperar");
     await page.goto(`/cuenta?accion=recuperar#codigo=${reset.code}`);
     await expect(page.getByLabel("Código de recuperación")).toHaveValue(
       reset.code,
@@ -198,11 +184,11 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
 
     await recovery.goto("/cuenta?accion=recuperar");
     await recoveryEmail.fill(email);
-    await recoveryCode.fill(copied!);
+    await recoveryCode.fill(copied);
     await newSecret.fill(newPassword);
     await resetPassword.click();
     await expect(
-      recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
+      recovery.getByText(/Contraseña cambiada correctamente/),
     ).toBeVisible();
     expect((await page.request.get("/cuenta/datos")).status()).toBe(401);
 
@@ -267,7 +253,7 @@ test("el registro personal conserva la selección y los datos del formulario tra
   await rm(outbox, { force: true });
 });
 
-test("un adulto que aún no confirmó el correo recupera su espacio con el código y la clave de respaldo", async ({
+test("una cuenta nueva recupera su espacio y confirma el correo con solo el código", async ({
   page,
   browser,
   baseURL,
@@ -279,15 +265,6 @@ test("un adulto que aún no confirmó el correo recupera su espacio con el códi
   try {
     await registerAdult(page, email, "Clave inicial del ensayo");
     await expect.poll(() => notices(outbox)).toHaveLength(1);
-    const started = page.waitForEvent("download");
-    await page
-      .getByRole("button", { name: "Descargar una clave de respaldo" })
-      .click();
-    const file = await (await started).path();
-    const key = (await readFile(file!, "utf8")).match(
-      /^[A-Za-z0-9_-]{43}$/m,
-    )?.[0];
-    expect(key).toBeTruthy();
 
     await recovery.goto("/cuenta?accion=recuperar");
     await expect(
@@ -314,19 +291,10 @@ test("un adulto que aún no confirmó el correo recupera su espacio con el códi
     await code.fill(reset.code);
     await secret.fill(password);
     await change.click();
-    await expect(recovery.getByText(/El código es válido/)).toBeVisible();
     await expect(
-      recovery.getByRole("link", {
-        name: "Solicitar ayuda para recuperar mi cuenta",
-      }),
+      recovery.getByText(/Contraseña cambiada correctamente/),
     ).toBeVisible();
-    await expect(code).toHaveValue(reset.code);
-    await recovery.getByLabel("Clave de respaldo").fill(key!);
-    await secret.fill(password);
-    await change.click();
-    await expect(
-      recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
-    ).toBeVisible();
+    await expect(recovery.getByLabel("Clave de respaldo")).toHaveCount(0);
     expect((await page.request.get("/cuenta/datos")).status()).toBe(401);
 
     await recovery.getByLabel("Correo de la persona adulta").fill(email);

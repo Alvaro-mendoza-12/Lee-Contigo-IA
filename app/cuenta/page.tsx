@@ -117,7 +117,8 @@ export default async function AdultAccountPage({
           <h1>{heading}</h1>
           {aviso === "recuperada" && (
             <p role="status">
-              Contraseña cambiada. Ya puedes entrar con tu nueva contraseña.
+              Contraseña cambiada correctamente. Inicia sesión con tu nueva
+              contraseña.
             </p>
           )}
           {aviso === "registro" &&
@@ -197,10 +198,8 @@ export default async function AdultAccountPage({
                   </form>
                   <form method="post" action="/cuenta/clave">
                     <p>
-                      Mientras verificas el correo, guarda una clave de respaldo
-                      en un lugar privado. Puedes usarla junto con el código
-                      recibido por correo para recuperar esta cuenta. Cada
-                      descarga sustituye la clave anterior.
+                      Si guardaste datos privados antes de confirmar tu correo,
+                      puedes conservar una clave para la recuperación asistida.
                     </p>
                     <button className="button button-outline">
                       Descargar una clave de respaldo

@@ -114,7 +114,7 @@ test("el alta por invitación, el acceso, la recuperación y el cierre usan el s
       .getByRole("button", { name: "Cambiar mi contraseña" })
       .click();
     await expect(
-      recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
+      recovery.getByText(/Contraseña cambiada correctamente/),
     ).toBeVisible();
     await expect(recovery).toHaveURL(
       /\/cuenta\?aviso=recuperada&destino=biblioteca$/,

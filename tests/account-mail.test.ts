@@ -270,11 +270,8 @@ test(
       `${inboxOrigin}/cuenta/codigo#tipo=${type}&codigo=${code}`;
 
     assert.match(recover.text, /Código de recuperación de LeeContigo/);
-    assert.match(recover.text, /Copiar código/);
     assert.match(verify.text, /Verifica tu correo en LeeContigo/);
-    assertLinks(recover, [
-      `${inboxOrigin}/cuenta?accion=recuperar#codigo=${recoveryCode}`,
-    ]);
+    assertLinks(recover, []);
     assertLinks(verify, [actionLink("verificar", verificationCode)]);
     assertLinks(invite, [
       actionLink("alta", enrollmentCode),

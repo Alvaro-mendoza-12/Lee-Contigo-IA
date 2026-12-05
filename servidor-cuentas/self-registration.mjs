@@ -45,6 +45,23 @@ export function createRegistrationService(db, now) {
   const pending = db.prepare(
     "SELECT 1 FROM adult_registrations WHERE subject=? AND verified_at IS NULL",
   );
+  // An unconfirmed address can belong to someone other than the workspace creator.
+  const privateAccess = db.prepare(`
+    WITH memberships AS (SELECT workspace_id,role FROM workspace_members WHERE subject=$subject)
+    SELECT 1 WHERE
+      EXISTS (SELECT 1 FROM platform_operators WHERE subject=$subject)
+      OR EXISTS (SELECT 1 FROM memberships WHERE role<>'owner')
+      OR EXISTS (SELECT 1 FROM workspace_members m
+        JOIN memberships USING (workspace_id) WHERE m.subject<>$subject)
+      OR EXISTS (SELECT 1 FROM learning_profiles WHERE guardian=$subject)
+      OR EXISTS (SELECT 1 FROM learning_profiles JOIN memberships USING (workspace_id))
+      OR EXISTS (SELECT 1 FROM learning_groups JOIN memberships USING (workspace_id))
+      OR EXISTS (SELECT 1 FROM learning_materials JOIN memberships USING (workspace_id))
+      OR EXISTS (SELECT 1 FROM workspace_access_terms JOIN memberships USING (workspace_id))
+      OR EXISTS (SELECT 1 FROM parent_consents WHERE parent=$subject OR reviewer=$subject)
+      OR EXISTS (SELECT 1 FROM school_consents WHERE parent=$subject OR reviewer=$subject)
+      OR EXISTS (SELECT 1 FROM school_consent_approvals WHERE director=$subject OR reviewer=$subject)
+  `);
   function requireMailbox(subject) {
     if (needsMailbox(subject))
       throw new IdentityError(403, "mailbox_unverified");
@@ -112,7 +129,9 @@ export function createRegistrationService(db, now) {
     )
       throw new IdentityError(400, "invalid_code");
   }
-  function recoverMailbox(subject) {
+  function recoverMailboxFromCode(subject) {
+    if (privateAccess.get({ $subject: subject }))
+      throw new IdentityError(409, "recovery_assistance_required");
     db.prepare(
       "UPDATE adult_registrations SET verified_at=? WHERE subject=? AND verified_at IS NULL AND retired_at IS NULL",
     ).run(now(), subject);
@@ -160,6 +179,6 @@ export function createRegistrationService(db, now) {
     reclaim,
     issueRecoveryKey,
     consumeRecoveryKey,
-    recoverMailbox,
+    recoverMailboxFromCode,
   };
 }

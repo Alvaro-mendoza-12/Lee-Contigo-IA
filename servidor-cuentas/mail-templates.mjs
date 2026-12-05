@@ -1,5 +1,3 @@
-import { recoveryLink } from "./account-code-format.mjs";
-
 const htmlCharacters = {
   "&": "&amp;",
   "<": "&lt;",
@@ -10,7 +8,6 @@ const htmlCharacters = {
 
 const manualSteps = {
   verificar: "En Perfil y sesiones, introduce este código.",
-  recuperar: "En Recuperar mi contraseña, introduce este código con tu correo.",
   alta: "En Cuenta de acompañante, abre «Tengo una invitación» e introduce este código.",
   espacio: "En Mi panel, abre «Unirme con un código» e introduce este código.",
 };
@@ -22,12 +19,8 @@ function escapeHtml(text) {
 function codeAction(origin, type, code, label, guidance) {
   if (!origin)
     return { label, guidance: `${manualSteps[type]} ${guidance}`, code };
-  const link = new URL(
-    type === "recuperar" ? recoveryLink(code) : "/cuenta/codigo",
-    origin,
-  );
-  if (type !== "recuperar")
-    link.hash = new URLSearchParams({ tipo: type, codigo: code }).toString();
+  const link = new URL("/cuenta/codigo", origin);
+  link.hash = new URLSearchParams({ tipo: type, codigo: code }).toString();
   return { label, guidance, link: link.href, code };
 }
 
@@ -56,7 +49,12 @@ function renderMail({
     subject,
     description,
     ...actions.map(({ label, guidance, link, code }) =>
-      [code ? `Código de un solo uso\n${code}` : null, label, link, guidance]
+      [
+        code ? `${link ? "Código de un solo uso" : label}\n${code}` : null,
+        !code || link ? label : null,
+        link,
+        guidance,
+      ]
         .filter(Boolean)
         .join("\n"),
     ),
@@ -92,44 +90,37 @@ function renderMail({
   return { subject, text, html };
 }
 
-const notices = {
-  verify: {
+export function noticeMail(origin, purpose, code) {
+  const footer = "Si no pediste este código, puedes ignorar el mensaje.";
+  if (purpose === "recover")
+    return renderMail({
+      subject: "Código de recuperación de LeeContigo",
+      heading: "Cambia tu contraseña",
+      description: "Pega el código en el formulario de LeeContigo.",
+      actions: [
+        {
+          code,
+          label: "Código de un solo uso",
+          guidance:
+            "Vence en 15 minutos. Para copiarlo, mantén pulsados los dígitos.",
+        },
+      ],
+      footer,
+    });
+  return renderMail({
     subject: "Verifica tu correo en LeeContigo",
     description:
       "Confirma el correo desde tu cuenta adulta. Así podrás recuperar el acceso si olvidas tu contraseña.",
-    type: "verificar",
-    action: "Confirmar mi correo",
-  },
-  recover: {
-    subject: "Código de recuperación de LeeContigo",
-    heading: "Cambia tu contraseña",
-    description: "Usa este código en LeeContigo.",
-    type: "recuperar",
-    action: "Copiar código",
-  },
-};
-
-export function noticeMail(origin, purpose, code) {
-  const notice = notices[purpose];
-  return renderMail({
-    subject: notice.subject,
-    heading: notice.heading,
-    description:
-      purpose === "recover" && !origin
-        ? "Escribe este código en el formulario de recuperación de LeeContigo."
-        : notice.description,
     actions: [
       codeAction(
         origin,
-        notice.type,
+        "verificar",
         code,
-        notice.action,
-        purpose === "recover"
-          ? "Vence en 15 minutos."
-          : "Vence en 15 minutos y se usa una sola vez.",
+        "Confirmar mi correo",
+        "Vence en 15 minutos y se usa una sola vez.",
       ),
     ],
-    footer: "Si no pediste este código, puedes ignorar el mensaje.",
+    footer,
   });
 }
 
