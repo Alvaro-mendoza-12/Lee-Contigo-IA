@@ -28,8 +28,6 @@ export function RecoveryForm({
     accepted: false,
     message: "",
   });
-  const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [fromMail, setFromMail] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const [visible, setVisible] = useState(false);
@@ -50,7 +48,7 @@ export function RecoveryForm({
       const received = parts?.size === 1 && mailboxCode(parts.get("codigo"));
       if (received)
         queueMicrotask(() => {
-          setCode(received);
+          if (codeField.current) codeField.current.value = received;
           setFromMail(true);
           setCopyStatus("");
         });
@@ -74,8 +72,12 @@ export function RecoveryForm({
   }
 
   async function copyCode() {
-    const value = mailboxCode(code);
-    if (!value) return;
+    const value = mailboxCode(codeField.current?.value);
+    if (!value) {
+      codeField.current?.focus();
+      setCopyStatus("Escribe el código completo para copiarlo.");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(value);
       setCopyStatus("Código copiado.");
@@ -118,8 +120,6 @@ export function RecoveryForm({
             spellCheck={false}
             maxLength={254}
             required
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
           />
         </label>
         <div className={styles.recoveryCode}>
@@ -134,16 +134,12 @@ export function RecoveryForm({
               autoCapitalize="none"
               spellCheck={false}
               maxLength={48}
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value);
-                setCopyStatus("");
-              }}
+              onInput={() => setCopyStatus("")}
               required
             />
           </label>
           <div className={styles.recoveryActions}>
-            {fromMail && mailboxCode(code) && (
+            {fromMail && (
               <button
                 ref={copyButton}
                 type="button"
