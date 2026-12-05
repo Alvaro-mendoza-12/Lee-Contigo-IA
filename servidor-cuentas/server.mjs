@@ -143,7 +143,9 @@ if (import.meta.main) {
       (process.env.LEECONTIGO_SMTP_ENABLED === "1" && !delivery) ||
       (process.env.LEECONTIGO_SELF_SERVICE_MAIL === "1" && !delivery?.accountNotice)
     ) throw new Error("Configuración de correo incompleta.");
-    const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB, Date.now, delivery);
+    const accounts = openAccounts(process.env.LEECONTIGO_IDENTITY_DB, Date.now, delivery, {
+      sendProofOnSignup: true,
+    });
     const server = identityServer(
       accounts,
       process.env.LEECONTIGO_IDENTITY_TOKEN,

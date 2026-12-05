@@ -12,11 +12,12 @@ const password = "Una contraseña de pruebas locales";
 async function fixture(
   t: import("node:test").TestContext,
   deliver: Parameters<typeof openAccounts>[2] = null,
+  sendProofOnSignup = false,
 ) {
   const dir = await mkdtemp(path.join(tmpdir(), "lectura-alta-")),
     file = path.join(dir, "qa.sqlite");
   let clock = Date.UTC(2026, 10, 1);
-  const service = openAccounts(file, () => clock, deliver);
+  const service = openAccounts(file, () => clock, deliver, { sendProofOnSignup });
   t.after(async () => {
     service.close();
     await rm(dir, { recursive: true, force: true });
@@ -101,7 +102,7 @@ test("la entrega automática verifica el buzón del adulto y mantiene privada la
     service.execute("enroll", { operation: "request-recovery", email });
   const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
-  for (const address of [pending, legacyEmail, "ausente@example.invalid"]) {
+  for (const address of [legacyEmail, "ausente@example.invalid"]) {
     assert.deepEqual(await request(address), { accepted: true });
   }
   await tick();
@@ -160,6 +161,63 @@ test("la entrega automática verifica el buzón del adulto y mantiene privada la
     (await service.execute("login", { email, password: "luna2026" }))
       .sessionToken,
   );
+});
+
+test("el alta con correo configurado pide confirmación al crear la cuenta y conserva el espacio", async (t) => {
+  const messages: { to: string; purpose: string; code: string }[] = [];
+  const deliver = Object.assign(async () => {}, {
+    async accountNotice(to: string, purpose: string, code: string) {
+      messages.push({ to, purpose, code });
+    },
+  });
+  const { service, direct, query } = await fixture(t, deliver, true);
+  const email = "alta-con-correo@example.invalid";
+  const user = await direct(email);
+  assert.equal(user.verificationStarted, true);
+  await new Promise<void>((done) => setImmediate(done));
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].to, email);
+  assert.equal(messages[0].purpose, "verify");
+  assert.equal((await query(user.sessionToken, "account-settings")).mailboxVerified, 0);
+  await assert.rejects(direct(email), { status: 409 });
+  await query(user.sessionToken, "confirm-mailbox", { code: messages[0].code });
+  assert.equal((await query(user.sessionToken, "account-settings")).mailboxVerified, 1);
+  assert.equal((await query(user.sessionToken, "destinations")).workspaces.length, 1);
+  assert.equal((await service.execute("login", { email, password })).subject, user.subject);
+});
+
+test("el correo pendiente recibe un código y conserva su espacio solo con la clave de respaldo", async (t) => {
+  const messages: { to: string; purpose: string; code: string }[] = [];
+  const deliver = Object.assign(async () => {}, {
+    async accountNotice(to: string, purpose: string, code: string) {
+      messages.push({ to, purpose, code });
+    },
+  });
+  const { service, direct, query } = await fixture(t, deliver);
+  const email = "cuenta-pendiente@example.invalid";
+  const user = await direct(email);
+  const { key } = await query(user.sessionToken, "issue-recovery-key");
+  const original = (await query(user.sessionToken, "destinations")).workspaces[0];
+  const ask = (address: string) => service.execute("enroll", { operation: "request-recovery", email: address });
+  assert.deepEqual(await ask("otra@example.invalid"), await ask(email));
+  await new Promise<void>((done) => setImmediate(done));
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].purpose, "recover");
+  assert.equal(messages[0].to, email);
+  const recoveryCode = messages[0].code;
+  const newPassword = "Mi nueva clave de ensayo";
+  const common = { email, password: newPassword, recoveryCode };
+  await assert.rejects(service.execute("recover", common), { status: 409, message: "recovery_key_required" });
+  await assert.rejects(service.execute("recover", { ...common, recoveryKey: "x".repeat(43) }), { status: 409 });
+  assert.equal((await query(user.sessionToken, "account-settings")).mailboxVerified, 0);
+  await service.execute("recover", { ...common, recoveryKey: key });
+  await assert.rejects(query(user.sessionToken, "account-settings"), { status: 401 });
+  await assert.rejects(service.execute("recover", { ...common, recoveryKey: key }), { status: 400 });
+  await assert.rejects(service.execute("login", { email, password }), { status: 401 });
+  const login = await service.execute("login", { email, password: newPassword });
+  assert.equal(login.subject, user.subject);
+  assert.deepEqual((await query(login.sessionToken, "destinations")).workspaces[0], original);
+  assert.equal((await query(login.sessionToken, "account-settings")).mailboxVerified, 1);
 });
 
 test("el código breve caduca, queda limitado a su cuenta y la bienvenida se reclama una vez", async (t) => {

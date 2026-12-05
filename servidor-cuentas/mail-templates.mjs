@@ -89,14 +89,14 @@ const notices = {
   verify: {
     subject: "Verifica tu correo en LeeContigo",
     description:
-      "Confirma el correo de tu cuenta adulta. Entra con esa misma cuenta para completar la verificación.",
+      "Confirma el correo desde tu cuenta adulta. Así podrás recuperar el acceso si olvidas tu contraseña.",
     type: "verificar",
     action: "Confirmar mi correo",
   },
   recover: {
     subject: "Recupera tu acceso a LeeContigo",
     description:
-      "Escribe el correo de tu cuenta adulta y elige una nueva contraseña. Al guardarla, se cerrarán tus sesiones anteriores.",
+      "Usa este código con el correo de tu cuenta y elige una nueva contraseña. Si la página pide una clave de respaldo, usa la que descargaste desde tu perfil. Al guardar, se cerrarán tus sesiones anteriores.",
     type: "recuperar",
     action: "Cambiar mi contraseña",
   },

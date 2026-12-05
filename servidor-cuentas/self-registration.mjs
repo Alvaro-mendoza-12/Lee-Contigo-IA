@@ -46,9 +46,10 @@ export function createRegistrationService(db, now) {
     "SELECT 1 FROM adult_registrations WHERE subject=? AND verified_at IS NULL",
   );
   function requireMailbox(subject) {
-    if (pending.get(subject))
+    if (needsMailbox(subject))
       throw new IdentityError(403, "mailbox_unverified");
   }
+  const needsMailbox = (subject) => Boolean(pending.get(subject));
   function hasVerifiedMailbox(subject) {
     return Boolean(
       db
@@ -111,6 +112,11 @@ export function createRegistrationService(db, now) {
     )
       throw new IdentityError(400, "invalid_code");
   }
+  function recoverMailbox(subject) {
+    db.prepare(
+      "UPDATE adult_registrations SET verified_at=? WHERE subject=? AND verified_at IS NULL AND retired_at IS NULL",
+    ).run(now(), subject);
+  }
   function reclaim(input) {
     const email = normalizeEmail(input.email);
     const row = address.get(email);
@@ -146,6 +152,7 @@ export function createRegistrationService(db, now) {
   }
   return {
     requireMailbox,
+    needsMailbox,
     hasVerifiedMailbox,
     issueProof,
     revokeProof,
@@ -153,5 +160,6 @@ export function createRegistrationService(db, now) {
     reclaim,
     issueRecoveryKey,
     consumeRecoveryKey,
+    recoverMailbox,
   };
 }

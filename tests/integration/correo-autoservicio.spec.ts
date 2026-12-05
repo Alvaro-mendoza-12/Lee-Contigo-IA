@@ -71,9 +71,7 @@ async function registerAdult(
   );
   if (school) await page.getByLabel("Nombre de la institución").fill(school);
   await submitRegistration(page, email, password);
-  await expect(page).toHaveURL(
-    school ? /\/panel\?espacio=/ : /\/aula\?espacio=/,
-  );
+  await expect(page).toHaveURL(/\/cuenta\?destino=verificar&aviso=registro$/);
 }
 
 async function openMailboxVerification(page: Page) {
@@ -99,15 +97,10 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
 
   try {
     await registerAdult(page, email, password);
-    await page.goto("/cuenta");
-    await openMailboxVerification(page);
+    await expect(page.getByText(/Tu cuenta está creada/)).toBeVisible();
     const sendVerification = page.getByRole("button", {
       name: "Enviar código de verificación",
     });
-    await sendVerification.click();
-    await expect(
-      page.getByText(/Revisa tu correo\. Si ya tienes un código vigente/),
-    ).toBeVisible();
     await expect
       .poll(() => notices(outbox))
       .toEqual([
@@ -119,7 +112,9 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       ]);
 
     await sendVerification.click();
-    await expect(sendVerification).toBeEnabled();
+    await expect(
+      page.getByText(/Revisa tu correo\. Si ya tienes un código vigente/),
+    ).toBeVisible();
     const verification = await notices(outbox);
     expect(verification).toHaveLength(1);
     await page
@@ -133,15 +128,13 @@ test("una cuenta adulta confirma su buzón y se recupera con el correo recibido"
       localStorage.setItem("tutorial-visto", "true"),
     );
     await recovery.goto("/cuenta?accion=recuperar");
-    const recoveryEmail = recovery.getByLabel("Correo de la persona adulta");
+    const recoveryEmail = recovery.getByLabel("Correo de tu cuenta");
     await expect(recoveryEmail).toHaveCount(1);
     await recoveryEmail.fill(email);
     await recovery
       .getByRole("button", { name: "Enviar código de recuperación" })
       .click();
-    await expect(
-      recovery.getByText(/Si ese correo está verificado en una cuenta/),
-    ).toBeVisible();
+    await expect(recovery.getByText(/Solicitud recibida/)).toBeVisible();
     await expect(recoveryEmail).toHaveValue(email);
     await expect
       .poll(() => notices(outbox))
@@ -199,7 +192,10 @@ test("el registro personal conserva la selección y los datos del formulario tra
   page,
 }) => {
   const email = "fallo-registro-" + randomUUID() + "@example.invalid";
-  await page.addInitScript(() => localStorage.setItem("tutorial-visto", "true"));
+  const outbox = fakeOutbox(email);
+  await page.addInitScript(() =>
+    localStorage.setItem("tutorial-visto", "true"),
+  );
   await page.goto("/cuenta?accion=alta");
   const personal = page.getByRole("radio", { name: "Personal" });
   await personal.check();
@@ -209,14 +205,108 @@ test("el registro personal conserva la selección y los datos del formulario tra
   ).toBeVisible();
   await expect(page.getByLabel("Nueva contraseña")).toHaveValue("");
   await expect(personal).toBeChecked();
-  await expect(page.getByLabel("Correo de la persona adulta")).toHaveValue(email);
+  await expect(page.getByLabel("Correo de la persona adulta")).toHaveValue(
+    email,
+  );
   await expect(page.getByLabel("Nombre de tu espacio familiar")).toHaveCount(0);
-  await expect(page.getByRole("checkbox", { name: /Soy mayor de edad/ })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /He leído el aviso de privacidad/ })).toBeChecked();
-  await expect(page.getByRole("checkbox", { name: /Acepto las condiciones de la beta/ })).toBeChecked();
-  await page.getByLabel("Nueva contraseña").fill("Clave ficticia para reintentar");
+  await expect(
+    page.getByRole("checkbox", { name: /Soy mayor de edad/ }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: /He leído el aviso de privacidad/ }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: /Acepto las condiciones de la beta/ }),
+  ).toBeChecked();
+  await page
+    .getByLabel("Nueva contraseña")
+    .fill("Clave ficticia para reintentar");
   await page.getByRole("button", { name: "Crear mi cuenta" }).click();
-  await expect(page.getByRole("heading", { name: "Mi lectura", exact: true })).toBeVisible();
+  await expect(page.getByText(/Tu cuenta está creada/)).toBeVisible();
+  await expect.poll(() => notices(outbox)).toHaveLength(1);
+  await page.getByRole("link", { name: "Mi espacio lector" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Mi lectura", exact: true }),
+  ).toBeVisible();
+  await rm(outbox, { force: true });
+});
+
+test("un adulto que aún no confirmó el correo recupera su espacio con el código y la clave de respaldo", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  const email = `acceso-pendiente-${randomUUID()}@example.invalid`;
+  const outbox = fakeOutbox(email);
+  const recovery = await browser.newPage({ baseURL });
+  const password = "Clave nueva de la cuenta pendiente";
+  try {
+    await registerAdult(page, email, "Clave inicial del ensayo");
+    await expect.poll(() => notices(outbox)).toHaveLength(1);
+    const started = page.waitForEvent("download");
+    await page
+      .getByRole("button", { name: "Descargar una clave de respaldo" })
+      .click();
+    const file = await (await started).path();
+    const key = (await readFile(file!, "utf8")).match(
+      /^[A-Za-z0-9_-]{43}$/m,
+    )?.[0];
+    expect(key).toBeTruthy();
+
+    await recovery.goto("/cuenta?accion=recuperar");
+    await expect(
+      recovery.getByRole("heading", { name: "Solicita el código" }),
+    ).toBeVisible();
+    await expect(
+      recovery.getByRole("heading", { name: "Cambia tu contraseña" }),
+    ).toBeVisible();
+    await recovery.getByLabel("Correo de tu cuenta").fill(email);
+    await recovery
+      .getByRole("button", { name: "Enviar código de recuperación" })
+      .click();
+    await expect(recovery.getByText(/Solicitud recibida/)).toBeVisible();
+    await expect.poll(() => notices(outbox)).toHaveLength(2);
+    const reset = (await notices(outbox)).find(
+      (message) => message.purpose === "recover",
+    );
+    if (reset?.purpose !== "recover")
+      throw new Error("Falta el mensaje de recuperación.");
+
+    const code = recovery.getByLabel("Código de recuperación");
+    const secret = recovery.getByLabel("Nueva contraseña");
+    const change = recovery.getByRole("button", {
+      name: "Cambiar mi contraseña",
+    });
+    await code.fill(reset.code);
+    await secret.fill(password);
+    await change.click();
+    await expect(recovery.getByText(/El código es válido/)).toBeVisible();
+    await expect(
+      recovery.getByRole("link", {
+        name: "Solicitar ayuda para recuperar mi cuenta",
+      }),
+    ).toBeVisible();
+    await expect(code).toHaveValue(reset.code);
+    await recovery.getByLabel("Clave de respaldo").fill(key!);
+    await secret.fill(password);
+    await change.click();
+    await expect(
+      recovery.getByText(/Ya puedes entrar con tu nueva contraseña/),
+    ).toBeVisible();
+    expect((await page.request.get("/cuenta/datos")).status()).toBe(401);
+
+    await recovery.getByLabel("Correo de la persona adulta").fill(email);
+    await recovery.getByLabel("Contraseña", { exact: true }).fill(password);
+    await recovery.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(recovery).toHaveURL(/\/aula\?espacio=/);
+    await recovery.goto("/cuenta");
+    await expect(
+      recovery.getByText("Pendiente de verificación", { exact: false }),
+    ).toHaveCount(0);
+  } finally {
+    await recovery.close();
+    await rm(outbox, { force: true });
+  }
 });
 
 test("la verificación ofrece ayuda al fallar el envío y permite reintentar con otro código", async ({
@@ -227,8 +317,7 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
 
   try {
     await registerAdult(page, email, "Ensayo de una entrega fallida");
-    await page.goto("/cuenta");
-    await openMailboxVerification(page);
+    await expect.poll(() => notices(outbox)).toHaveLength(1);
     const sendVerification = page.getByRole("button", {
       name: "Enviar código de verificación",
     });
@@ -243,6 +332,7 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
       .poll(() => notices(outbox))
       .toEqual([
         expect.objectContaining({ purpose: "verify", delivered: false }),
+        expect.objectContaining({ purpose: "verify", delivered: false }),
       ]);
 
     await sendVerification.click();
@@ -253,9 +343,10 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
       .poll(() => notices(outbox))
       .toEqual([
         expect.objectContaining({ purpose: "verify", delivered: false }),
+        expect.objectContaining({ purpose: "verify", delivered: false }),
         expect.objectContaining({ purpose: "verify", delivered: true }),
       ]);
-    const [failed, delivered] = await notices(outbox);
+    const [, failed, delivered] = await notices(outbox);
     expect(delivered.code).not.toBe(failed.code);
 
     const code = page.getByLabel("Código de verificación de correo");
@@ -293,6 +384,8 @@ test("la invitación enviada por un colegio da acceso docente solo al correo inv
       "Ensayo ficticio de dirección",
       school,
     );
+    await page.getByRole("link", { name: "Mi espacio lector" }).click();
+    await expect(page).toHaveURL(/\/panel\?espacio=/);
     const panel = page.url();
     const team = page.locator("#equipo");
     const invite = team.getByRole("button", {

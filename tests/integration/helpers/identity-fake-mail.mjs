@@ -1,7 +1,10 @@
 import { appendFile } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
 import { identityServer } from "../../../servidor-cuentas/server.mjs";
-import { IdentityError, openAccounts } from "../../../servidor-cuentas/store.mjs";
+import {
+  IdentityError,
+  openAccounts,
+} from "../../../servidor-cuentas/store.mjs";
 
 const database = process.env.LEECONTIGO_IDENTITY_DB;
 if (
@@ -13,7 +16,7 @@ if (
 )
   throw new Error("El buzón ficticio requiere la base y el puerto de pruebas.");
 
-const rejectedVerificationRecipients = new Set();
+const rejectedVerificationRecipients = new Map();
 const failedRegistrations = new Set();
 
 async function record(to, notice) {
@@ -38,32 +41,38 @@ const deliver = Object.assign(
   },
   {
     async accountNotice(to, purpose, code) {
+      const failures = rejectedVerificationRecipients.get(to) ?? 0;
       const rejected =
         purpose === "verify" &&
         to.startsWith("fallo-verificacion-") &&
-        !rejectedVerificationRecipients.has(to);
-      if (rejected) rejectedVerificationRecipients.add(to);
+        failures < 2;
+      if (rejected) rejectedVerificationRecipients.set(to, failures + 1);
       await record(to, { purpose, code, delivered: !rejected });
       if (rejected) throw new Error("Fallo de entrega simulado.");
     },
   },
 );
 
-const accounts = openAccounts(database, Date.now, deliver);
-const server = identityServer({
-  ...accounts,
-  execute(action, body) {
-    if (
-      action === "register" &&
-      /^fallo-registro-[a-z0-9-]+@example\.invalid$/.test(body?.email) &&
-      !failedRegistrations.has(body.email)
-    ) {
-      failedRegistrations.add(body.email);
-      throw new IdentityError(503, "unavailable");
-    }
-    return accounts.execute(action, body);
+const accounts = openAccounts(database, Date.now, deliver, {
+  sendProofOnSignup: true,
+});
+const server = identityServer(
+  {
+    ...accounts,
+    execute(action, body) {
+      if (
+        action === "register" &&
+        /^fallo-registro-[a-z0-9-]+@example\.invalid$/.test(body?.email) &&
+        !failedRegistrations.has(body.email)
+      ) {
+        failedRegistrations.add(body.email);
+        throw new IdentityError(503, "unavailable");
+      }
+      return accounts.execute(action, body);
+    },
   },
-}, process.env.LEECONTIGO_IDENTITY_TOKEN);
+  process.env.LEECONTIGO_IDENTITY_TOKEN,
+);
 server.once("close", () => accounts.close());
 process.once("SIGINT", () => server.close());
 process.once("SIGTERM", () => server.close());

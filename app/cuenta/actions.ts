@@ -12,7 +12,10 @@ import {
 import { endAdultSession, startAdultSession } from "@/lib/adult-session";
 import { workspaceRequest, sameWorkspaceOrigin } from "@/lib/workspace-client";
 import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
-import { longAccountCode, mailboxCode } from "@/servidor-cuentas/account-code-format.mjs";
+import {
+  longAccountCode,
+  mailboxCode,
+} from "@/servidor-cuentas/account-code-format.mjs";
 
 const unavailable =
   "No se pudo conectar con el servicio de cuentas. Vuelve a intentarlo en unos minutos.";
@@ -28,7 +31,8 @@ export async function requestAccountNotice(
 ) {
   const config = adultAuthConfig();
   if (!config) return unavailable;
-  if ((await headers()).get("origin") !== config.appOrigin) return primaryAddress;
+  if ((await headers()).get("origin") !== config.appOrigin)
+    return primaryAddress;
   if (purpose === "verify") {
     const response = await workspaceRequest("send-mailbox-proof");
     return response.ok
@@ -48,14 +52,15 @@ export async function requestAccountNotice(
     email: email.trim(),
   });
   return response.ok
-    ? "Si ese correo está verificado en una cuenta, recibirás un código. Revisa también la carpeta de correo no deseado."
+    ? "Solicitud recibida. Si la cuenta admite recuperación por correo, busca el código en la bandeja de entrada o en correo no deseado."
     : "El envío automático no está disponible en este momento. Puedes pedir ayuda a soporte.";
 }
 
 export async function submitAdultAccount(_previous: string, data: FormData) {
   const config = adultAuthConfig();
   if (!config) return unavailable;
-  if ((await headers()).get("origin") !== config.appOrigin) return primaryAddress;
+  if ((await headers()).get("origin") !== config.appOrigin)
+    return primaryAddress;
   if (!(data instanceof FormData)) return "Revisa los datos del formulario.";
   const mode = data.get("mode");
   if (mode !== "login" && mode !== "register" && mode !== "recover")
@@ -89,7 +94,10 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     )
       return policiesUpdated;
   }
-  const code = mode === "recover" ? mailboxCode(data.get("code")) : longAccountCode(data.get("code"));
+  const code =
+    mode === "recover"
+      ? mailboxCode(data.get("code"))
+      : longAccountCode(data.get("code"));
   const direct = mode === "register" && data.get("registration") === "direct";
   const kind = data.get("kind"),
     workspaceName = data.get("workspaceName"),
@@ -113,7 +121,13 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
       ? "Copia el código completo de recuperación que recibiste."
       : "Copia el código completo que te entregó el equipo del piloto.";
   const credentials = { email: email.trim().toLowerCase(), password };
-  const registration = { ...credentials, adult: true, privacyVersion, termsVersion };
+  const recoveryKey = data.get("recoveryKey");
+  const registration = {
+    ...credentials,
+    adult: true,
+    privacyVersion,
+    termsVersion,
+  };
   const payload =
     mode === "register"
       ? direct
@@ -125,11 +139,23 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
           }
         : { ...registration, inviteCode: code }
       : mode === "recover"
-        ? { ...credentials, recoveryCode: code }
+        ? {
+            ...credentials,
+            recoveryCode: code,
+            ...(typeof recoveryKey === "string" &&
+              recoveryKey.trim() && {
+                recoveryKey: recoveryKey.trim(),
+              }),
+          }
         : credentials;
   const response = await callIdentity(config, mode, payload);
   if (!response.ok) {
     if (mode === "register" && response.status === 428) return policiesUpdated;
+    if (mode === "recover" && response.status === 409) {
+      const details = await response.json().catch(() => null);
+      if (details?.error === "recovery_key_required")
+        return "El código es válido. Para recuperar esta cuenta, agrega la clave de respaldo que descargaste desde tu perfil. Si no la tienes, solicita ayuda a soporte desde el mismo correo.";
+    }
     if (response.status === 429) {
       const retry = Number(response.headers.get("Retry-After"));
       return retry > 0 && retry <= 30
@@ -150,9 +176,14 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
     return unavailable;
   }
   if (mode === "recover") {
-    const carryDestination = destination === "biblioteca" || destination === "verificar" || destination === "espacio" || destination === "consentimiento-escolar";
+    const carryDestination =
+      destination === "biblioteca" ||
+      destination === "verificar" ||
+      destination === "espacio" ||
+      destination === "consentimiento-escolar";
     redirect(
-      "/cuenta?aviso=recuperada" + (carryDestination ? "&destino=" + destination : ""),
+      "/cuenta?aviso=recuperada" +
+        (carryDestination ? "&destino=" + destination : ""),
     );
   }
   const session = await response.json().catch(() => null);
@@ -163,7 +194,10 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return unavailable;
   await startAdultSession(config, session.sessionToken);
-  if (destination === "consentimiento-escolar") redirect("/cuenta/consentimiento-escolar");
+  if (destination === "consentimiento-escolar")
+    redirect("/cuenta/consentimiento-escolar");
+  if (direct && session.verificationStarted === true)
+    redirect("/cuenta?destino=verificar&aviso=registro");
   if (mode === "login") {
     if (destination === "biblioteca") redirect("/biblioteca");
     if (destination === "verificar") redirect("/cuenta?destino=verificar");
@@ -185,7 +219,7 @@ export async function confirmMailbox(data: FormData) {
       ? "/cuenta?aviso=correo-verificado"
       : response.status === 429
         ? "/cuenta?aviso=correo-limite&destino=verificar"
-      : "/cuenta?aviso=correo-error",
+        : "/cuenta?aviso=correo-error",
   );
 }
 

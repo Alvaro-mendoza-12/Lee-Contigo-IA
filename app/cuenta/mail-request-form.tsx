@@ -18,20 +18,23 @@ export function MailRequestForm({
   return (
     <form action={action} className={styles.form}>
       {purpose === "recover" && (
-        <label>
-          Correo de la persona adulta
-          <input
-            type="email"
-            name="email"
-            maxLength={254}
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={recoveryEmail?.value}
-            onChange={(event) => recoveryEmail?.onChange(event.target.value)}
-            required
-          />
-        </label>
+        <>
+          <h2 className={styles.recoveryStep}>Solicita el código</h2>
+          <label>
+            Correo de tu cuenta
+            <input
+              type="email"
+              name="email"
+              maxLength={254}
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={recoveryEmail?.value}
+              onChange={(event) => recoveryEmail?.onChange(event.target.value)}
+              required
+            />
+          </label>
+        </>
       )}
       <button
         className="button button-outline"

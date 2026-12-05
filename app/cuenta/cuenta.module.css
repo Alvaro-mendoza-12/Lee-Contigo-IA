@@ -386,6 +386,11 @@
   margin-top: 3px;
   accent-color: var(--forest);
 }
+.recoveryStep {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
 .error {
   color: #842d24;
   font-weight: 700;

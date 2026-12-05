@@ -260,6 +260,7 @@ export function openAccounts(
   {
     realReadersEnabled = process.env.LEECONTIGO_REAL_READERS_ENABLED === "1",
     schoolReadersEnabled = process.env.LEECONTIGO_SCHOOL_READERS_ENABLED === "1",
+    sendProofOnSignup = false,
   } = {},
 ) {
   if (!path || !isAbsolute(path))
@@ -420,7 +421,7 @@ export function openAccounts(
       throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
   }
 
-  function issue(purpose, address, { withRecoveryKey = false, automatic = false } = {}) {
+  function issue(purpose, address, { allowPendingRecovery = false, automatic = false } = {}) {
     if (!["invite", "recover"].includes(purpose))
       throw new IdentityError(400, "invalid_input");
     const email = normalizeEmail(address);
@@ -429,7 +430,7 @@ export function openAccounts(
       prune();
       if (Boolean(account.get(email)) !== (purpose === "recover"))
         throw new IdentityError(400, "account_unavailable");
-      if (purpose === "recover" && !withRecoveryKey)
+      if (purpose === "recover" && !allowPendingRecovery)
         registrations.requireMailbox(account.get(email).id);
       const lifetime = purpose === "invite" ? 72 * 60 * minute : 15 * minute;
       db.prepare(
@@ -449,13 +450,18 @@ export function openAccounts(
       // or one already delivered by an earlier request.
       code = transaction(db, () => {
         const user = account.get(email);
-        if (!user || !registrations.hasVerifiedMailbox(user.id)) return null;
+        if (!user) return null;
+        const pending = registrations.needsMailbox(user.id);
+        if (!pending && !registrations.hasVerifiedMailbox(user.id)) return null;
         const existing = db
           .prepare(
             "SELECT 1 FROM codes WHERE email=? AND purpose='recover' AND expires_at>?",
           )
           .get(email, now());
-        return existing ? null : issue("recover", email, { automatic: true });
+        return existing ? null : issue("recover", email, {
+          automatic: true,
+          allowPendingRecovery: pending,
+        });
       });
       if (code) await deliver.accountNotice(email, "recover", code);
     } catch {
@@ -516,6 +522,17 @@ export function openAccounts(
       throw new IdentityError(503, "delivery_unavailable");
     }
     return { accepted: true };
+  }
+
+  function sendSignupProof(subject) {
+    setImmediate(async () => {
+      if (closed) return;
+      try {
+        await sendMailboxProof(subject);
+      } catch {
+        // The account is already durable. The adult can request a fresh code.
+      }
+    });
   }
 
   function claimWelcome(subject, email) {
@@ -580,9 +597,11 @@ export function openAccounts(
     )
       throw new IdentityError(400, "invalid_input");
     let codeHash;
+    let mailedRecovery = false;
     if (!login && !direct) {
       const code = purpose === "invite" ? longAccountCode(body.inviteCode) : mailboxCode(body.recoveryCode);
       if (!code) throw new IdentityError(400, "invalid_code");
+      mailedRecovery = purpose === "recover" && code.length === 10;
       codeHash = accountCodeDigest(purpose, email, code);
       const emailInvite =
         purpose === "invite" &&
@@ -655,6 +674,16 @@ export function openAccounts(
       }
       const current = account.get(email);
       if (!current) throw new IdentityError(400, "invalid_code");
+      if (mailedRecovery && registrations.needsMailbox(current.id)) {
+        // Mail proves the address. A key from the existing account proves its custody.
+        try {
+          registrations.consumeRecoveryKey(email, body.recoveryKey);
+        } catch (error) {
+          if (!(error instanceof IdentityError)) throw error;
+          throw new IdentityError(409, "recovery_key_required");
+        }
+        registrations.recoverMailbox(current.id);
+      }
       db.prepare("UPDATE accounts SET salt=?,password_hash=? WHERE id=?").run(
         salt,
         hash,
@@ -668,6 +697,10 @@ export function openAccounts(
       return null;
     });
     sendWelcome(welcomeTo);
+    if (direct && sendProofOnSignup && deliver?.accountNotice) {
+      sendSignupProof(result.subject);
+      return { ...result, verificationStarted: true };
+    }
     return result;
   }
 
@@ -829,7 +862,7 @@ export function openAccounts(
         "institutionType",
       ],
       login: ["email", "password"],
-      recover: ["email", "password", "recoveryCode"],
+      recover: ["email", "password", "recoveryCode", "recoveryKey"],
       session: ["sessionToken"],
       logout: ["sessionToken"],
     };
@@ -1050,7 +1083,7 @@ export function openAccounts(
     recoverWithKey(input) {
       return transaction(db, () => {
         registrations.consumeRecoveryKey(input.email, input.key);
-        return issue("recover", input.email, { withRecoveryKey: true });
+        return issue("recover", input.email, { allowPendingRecovery: true });
       });
     },
     reclaimUnverified: (input) =>

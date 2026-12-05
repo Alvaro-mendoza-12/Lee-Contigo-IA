@@ -5,7 +5,11 @@ import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import { supportLink } from "@/lib/support";
 import { readAdultAccess } from "@/lib/adult-session";
-import { adultAuthConfig, callIdentity, canonicalAccountUrl } from "@/lib/adult-auth";
+import {
+  adultAuthConfig,
+  callIdentity,
+  canonicalAccountUrl,
+} from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { MailRequestForm } from "./mail-request-form";
 import { PanelForm } from "@/app/panel/forms";
@@ -33,14 +37,26 @@ export default async function AdultAccountPage({
   const query = await searchParams;
   const auth = adultAuthConfig();
   if (auth?.token === null) {
-    const canonical = canonicalAccountUrl(auth, (await headers()).get("host"), query);
+    const canonical = canonicalAccountUrl(
+      auth,
+      (await headers()).get("host"),
+      query,
+    );
     if (canonical) redirect(canonical);
   }
   const access = await readAdultAccess();
   const { accion, aviso, tipo, destino } = query;
-  const destination = destino === "biblioteca" || destino === "verificar" || destino === "espacio" || destino === "consentimiento-escolar" ? destino : undefined;
-  if (destination === "espacio" && access.status === "active") redirect("/panel#unirme-a-espacio");
-  if (destination === "consentimiento-escolar" && access.status === "active") redirect("/cuenta/consentimiento-escolar");
+  const destination =
+    destino === "biblioteca" ||
+    destino === "verificar" ||
+    destino === "espacio" ||
+    destino === "consentimiento-escolar"
+      ? destino
+      : undefined;
+  if (destination === "espacio" && access.status === "active")
+    redirect("/panel#unirme-a-espacio");
+  if (destination === "consentimiento-escolar" && access.status === "active")
+    redirect("/cuenta/consentimiento-escolar");
   const invited = accion === "invitacion";
   const mode =
     accion === "alta" || invited
@@ -95,6 +111,14 @@ export default async function AdultAccountPage({
               se han cerrado.
             </p>
           )}
+          {aviso === "registro" &&
+            access.status === "active" &&
+            settings?.mailboxVerified === 0 && (
+              <p role="status">
+                Tu cuenta está creada. Busca el código de confirmación en tu
+                correo para dejar lista la recuperación de contraseña.
+              </p>
+            )}
           {aviso === "cierre-local" && (
             <p role="status">
               Se cerró el acceso en este navegador. El servicio no pudo
@@ -114,18 +138,28 @@ export default async function AdultAccountPage({
                 </p>
               )}
               {aviso === "correo-limite" && (
-                <p role="alert">Hubo demasiados intentos de verificar el correo. Espera unos minutos o solicita un código nuevo cuando caduque el anterior.</p>
+                <p role="alert">
+                  Hubo demasiados intentos de verificar el correo. Espera unos
+                  minutos o solicita un código nuevo cuando caduque el anterior.
+                </p>
               )}
               {settings?.mailboxVerified === 0 && (
-                <details className={styles.verify} open={destination === "verificar" || aviso === "correo-error" || undefined}>
+                <details
+                  className={styles.verify}
+                  open={
+                    destination === "verificar" ||
+                    aviso === "correo-error" ||
+                    undefined
+                  }
+                >
                   <summary>
                     Verificar mi correo para recibir o enviar invitaciones
                   </summary>
                   <p>
                     {settings.accountNotices
                       ? "Te enviaremos un código a tu correo. Introdúcelo aquí con esta misma cuenta."
-                      : "Solicita a soporte un código de verificación para tu correo. Cuando lo recibas, introdúcelo aquí con esta misma cuenta."}
-                    {" "}Verificarlo también te permite recuperar tu contraseña.
+                      : "Solicita a soporte un código de verificación para tu correo. Cuando lo recibas, introdúcelo aquí con esta misma cuenta."}{" "}
+                    Verificarlo también te permite recuperar tu contraseña.
                   </p>
                   {settings.accountNotices && (
                     <MailRequestForm purpose="verify" />
@@ -157,9 +191,9 @@ export default async function AdultAccountPage({
                   <form method="post" action="/cuenta/clave">
                     <p>
                       Mientras verificas el correo, guarda una clave de respaldo
-                      en un lugar privado. Permite acreditar ante soporte que
-                      esta cuenta te pertenece. Cada descarga sustituye la clave
-                      anterior.
+                      en un lugar privado. Puedes usarla junto con el código
+                      recibido por correo para recuperar esta cuenta. Cada
+                      descarga sustituye la clave anterior.
                     </p>
                     <button className="button button-outline">
                       Descargar una clave de respaldo
@@ -240,7 +274,10 @@ export default async function AdultAccountPage({
               <Link href="/acompanar" className="inline-link">
                 Planificar una lectura
               </Link>
-              <Link href="/cuenta/consentimiento-escolar" className="inline-link">
+              <Link
+                href="/cuenta/consentimiento-escolar"
+                className="inline-link"
+              >
                 Permisos de lectura en colegios
               </Link>
               <a href="/cuenta/datos" className="inline-link">
@@ -288,9 +325,9 @@ export default async function AdultAccountPage({
                     ? "Inicia sesión para abrir tu biblioteca."
                     : destination === "verificar"
                       ? "Inicia sesión con la cuenta cuyo correo vas a verificar."
-                    : destination === "espacio"
-                      ? "Inicia sesión con el correo que recibió la invitación al espacio."
-                    : "Entra a tu espacio de lectura."}
+                      : destination === "espacio"
+                        ? "Inicia sesión con el correo que recibió la invitación al espacio."
+                        : "Entra a tu espacio de lectura."}
                 </p>
               ) : mode === "register" ? (
                 <p>
@@ -301,7 +338,7 @@ export default async function AdultAccountPage({
               ) : (
                 <p>
                   {automatic
-                    ? "Pide un código para tu correo verificado y luego usa ese código para cambiar tu contraseña. Vence en 15 minutos."
+                    ? "Usa el mismo correo con el que creaste la cuenta. Primero pide el código y luego escríbelo junto con tu nueva contraseña. El código vence en 15 minutos."
                     : "Contacta a soporte desde el correo de tu cuenta. El equipo comprobará tu titularidad y te ayudará a recuperar el acceso. Los códigos de recuperación vencen a los 15 minutos."}
                 </p>
               )}
@@ -322,7 +359,11 @@ export default async function AdultAccountPage({
                 }
               />
               {mode === "recover" && (
-                <a href={supportLink("Recuperar el acceso a mi cuenta de LeeContigo")}>
+                <a
+                  href={supportLink(
+                    "Recuperar el acceso a mi cuenta de LeeContigo",
+                  )}
+                >
                   Solicitar ayuda para recuperar mi cuenta
                 </a>
               )}

@@ -46,7 +46,8 @@ export function AccountForm({
   mode: AccountMode;
   invited?: boolean;
   initialKind?: AccountKind;
-  destination?: "biblioteca" | "verificar" | "espacio" | "consentimiento-escolar";
+  destination?:
+    "biblioteca" | "verificar" | "espacio" | "consentimiento-escolar";
   automaticRecovery?: boolean;
 }) {
   const [error, submit, pending] = useActionState(submitAdultAccount, "");
@@ -71,16 +72,22 @@ export function AccountForm({
         onReset={(event) => {
           // A returned validation error still triggers React's native form reset.
           event.preventDefault();
-          for (const name of ["password", "code"]) {
+          for (const name of mode === "recover"
+            ? ["password", "recoveryKey"]
+            : ["password", "code"]) {
             const field = event.currentTarget.elements.namedItem(name);
             if (field instanceof HTMLInputElement) field.value = "";
           }
         }}
       >
-        <input type="hidden" name="mode" value={mode} />
-        {destination && (mode !== "register" || destination === "consentimiento-escolar") && (
-          <input type="hidden" name="destino" value={destination} />
+        {sharedRecovery && (
+          <h2 className={styles.recoveryStep}>Cambia tu contraseña</h2>
         )}
+        <input type="hidden" name="mode" value={mode} />
+        {destination &&
+          (mode !== "register" || destination === "consentimiento-escolar") && (
+            <input type="hidden" name="destino" value={destination} />
+          )}
         {mode === "register" && (
           <input
             type="hidden"
@@ -144,7 +151,9 @@ export function AccountForm({
           <input type="hidden" name="email" value={recoveryEmail} />
         ) : (
           <label>
-            Correo de la persona adulta
+            {mode === "recover"
+              ? "Correo de tu cuenta"
+              : "Correo de la persona adulta"}
             <input
               name="email"
               type="email"
@@ -171,6 +180,28 @@ export function AccountForm({
               required
             />
           </label>
+        )}
+        {sharedRecovery && (
+          <details
+            className={styles.invitation}
+            open={error.includes("clave de respaldo") || undefined}
+          >
+            <summary>Tengo una clave de respaldo</summary>
+            <p>
+              Úsala si tu cuenta quedó pendiente de confirmar y descargaste la
+              clave desde tu perfil.
+            </p>
+            <label>
+              Clave de respaldo
+              <input
+                name="recoveryKey"
+                type="password"
+                autoComplete="off"
+                maxLength={43}
+                spellCheck={false}
+              />
+            </label>
+          </details>
         )}
         <div className={styles.passwordField}>
           <div className={styles.fieldHeading}>
@@ -278,7 +309,9 @@ export function AccountForm({
       </form>
       <div className={styles.accountOptions}>
         {mode !== "login" && (
-          <Link href={destination ? `/cuenta?destino=${destination}` : "/cuenta"}>
+          <Link
+            href={destination ? `/cuenta?destino=${destination}` : "/cuenta"}
+          >
             Ya tengo cuenta. Iniciar sesión
           </Link>
         )}
