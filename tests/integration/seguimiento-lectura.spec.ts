@@ -98,6 +98,12 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     await expect(
       first.locator("p").filter({ hasText: "Encontró la pista con ayuda" }),
     ).toBeVisible();
+    await expect(first.getByLabel("Cómo encontró la pista")).toHaveValue(
+      "juntos",
+    );
+    await expect(first.getByLabel("Cómo explicó su respuesta")).toHaveValue(
+      "juntos",
+    );
     await expect(comparison.getByText(/Relean un párrafo corto/)).toBeVisible();
     await child.reload();
     const upcoming = child.getByRole("region", { name: "Próximas lecturas" });
@@ -202,6 +208,40 @@ test("la familia programa otra lectura y compara los resultados al abrirse la fe
     await expect(
       comparison.getByText(/Prueben con otro texto de dificultad parecida/),
     ).toBeVisible();
+    const secondTab = await page.context().newPage();
+    try {
+      await secondTab.goto(page.url());
+      const previous = secondTab.getByRole("region", {
+        name: "El dibujo debajo del papel",
+      });
+      await previous.getByText("Cambiar observación", { exact: true }).click();
+      await previous
+        .getByLabel("Cómo explicó su respuesta")
+        .selectOption("juntos");
+      await later
+        .getByLabel("Cómo encontró la pista")
+        .selectOption("en_proceso");
+      await later.getByRole("button", { name: "Guardar observación" }).click();
+      await expect(later.getByLabel("Cómo explicó su respuesta")).toHaveValue(
+        "independiente",
+      );
+      await previous
+        .getByRole("button", { name: "Guardar observación" })
+        .click();
+      await expect(previous.getByRole("status")).toHaveText(
+        "Observación actualizada.",
+      );
+      await expect(
+        previous
+          .locator("p")
+          .filter({ hasText: "Sigue practicando cómo encontrar la pista" }),
+      ).toBeVisible();
+      await expect(
+        previous.locator("p").filter({ hasText: "Explicó la pista con ayuda" }),
+      ).toBeVisible();
+    } finally {
+      await secondTab.close();
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);

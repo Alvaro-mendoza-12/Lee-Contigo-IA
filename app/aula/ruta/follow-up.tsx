@@ -219,6 +219,7 @@ function ObservedReading({
                     <label>
                       Cómo encontró la pista
                       <select
+                        key={locationSupport}
                         name="locationSupport"
                         defaultValue={locationSupport ?? ""}
                       >
@@ -239,7 +240,11 @@ function ObservedReading({
                 />
                 <label>
                   Cómo explicó su respuesta
-                  <select name="support" defaultValue={support ?? ""}>
+                  <select
+                    key={support}
+                    name="support"
+                    defaultValue={support ?? ""}
+                  >
                     <option value="">Sin observación</option>
                     {Object.entries(explanations).map(([value, text]) => (
                       <option key={value} value={value}>
