@@ -38,6 +38,10 @@
   background: var(--forest-dark);
 }
 
+.sheetOrder {
+  margin-top: 0.8rem;
+}
+
 .hero,
 .panel,
 .sheet {
@@ -162,6 +166,76 @@
 
 .note {
   font-size: 0.95rem;
+}
+
+.panel > .caseHeading {
+  margin: 0 0 0.8rem;
+}
+
+.markOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.5rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.markOptions legend {
+  margin-bottom: 0.55rem;
+  font-weight: 750;
+}
+
+.markOptions label {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #aebeb6;
+  border-radius: 0.6rem;
+  cursor: pointer;
+}
+
+.markOptions input {
+  flex: none;
+  accent-color: var(--forest-dark);
+}
+
+.markOptions label:has(:checked) {
+  border-color: var(--forest-dark);
+  background: var(--mint);
+}
+
+.markOptions label:has(:focus-visible) {
+  outline: 2px solid var(--forest-dark);
+  outline-offset: 2px;
+}
+
+.caseList,
+.caseMarks {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.caseList summary span {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.caseMarks {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+
+.caseMarks dt {
+  font-size: 0.9rem;
+  font-weight: 750;
+}
+
+.caseMarks dd {
+  margin: 0;
 }
 
 @media print {

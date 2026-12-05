@@ -1,5 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import {
+  calibrationCases,
+  calibrationMarks,
+} from "../lib/pilot-calibration.ts";
 import { pilotReading, pilotSkills } from "../lib/pilot-reading.ts";
 import { pathwayCatalog } from "../servidor-cuentas/pathway-catalog.mjs";
 import {
@@ -27,5 +31,24 @@ test("cada etapa tiene dos textos inéditos con la misma estructura y cinco crit
         ),
       );
     }
+  }
+});
+
+test("los ejemplos docentes cubren las cinco habilidades y los cuatro niveles", () => {
+  assert.equal(new Set(calibrationCases.map(({ id }) => id)).size, 10);
+  for (const skill of Object.keys(pilotSkills)) {
+    assert.equal(
+      calibrationCases.filter((example) => example.skill === skill).length,
+      2,
+    );
+  }
+  assert.deepEqual(
+    new Set(calibrationCases.map(({ reference }) => reference)),
+    new Set(Object.keys(calibrationMarks)),
+  );
+  for (const example of calibrationCases) {
+    assert.ok(pilotReading[example.stage][example.form].tasks[example.skill]);
+    assert.equal(example.transcript.length, 2);
+    assert.ok(example.reasoning);
   }
 });

@@ -147,7 +147,24 @@ export default async function ReadingPilot({
               observar. Registra como ayuda para resolver la actividad la pista
               del criterio que estás observando.
             </p>
-            <nav className={styles.choices} aria-label="Orden de las fichas">
+            <Link
+              className="button button-outline"
+              href={
+                "/aula/piloto/calibrar?" +
+                new URLSearchParams({
+                  etapa: stage,
+                  ficha: form,
+                  orden: order,
+                  ...context,
+                })
+              }
+            >
+              Ensayar la pauta entre docentes
+            </Link>
+            <nav
+              className={`${styles.choices} ${styles.sheetOrder}`}
+              aria-label="Orden de las fichas"
+            >
               <Link
                 href={pilotUrl(stage, "a", "docente", "ab")}
                 aria-current={order === "ab" ? "page" : undefined}
