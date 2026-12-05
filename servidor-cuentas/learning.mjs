@@ -143,6 +143,11 @@ function atomic(db, action, readOnly = false) {
   }
 }
 
+function deniedStudentAccess(entering, status, reason) {
+  if (entering) return { entryFailure: { status, reason } };
+  fail(status, reason);
+}
+
 export function createLearning(
   db,
   now,
@@ -169,6 +174,13 @@ export function createLearning(
       WHERE t.profile_id=g.profile_id AND t.completed_at BETWEEN ? AND ?) AS finished
     FROM reading_week_targets g WHERE g.profile_id=? AND g.week_id=?`,
   );
+  const failedEntryCount = db.prepare(`
+    INSERT INTO rate_limits(bucket,attempts,until_ms)
+    VALUES('student-entry',1,?) ON CONFLICT(bucket) DO UPDATE SET
+    attempts=CASE WHEN until_ms<=? THEN 1 ELSE attempts+1 END,
+    until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END
+    RETURNING attempts,until_ms
+  `);
 
   function adult(subject, operation, input = {}) {
     if (!input || typeof input !== "object" || Array.isArray(input))
@@ -986,26 +998,8 @@ export function createLearning(
       : token;
     if (!(entering ? /^[A-F0-9]{16}$/ : /^[A-Za-z0-9_-]{43}$/).test(credential))
       fail(401, "invalid_credentials");
-    if (entering) {
-      const at = now();
-      const window = db
-        .prepare(
-          `INSERT INTO rate_limits(bucket,attempts,until_ms)
-        VALUES('student-entry',1,?) ON CONFLICT(bucket) DO UPDATE SET
-        attempts=CASE WHEN until_ms<=? THEN 1 ELSE attempts+1 END,
-        until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END
-        RETURNING attempts,until_ms`,
-        )
-        .get(at + 60000, at, at);
-      if (window.attempts > 240)
-        throw new IdentityError(
-          429,
-          "rate_limited",
-          Math.ceil((window.until_ms - at) / 1000),
-        );
-    }
     const readOnly = studentReadOperations.has(operation);
-    return atomic(db, () => {
+    const result = atomic(db, () => {
       const scope = entering ? "entry" : "session";
       const profile = db
         .prepare(
@@ -1018,7 +1012,7 @@ export function createLearning(
         WHERE p.${scope}_hash=? AND p.${scope}_until>? AND p.archived=0`,
         )
         .get(hash(credential), now());
-      if (!profile) fail(401, "invalid_credentials");
+      if (!profile) return deniedStudentAccess(entering, 401, "invalid_credentials");
       if (
         profile.synthetic_declared_at === null &&
         !(profile.schoolParent
@@ -1034,7 +1028,7 @@ export function createLearning(
           : profile.parentOwnsSpace &&
             parentConsent.canProcess(profile, profile.parent))
       )
-        fail(401, "invalid_credentials");
+        return deniedStudentAccess(entering, 401, "invalid_credentials");
       if (operation === "student-logout") {
         db.prepare(
           "UPDATE learning_profiles SET session_hash=NULL,session_until=NULL WHERE id=?",
@@ -1042,7 +1036,7 @@ export function createLearning(
         return { ok: true };
       }
       const term = commercial.license(profile.workspace_id);
-      if (!term.active) fail(403, "license_inactive");
+      if (!term.active) return deniedStudentAccess(entering, 403, "license_inactive");
       if (operation === "student-session")
         return { scope: hash("leecontigo/library/" + profile.id) };
       if (entering) {
@@ -1202,6 +1196,15 @@ export function createLearning(
         activity,
       };
     }, readOnly);
+    if (result.entryFailure) {
+      // Count unsuccessful entries after the credential transaction ends. A valid code is consumed atomically above.
+      const at = now();
+      const window = failedEntryCount.get(at + 60_000, at, at);
+      if (window.attempts > 240)
+        throw new IdentityError(429, "rate_limited", Math.ceil((window.until_ms - at) / 1000));
+      fail(result.entryFailure.status, result.entryFailure.reason);
+    }
+    return result;
   }
   return { adult, student };
 }

@@ -25,6 +25,8 @@ export async function studentAction(
       return "Ese código ya no está disponible. Pide uno nuevo a tu acompañante.";
     if (response.status === 403)
       return "Tu espacio de lectura está en pausa. Pide ayuda a tu acompañante.";
+    if (response.status === 429)
+      return "Espera un momento y vuelve a probar tu código.";
     if (!response.ok)
       return "No pudimos abrir tu lectura. Inténtalo de nuevo con tu acompañante.";
     const data = await response.json().catch(() => null);

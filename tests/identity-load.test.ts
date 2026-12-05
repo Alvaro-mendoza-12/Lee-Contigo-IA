@@ -1,5 +1,6 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -10,10 +11,10 @@ import { identityServer } from "../servidor-cuentas/server.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 
-async function identityHarness(t: TestContext) {
+async function identityHarness(t: TestContext, now = Date.now) {
   const directory = await mkdtemp(join(tmpdir(), "leecontigo-carga-"));
   const filename = join(directory, "colegio-ficticio.sqlite");
-  const store = openAccounts(filename);
+  const store = openAccounts(filename, now);
   const secret = "1".repeat(64);
   const service = identityServer(store, secret);
   t.after(async () => {
@@ -152,15 +153,49 @@ test("el lector y los informes siguen disponibles mientras otra conexión escrib
   }
 });
 
-test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes", async (t) => {
+test("los códigos vigentes admiten entradas durante el límite de intentos fallidos", async (t) => {
+  let time = Date.now();
+  const harness = await identityHarness(t, () => time);
+  const school = await schoolFixture(harness, 1, 1);
+  const enter = (studentToken: string) =>
+    harness.request("learning", { operation: "enter", studentToken });
+  const { code } = school.students[0];
+  const counter = new DatabaseSync(harness.filename);
+  try {
+    counter
+      .prepare(
+        "INSERT INTO rate_limits(bucket,attempts,until_ms) VALUES('student-entry',240,?)",
+      )
+      .run(time + 60_000);
+  } finally {
+    counter.close();
+  }
+  const limited = await enter(randomBytes(8).toString("hex"));
+  assert.equal(limited.status, 429);
+  assert.equal(limited.retryAfter, 60);
+  const valid = await enter(code);
+  assert.equal(valid.status, 200);
+  assert.match(valid.body.studentToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal((await enter(code)).status, 429);
+  time += 60_001;
+  assert.equal((await enter(code)).status, 401);
+});
+
+test("carga sostenida de colegios conserva lecturas, reenvíos y reportes", async (t) => {
   const seconds = Number(process.env.LEECONTIGO_LOAD_SECONDS ?? 12);
-  assert.ok(Number.isInteger(seconds) && seconds >= 8 && seconds <= 720);
+  const schoolCount = Number(process.env.LEECONTIGO_LOAD_SCHOOLS ?? 6);
+  const seats = 25;
+  const readerCount = schoolCount * seats;
+  assert.ok(Number.isInteger(seconds) && seconds >= 8 && seconds <= 1200);
+  assert.ok(
+    Number.isInteger(schoolCount) && schoolCount >= 1 && schoolCount <= 48,
+  );
   const harness = await identityHarness(t);
   const schools: Awaited<ReturnType<typeof schoolFixture>>[] = [];
-  for (let index = 1; index <= 6; index++)
-    schools.push(await schoolFixture(harness, index, 25));
+  for (let index = 1; index <= schoolCount; index++)
+    schools.push(await schoolFixture(harness, index, seats));
   const stats = new Map<string, number[]>();
-  async function learn(
+  async function measure(
     operation: string,
     credentials: object,
     input: object = {},
@@ -170,16 +205,24 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
       ...credentials,
       input,
     });
-    assert.equal(result.status, 200, operation);
     const key =
       operation === "student-work" && "checkOnly" in input
         ? "vigencia"
         : operation;
     if (!stats.has(key)) stats.set(key, []);
     stats.get(key)!.push(result.elapsed);
+    return result;
+  }
+  async function learn(
+    operation: string,
+    credentials: object,
+    input: object = {},
+  ) {
+    const result = await measure(operation, credentials, input);
+    assert.equal(result.status, 200, operation);
     return result.body;
   }
-  async function sessionSchool(school: (typeof schools)[number]) {
+  async function assignSchool(school: (typeof schools)[number]) {
     const credentials = { sessionToken: school.teacher.sessionToken };
     const scope = { workspaceId: school.workspaceId, groupId: school.groupId };
     for (let i = 1; i <= 4; i++) {
@@ -205,24 +248,41 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
       variant: "primera",
     });
     assert.equal(assigned, school.students.length);
-    return Promise.all(
+  }
+  for (const school of schools) await assignSchool(school);
+
+  // Groups of one classroom arrive at a time, without artificially slowing the start of school.
+  const entries = new Map<number, number>();
+  const bell = performance.now();
+  const classrooms = [];
+  for (const school of schools) {
+    const readers = await Promise.all(
       school.students.map(async ({ code, id, alias }) => {
-        const { studentToken } = await learn("enter", { studentToken: code });
+        const {
+          status,
+          body: { studentToken },
+        } = await measure("enter", { studentToken: code });
+        entries.set(status, (entries.get(status) ?? 0) + 1);
         return { studentToken, id, alias };
       }),
     );
+    classrooms.push({ ...school, readers });
   }
-  // Classes start in waves. Browsers in every class remain active during the timed phase.
-  const classrooms = [];
-  for (const school of schools)
-    classrooms.push({ ...school, readers: await sessionSchool(school) });
+  t.diagnostic(
+    JSON.stringify({
+      arrivalMs: Math.round(performance.now() - bell),
+      schoolCount,
+      entries: Object.fromEntries(entries),
+    }),
+  );
+  assert.equal(entries.get(200), readerCount);
   assert.equal(
     new Set(
       classrooms.flatMap(({ readers }) =>
         readers.map(({ studentToken }) => studentToken),
       ),
     ).size,
-    150,
+    readerCount,
   );
 
   const totalMs = seconds * 1000;
@@ -252,7 +312,7 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
       assert.equal(
         restored.prepare("SELECT count(*) AS n FROM learning_profiles").get()
           ?.n,
-        150,
+        readerCount,
       );
     } finally {
       restored.close();
@@ -274,7 +334,7 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
           );
           const report = await learn("group-path-report", teacher, scope);
           assert.equal(report.group.id, school.groupId);
-          assert.equal(report.stages[0].readers, 25);
+          assert.equal(report.stages[0].readers, seats);
         }
       };
       return [
@@ -285,7 +345,7 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
           for (let round = 0; round < rounds; round++) {
             await pace(
               start +
-                (round + (i * classrooms.length + schoolIndex) / 150) *
+                (round + (i * classrooms.length + schoolIndex) / readerCount) *
                   interval,
             );
             const { revision } = await learn("student-work", credentials, {
@@ -353,7 +413,7 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
         groupId: school.groupId,
       })
     ).stages[0];
-    assert.equal(active.workshops[0].completed, 25);
+    assert.equal(active.workshops[0].completed, seats);
   }
   const output = [...stats].map(([operation, values]) => {
     values.sort((a, b) => a - b);
@@ -367,10 +427,10 @@ test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes",
   t.diagnostic(
     JSON.stringify({
       seconds: elapsed,
-      schools: 6,
-      readers: 150,
-      completedReadings: 600,
-      completedWorkshops: 150,
+      schools: schoolCount,
+      readers: readerCount,
+      completedReadings: readerCount * 4,
+      completedWorkshops: readerCount,
       requests: output,
     }),
   );

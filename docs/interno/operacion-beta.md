@@ -132,4 +132,12 @@ LEECONTIGO_LOAD_SECONDS=300 node --experimental-strip-types --test --test-name-p
 
 El ensayo de contención comprueba que la consulta de vigencia y el informe docente puedan leer datos confirmados mientras otra conexión tiene una transacción de escritura abierta. Las operaciones de guardar conservan su transacción de escritura, incluidas las comprobaciones de plazas y permisos.
 
+Para ensayar una jornada con más colegios, ajusta `LEECONTIGO_LOAD_SCHOOLS`. Cada colegio añade 25 lectores. Los grupos entran en tandas y luego se solapan durante todo el tramo cronometrado. En el informe aparecen separados los accesos, la vigencia, el guardado y los informes docentes. El laboratorio admite hasta 48 colegios y 20 minutos por ejecución. El alcance se limita a la API de cuentas en loopback.
+
+```sh
+LEECONTIGO_LOAD_SCHOOLS=24 LEECONTIGO_LOAD_SECONDS=720 node --experimental-strip-types --test --test-name-pattern='carga sostenida' tests/identity-load.test.ts
+```
+
+Los accesos correctos consumen su código una vez. Los intentos fallidos tienen su propio límite de espera. La regresión comprueba el acceso con un código vigente cuando ese límite ya se alcanzó y comprueba que un código consumido siga rechazándose.
+
 El 3 de diciembre de 2026 a las 23:17 UTC se verificaron en el servidor beta los tres timers y el primer archivo cifrado de la base v3, de 266 860 bytes y modo 0600. La restauración en un directorio independiente, revocación en contenedor sin red y verificación de integridad y relaciones finalizaron en 1 segundo. La sonda privada pasó seis comprobaciones y la consulta de Vercel con una sesión sintética pasó la séptima. En una base de pruebas, seis procesos intentaron la misma concesión y registraron una sola licencia y un evento. Una carga sintética local de 48 solicitudes HTTP simultáneas combinó 24 lecturas de sesión con 24 creaciones idempotentes de un espacio. Pasaron 48 de 48 con p95 de 237 ms en esa ejecución; ese dato no constituye un compromiso de capacidad para un colegio. La prueba criptográfica también rechazó un archivo alterado y la restauración sobre un destino existente. Repite las pruebas con `node --experimental-strip-types --test tests/operaciones-beta.test.ts`. El informe de cierre distingue esa evidencia de la aprobación legal y comercial y de la recuperación frente a pérdida física del host.
