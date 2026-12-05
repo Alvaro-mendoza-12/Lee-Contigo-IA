@@ -4,13 +4,16 @@ import { mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { backup, DatabaseSync } from "node:sqlite";
+import { setTimeout as delay } from "node:timers/promises";
 import { identityServer } from "../servidor-cuentas/server.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 
 async function identityHarness(t: TestContext) {
   const directory = await mkdtemp(join(tmpdir(), "leecontigo-carga-"));
-  const store = openAccounts(join(directory, "colegio-ficticio.sqlite"));
+  const filename = join(directory, "colegio-ficticio.sqlite");
+  const store = openAccounts(filename);
   const secret = "1".repeat(64);
   const service = identityServer(store, secret);
   t.after(async () => {
@@ -56,8 +59,322 @@ async function identityHarness(t: TestContext) {
       sessionToken: account.sessionToken,
     };
   }
-  return { store, password, register, request };
+  return { store, filename, directory, password, register, request };
 }
+
+async function schoolFixture(
+  harness: Awaited<ReturnType<typeof identityHarness>>,
+  index: number,
+  seats: number,
+) {
+  const owner = await harness.register(`direccion-${index}@example.invalid`);
+  const teacher = await harness.register(`docencia-${index}@example.invalid`);
+  const label = `Colegio ${index}`;
+  const workspace = (sessionToken: string, operation: string, input: object) =>
+    harness.store.execute("workspace", { sessionToken, operation, input });
+  const { workspaceId } = await workspace(owner.sessionToken, "create", {
+    kind: "school",
+    name: label,
+  });
+  harness.store.grantPilot({
+    workspaceId,
+    seats,
+    days: 28,
+    reference: `PILOT-QA-SCHOOL-${index}`,
+    operator: "carga-qa",
+  });
+  const { code: invite } = await workspace(owner.sessionToken, "invite", {
+    workspaceId,
+    role: "teacher",
+    email: teacher.email,
+  });
+  await workspace(teacher.sessionToken, "accept", { code: invite });
+  const adult = (sessionToken: string, operation: string, input: object) =>
+    harness.store.execute("learning", {
+      sessionToken,
+      operation,
+      input: { workspaceId, ...input },
+    });
+  const { id: groupId } = await adult(owner.sessionToken, "group", {
+    name: `Sala ${index}`,
+    course: "Lectura",
+    responsible: teacher.subject,
+  });
+  const students = [];
+  for (let i = 0; i < seats; i++) {
+    const alias = `Nube ${index}-${i + 1}`;
+    const { id } = await adult(owner.sessionToken, "profile", {
+      groupId,
+      synthetic: true,
+      alias,
+      level: "inicial",
+    });
+    const { code } = await adult(teacher.sessionToken, "entry", {
+      profileId: id,
+    });
+    students.push({ id, code, alias });
+  }
+  return { label, workspaceId, groupId, teacher, students };
+}
+
+test("el lector y los informes siguen disponibles mientras otra conexión escribe", async (t) => {
+  const harness = await identityHarness(t);
+  const school = await schoolFixture(harness, 1, 1);
+  const {
+    body: { studentToken },
+  } = await harness.request("learning", {
+    operation: "enter",
+    studentToken: school.students[0].code,
+  });
+  const writer = new DatabaseSync(harness.filename);
+  try {
+    writer.exec("BEGIN IMMEDIATE");
+    const probe = await harness.request("learning", {
+      operation: "student-work",
+      studentToken,
+      input: { checkOnly: true },
+    });
+    t.diagnostic(
+      `Consulta de vigencia con escritura abierta: HTTP ${probe.status} en ${probe.elapsed} ms.`,
+    );
+    assert.equal(probe.status, 200);
+    assert.match(probe.body.revision, /^[a-f0-9]{64}$/);
+    const report = await harness.request("learning", {
+      operation: "group-path-report",
+      sessionToken: school.teacher.sessionToken,
+      input: { workspaceId: school.workspaceId, groupId: school.groupId },
+    });
+    assert.equal(report.status, 200);
+    assert.equal(report.body.stages[0].readers, 1);
+  } finally {
+    if (writer.isTransaction) writer.exec("ROLLBACK");
+    writer.close();
+  }
+});
+
+test("carga sostenida de seis colegios conserva lecturas, reenvíos y reportes", async (t) => {
+  const seconds = Number(process.env.LEECONTIGO_LOAD_SECONDS ?? 12);
+  assert.ok(Number.isInteger(seconds) && seconds >= 8 && seconds <= 720);
+  const harness = await identityHarness(t);
+  const schools: Awaited<ReturnType<typeof schoolFixture>>[] = [];
+  for (let index = 1; index <= 6; index++)
+    schools.push(await schoolFixture(harness, index, 25));
+  const stats = new Map<string, number[]>();
+  async function learn(
+    operation: string,
+    credentials: object,
+    input: object = {},
+  ) {
+    const result = await harness.request("learning", {
+      operation,
+      ...credentials,
+      input,
+    });
+    assert.equal(result.status, 200, operation);
+    const key =
+      operation === "student-work" && "checkOnly" in input
+        ? "vigencia"
+        : operation;
+    if (!stats.has(key)) stats.set(key, []);
+    stats.get(key)!.push(result.elapsed);
+    return result.body;
+  }
+  async function sessionSchool(school: (typeof schools)[number]) {
+    const credentials = { sessionToken: school.teacher.sessionToken };
+    const scope = { workspaceId: school.workspaceId, groupId: school.groupId };
+    for (let i = 1; i <= 4; i++) {
+      const assigned = await learn("assign", credentials, {
+        ...scope,
+        level: "inicial",
+        rights: true,
+        title: `${school.label} · Lectura ${i}`,
+        passage:
+          "La ardilla colocó una rama sobre el arroyo. Así construyó un puente.",
+        question: "¿Qué colocó sobre el arroyo?",
+        choices: ["Una rama", "Una pluma", "Una hoja"],
+        correct: 0,
+        hint: "Busca lo que llevó la ardilla a la orilla.",
+      });
+      assert.equal(assigned.assigned, school.students.length);
+    }
+    const { assigned } = await learn("workshop-assign", credentials, {
+      ...scope,
+      target: "group",
+      profileId: school.students[0].id,
+      stage: "inicial",
+      variant: "primera",
+    });
+    assert.equal(assigned, school.students.length);
+    return Promise.all(
+      school.students.map(async ({ code, id, alias }) => {
+        const { studentToken } = await learn("enter", { studentToken: code });
+        return { studentToken, id, alias };
+      }),
+    );
+  }
+  // Classes start in waves. Browsers in every class remain active during the timed phase.
+  const classrooms = [];
+  for (const school of schools)
+    classrooms.push({ ...school, readers: await sessionSchool(school) });
+  assert.equal(
+    new Set(
+      classrooms.flatMap(({ readers }) =>
+        readers.map(({ studentToken }) => studentToken),
+      ),
+    ).size,
+    150,
+  );
+
+  const totalMs = seconds * 1000;
+  const rounds = Math.max(4, Math.floor(seconds / 15));
+  const interval = totalMs / rounds;
+  const start = performance.now();
+  const pace = (at: number) => delay(Math.max(0, at - performance.now()));
+  const snapshot = async () => {
+    await pace(start + totalMs / 2);
+    const source = new DatabaseSync(harness.filename, { readOnly: true });
+    const destination = join(harness.directory, "copia-mientras-leen.sqlite");
+    try {
+      await backup(source, destination);
+    } finally {
+      source.close();
+    }
+    const restored = new DatabaseSync(destination, { readOnly: true });
+    try {
+      assert.equal(
+        restored.prepare("PRAGMA integrity_check").get()?.integrity_check,
+        "ok",
+      );
+      assert.equal(
+        restored.prepare("PRAGMA foreign_key_check").get(),
+        undefined,
+      );
+      assert.equal(
+        restored.prepare("SELECT count(*) AS n FROM learning_profiles").get()
+          ?.n,
+        150,
+      );
+    } finally {
+      restored.close();
+    }
+  };
+  await Promise.all([
+    snapshot(),
+    ...classrooms.flatMap((school, schoolIndex) => {
+      const teacher = { sessionToken: school.teacher.sessionToken };
+      const scope = {
+        workspaceId: school.workspaceId,
+        groupId: school.groupId,
+      };
+      const groupReport = async () => {
+        for (let round = 0; round < rounds; round++) {
+          await pace(
+            start +
+              (round + (schoolIndex + 0.5) / classrooms.length) * interval,
+          );
+          const report = await learn("group-path-report", teacher, scope);
+          assert.equal(report.group.id, school.groupId);
+          assert.equal(report.stages[0].readers, 25);
+        }
+      };
+      return [
+        groupReport(),
+        ...school.readers.map(async ({ studentToken, alias }, i) => {
+          const credentials = { studentToken };
+          let activities = 0;
+          for (let round = 0; round < rounds; round++) {
+            await pace(
+              start +
+                (round + (i * classrooms.length + schoolIndex) / 150) *
+                  interval,
+            );
+            const { revision } = await learn("student-work", credentials, {
+              checkOnly: true,
+            });
+            assert.match(revision, /^[a-f0-9]{64}$/);
+            if (
+              round !== Math.floor((activities * rounds) / 4) ||
+              activities === 4
+            )
+              continue;
+            const work = await learn("student-work", credentials);
+            assert.equal(work.alias, alias);
+            assert.ok(
+              work.tasks.every(({ title }: { title: string }) =>
+                title.startsWith(`${school.label} · `),
+              ),
+            );
+            const taskId = work.activity.id;
+            if (i % 3 === 0)
+              await learn("submit", credentials, {
+                taskId,
+                choice: 1,
+                revision: 0,
+              });
+            const answer = { taskId, choice: 0, revision: i % 3 === 0 ? 1 : 0 };
+            await learn("submit", credentials, answer);
+            if (i % 5 === 0) await learn("submit", credentials, answer);
+            if (activities === 3) {
+              const { id: assignmentId } = work.workshopAssignments[0];
+              await learn("workshop-complete", credentials, { assignmentId });
+            }
+            activities++;
+          }
+          assert.equal(activities, 4);
+        }),
+      ];
+    }),
+  ]);
+  const elapsed = Math.round((performance.now() - start) / 1000);
+  for (const school of classrooms) {
+    const teacher = { sessionToken: school.teacher.sessionToken };
+    for (const [i, reader] of school.readers.entries()) {
+      const report = await learn("report", teacher, {
+        workspaceId: school.workspaceId,
+        profileId: reader.id,
+      });
+      assert.equal(report.tasks.length, 4);
+      assert.ok(
+        report.tasks.every(
+          (row: {
+            completedAt: number | null;
+            attempts: number;
+            understood: number;
+          }) =>
+            row.completedAt &&
+            row.understood === 1 &&
+            row.attempts === (i % 3 === 0 ? 2 : 1),
+        ),
+      );
+    }
+    const active = (
+      await learn("group-path-report", teacher, {
+        workspaceId: school.workspaceId,
+        groupId: school.groupId,
+      })
+    ).stages[0];
+    assert.equal(active.workshops[0].completed, 25);
+  }
+  const output = [...stats].map(([operation, values]) => {
+    values.sort((a, b) => a - b);
+    return {
+      operation,
+      count: values.length,
+      p95: values[Math.ceil(0.95 * values.length) - 1],
+      max: values.at(-1),
+    };
+  });
+  t.diagnostic(
+    JSON.stringify({
+      seconds: elapsed,
+      schools: 6,
+      readers: 150,
+      completedReadings: 600,
+      completedWorkshops: 150,
+      requests: output,
+    }),
+  );
+});
 
 test("la llegada simultánea de docentes admite una ráfaga normal y se recupera tras el exceso", async (t) => {
   const { password, register, request } = await identityHarness(t);

@@ -127,8 +127,12 @@ function creationId(key, workspace, subject, operation) {
     JSON.stringify([workspace, subject, operation, key.toLowerCase()]),
   );
 }
-function atomic(db, action) {
-  db.exec("BEGIN IMMEDIATE");
+const adultReadOperations = new Set(["dashboard", "report", "group-path-report"]);
+const studentReadOperations = new Set(["student-session", "student-work", "workshop-open"]);
+
+function atomic(db, action, readOnly = false) {
+  // WAL can give readers a committed snapshot while another connection writes.
+  db.exec(readOnly ? "BEGIN" : "BEGIN IMMEDIATE");
   try {
     const result = action();
     db.exec("COMMIT");
@@ -207,6 +211,7 @@ export function createLearning(
       };
     }
     const ws = text(input.workspaceId, 64);
+    const readOnly = adultReadOperations.has(operation);
     return atomic(db, () => {
       const access = commercial.access(subject, ws);
       const owner = access.role === "owner";
@@ -969,7 +974,7 @@ export function createLearning(
         assigned += insert.run(randomUUID(), p.id, id, p.id, id).changes;
       reserveAssignments(db, ws, access.kind, access, now(), assigned);
       return { materialId: id, assigned };
-    });
+    }, readOnly);
   }
 
   function student(token, operation, input = {}) {
@@ -999,6 +1004,7 @@ export function createLearning(
           Math.ceil((window.until_ms - at) / 1000),
         );
     }
+    const readOnly = studentReadOperations.has(operation);
     return atomic(db, () => {
       const scope = entering ? "entry" : "session";
       const profile = db
@@ -1195,7 +1201,7 @@ export function createLearning(
         revision,
         activity,
       };
-    });
+    }, readOnly);
   }
   return { adult, student };
 }

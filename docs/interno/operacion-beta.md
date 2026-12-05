@@ -124,4 +124,12 @@ La prueba `recuperacion-lectura` corta una vez el envío desde Chromium. Confirm
 
 El contenedor de cuentas y el laboratorio de restauración tienen `/tmp` escribible mediante `tmpfs`. SQLite lo usa para archivos de trabajo de operaciones como la revocación y la baja. La prueba de carga termina con la baja de la titular ficticia y comprueba que se cierren el acceso adulto y las 25 sesiones de lectores.
 
+El mismo archivo incluye una carga sostenida de seis colegios con docentes y 25 lectores ficticios por centro. Intercala consultas de vigencia, lecturas, respuestas y reenvíos, talleres e informes de grupo. La copia intermedia se abre por separado para verificar integridad y relaciones. El ensayo comprueba los 600 resultados de lectura, los 150 talleres y la separación de los materiales por colegio. Utiliza una base desechable propia, sin correo ni servicios externos. Para reproducir la sesión de cinco minutos en Linux:
+
+```sh
+LEECONTIGO_LOAD_SECONDS=300 node --experimental-strip-types --test --test-name-pattern='carga sostenida' tests/identity-load.test.ts
+```
+
+El ensayo de contención comprueba que la consulta de vigencia y el informe docente puedan leer datos confirmados mientras otra conexión tiene una transacción de escritura abierta. Las operaciones de guardar conservan su transacción de escritura, incluidas las comprobaciones de plazas y permisos.
+
 El 3 de diciembre de 2026 a las 23:17 UTC se verificaron en el servidor beta los tres timers y el primer archivo cifrado de la base v3, de 266 860 bytes y modo 0600. La restauración en un directorio independiente, revocación en contenedor sin red y verificación de integridad y relaciones finalizaron en 1 segundo. La sonda privada pasó seis comprobaciones y la consulta de Vercel con una sesión sintética pasó la séptima. En una base de pruebas, seis procesos intentaron la misma concesión y registraron una sola licencia y un evento. Una carga sintética local de 48 solicitudes HTTP simultáneas combinó 24 lecturas de sesión con 24 creaciones idempotentes de un espacio. Pasaron 48 de 48 con p95 de 237 ms en esa ejecución; ese dato no constituye un compromiso de capacidad para un colegio. La prueba criptográfica también rechazó un archivo alterado y la restauración sobre un destino existente. Repite las pruebas con `node --experimental-strip-types --test tests/operaciones-beta.test.ts`. El informe de cierre distingue esa evidencia de la aprobación legal y comercial y de la recuperación frente a pérdida física del host.
