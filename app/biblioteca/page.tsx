@@ -3,6 +3,7 @@ import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireReadingAccess } from "@/lib/reading-access";
 import { getLevel, stories } from "@/lib/stories";
 import { storyCatalogue } from "@/lib/story-catalogue";
+import { getReadingDuration } from "@/lib/reading-duration";
 
 export const dynamic = "force-dynamic";
 
@@ -13,18 +14,20 @@ export const metadata = {
 export default async function LibraryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ nivel?: string }>;
+  searchParams: Promise<{ nivel?: string; tiempo?: string }>;
 }) {
   const { scope, kind } = await requireReadingAccess("biblioteca");
-  const { nivel } = await searchParams;
+  const { nivel, tiempo } = await searchParams;
   const level = getLevel(nivel);
+  const duration = getReadingDuration(tiempo);
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       <BibliotecaXP
-        key={scope + level}
+        key={scope + level + (duration ?? "")}
         adult={kind === "adult"}
         initialLevel={level}
         catalogue={storyCatalogue(stories)}
+        duration={duration}
       />
     </ReadingWorkspace>
   );

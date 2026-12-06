@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { Level } from "@/lib/stories";
 import type { CatalogueStory } from "@/lib/story-catalogue";
+import type { ReadingDuration } from "@/lib/reading-duration";
 import { StoryArt } from "./art";
 import { levels, storyCategories } from "@/lib/story-metadata";
 
@@ -31,6 +32,7 @@ export function StoryShelfRow({
   studentStudio = false,
   lockedStories,
   readMark = false,
+  duration,
 }: {
   id: string;
   title: string;
@@ -42,6 +44,7 @@ export function StoryShelfRow({
   studentStudio?: boolean;
   lockedStories?: StoryLocks;
   readMark?: boolean;
+  duration?: ReadingDuration;
 }) {
   const rail = useRef<HTMLUListElement>(null);
   const [bounds, setBounds] = useState({
@@ -204,7 +207,7 @@ export function StoryShelfRow({
                 <Link
                   className="story-card story-card-direct"
                   data-card-color={index % 6}
-                  href={`/leer/${story.id}?nivel=${level}`}
+                  href={`/leer/${story.id}?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`}
                   aria-label={`${readMark ? "Volver a leer" : "Leer"} ${story.title}`}
                   aria-describedby="library-level-feedback"
                 >

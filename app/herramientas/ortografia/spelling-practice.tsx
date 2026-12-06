@@ -85,6 +85,9 @@ export function SpellingPractice({ lesson }: { lesson: SpellingContrast }) {
       >
         {step === 0 ? "Completa la frase" : "Prueba en otra frase"}
       </h2>
+      <p className={spellingStyles.context} id="ortografia-escena">
+        {lesson.context}
+      </p>
       {!finished && (
         <form
           onSubmit={(event) => {
@@ -110,6 +113,25 @@ export function SpellingPractice({ lesson }: { lesson: SpellingContrast }) {
             </span>
             {sentence.after}
           </p>
+          <fieldset
+            className={spellingStyles.choiceSet}
+            aria-describedby="ortografia-contexto"
+          >
+            <legend>Elige una palabra</legend>
+            <div className={spellingStyles.options}>
+              {lesson.words.map((word) => (
+                <button
+                  className="button button-outline"
+                  key={word}
+                  type="button"
+                  aria-pressed={normalizeSpelling(draft) === word}
+                  onClick={() => setDraft(word)}
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
+          </fieldset>
           <label className={spellingStyles.field}>
             Tu respuesta
             <input
@@ -126,24 +148,6 @@ export function SpellingPractice({ lesson }: { lesson: SpellingContrast }) {
               onChange={(event) => setDraft(event.target.value)}
             />
           </label>
-          <details key={step}>
-            <summary>Ver las dos opciones</summary>
-            <div className={spellingStyles.options}>
-              {lesson.words.map((word) => (
-                <button
-                  className="button button-outline"
-                  key={word}
-                  type="button"
-                  onClick={() => {
-                    setDraft(word);
-                    input.current?.focus();
-                  }}
-                >
-                  {word}
-                </button>
-              ))}
-            </div>
-          </details>
           <button type="submit" className="button" disabled={!draft.trim()}>
             Comprobar
           </button>

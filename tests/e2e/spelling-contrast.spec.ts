@@ -9,6 +9,13 @@ test("practica el significado, recibe pistas y escribe una frase propia", async 
   await expect(
     page.getByRole("heading", { name: "Palabras que suenan igual" }),
   ).toBeVisible();
+  await expect(page.getByText(/Vera acaba de llegar a la playa/)).toBeVisible();
+  await page.getByRole("button", { name: "hola", exact: true }).click();
+  await expect(page.getByRole("button", { name: "hola", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Comprobar" }).click();
+  await expect(page.getByText("Al ver a Luis, Vera le dijo «hola»."))
+    .toBeVisible();
   await page.getByRole("link", { name: "Leer con fluidez" }).click();
   await expect(
     page.getByText("Agua para las plantas · Frase 1 de 2"),
@@ -35,10 +42,10 @@ test("practica el significado, recibe pistas y escribe una frase propia", async 
   await expect(feedback).toContainText("¿Falta el nombre de un objeto");
   await expect(feedback).toBeFocused();
   await expect(field).toHaveValue("");
-  await page.getByText("Ver las dos opciones", { exact: true }).click();
   await page.getByRole("button", { name: "tubo", exact: true }).click();
   await expect(field).toHaveValue("tubo");
-  await expect(field).toBeFocused();
+  await expect(page.getByRole("button", { name: "tubo", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
   await check.click();
   await expect(feedback).toContainText(
     "El agua pasó por un tubo hacia las macetas.",

@@ -6,7 +6,7 @@ import {
   spellingContrasts,
 } from "../lib/spelling-contrast.ts";
 
-test("cada contraste ofrece un caso para cada grafía y una práctica escrita", () => {
+test("cada contraste presenta una escena, un caso para cada grafía y una práctica escrita", () => {
   const contrasts = Object.values(spellingContrasts);
   assert.equal(contrasts.length, 6);
   for (const stage of ["inicial", "fluidez", "interpretacion"]) {
@@ -20,6 +20,7 @@ test("cada contraste ofrece un caso para cada grafía y una práctica escrita", 
       new Set(contrast.sentences.map(({ answer }) => answer)),
       new Set(contrast.words),
     );
+    assert.ok(contrast.context.length > 0);
     assert.ok(contrast.write);
     assert.ok(contrast.sentences.every(({ hint, explain }) => hint && explain));
   }

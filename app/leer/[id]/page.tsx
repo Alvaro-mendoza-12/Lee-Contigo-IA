@@ -5,6 +5,7 @@ import { GuardiaCuento } from "@/components/guardia-cuento";
 import { getReadingGoal } from "@/lib/reading";
 import { requireReadingAccess } from "@/lib/reading-access";
 import { ReadingWorkspace } from "@/components/reading-workspace";
+import { getReadingDuration } from "@/lib/reading-duration";
 export const dynamic = "force-dynamic";
 export function generateStaticParams() {
   return stories.map((story) => ({ id: story.id }));
@@ -22,24 +23,26 @@ export default async function StoryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ nivel?: string; juntos?: string; objetivo?: string }>;
+  searchParams: Promise<{ nivel?: string; juntos?: string; objetivo?: string; tiempo?: string }>;
 }) {
-  const [{ id }, { nivel, juntos, objetivo }] = await Promise.all([
+  const [{ id }, { nivel, juntos, objetivo, tiempo }] = await Promise.all([
     params,
     searchParams,
   ]);
   const { scope, kind } = await requireReadingAccess();
   const story = getStory(id);
   if (!story) notFound();
+  const duration = getReadingDuration(tiempo);
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
-      <GuardiaCuento storyId={story.id} level={getLevel(nivel)}>
+      <GuardiaCuento storyId={story.id} level={getLevel(nivel)} duration={duration}>
         <Reader
-          key={id + getLevel(nivel) + (juntos ?? "") + (objetivo ?? "")}
+          key={id + getLevel(nivel) + (juntos ?? "") + (objetivo ?? "") + (duration ?? "")}
           story={story}
           initialLevel={getLevel(nivel)}
           accompanied={juntos === "1"}
           goal={getReadingGoal(objetivo)}
+          duration={duration}
         />
       </GuardiaCuento>
     </ReadingWorkspace>

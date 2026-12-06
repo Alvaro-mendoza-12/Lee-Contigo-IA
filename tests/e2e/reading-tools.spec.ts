@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("la biblioteca abre las herramientas y permite pausar, terminar y reiniciar la lectura", async ({
+test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la misma página", async ({
   page,
 }) => {
   await page.goto("/biblioteca");
@@ -31,10 +31,22 @@ test("la biblioteca abre las herramientas y permite pausar, terminar y reiniciar
   expect(axe.violations).toEqual([]);
 
   await page.clock.install();
+  await expect(page.getByRole("button", { name: "5 min", exact: true }))
+    .toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "3 min", exact: true }).click();
+  await page.getByRole("link", { name: "Empezar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Elige un cuento" })).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  await page.clock.fastForward(10_000);
+  await page.getByRole("link", { name: /^Leer / }).first().click();
+  await expect(page).toHaveURL(/\/leer\/[^?]+\?nivel=paso&tiempo=3$/);
   const timer = page.getByRole("timer");
-  await expect(timer).toHaveText("3:00");
-  await page.getByRole("button", { name: "Empezar", exact: true }).click();
+  await expect(timer).toHaveText(/^(3:00|2:5[0-9])$/);
+  await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Página siguiente" }).click();
+  const currentPage = page.getByText(/^Página 2 de /);
+  await expect(currentPage).toBeVisible();
+  await expect(timer).toBeInViewport();
   await page.clock.fastForward(3_000);
   await page.getByRole("button", { name: "Pausar", exact: true }).click();
   const pausedAt = await timer.innerText();
@@ -43,12 +55,36 @@ test("la biblioteca abre las herramientas y permite pausar, terminar y reiniciar
   await expect(timer).toHaveText(pausedAt);
   await page.getByRole("button", { name: "Continuar", exact: true }).click();
   await page.clock.fastForward(180_000);
-  await expect(page.getByRole("status")).toHaveText(
-    "¡Terminaste tu tiempo de lectura!",
-  );
-  await expect(timer).toHaveText("0:00");
-  await page.getByRole("button", { name: "Reiniciar", exact: true }).click();
-  await expect(timer).toHaveText("3:00");
+  await expect(
+    page.getByRole("heading", { name: "¡Terminaste tu tiempo de lectura!" }),
+  ).toBeFocused();
+  await expect(page.getByRole("link", { name: "Practicar este cuento" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Seguir leyendo", exact: true }).click();
+  await expect(currentPage).toBeVisible();
+  await expect(timer).toHaveCount(0);
+  await page.getByRole("link", { name: "Volver a las historias" }).click();
+  await expect(page.getByRole("heading", { name: "Elige un cuento" })).toBeVisible();
+});
+
+test("al llegar a la última página el fin del tiempo enlaza a la práctica del mismo cuento", async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto("/leer/semilla-viajera?tiempo=5");
+  await expect(page.getByRole("button", { name: "Pausar", exact: true })).toBeVisible();
+  const next = page.getByRole("button", { name: "Página siguiente" });
+  const progression = page.getByText(/^Página \d+ de \d+$/);
+  const pageCount = Number((await progression.innerText()).match(/de (\d+)/)?.[1]);
+  expect(pageCount).toBeGreaterThan(1);
+  for (let i = 1; i < pageCount; i += 1) {
+    await next.click();
+  }
+  await page.clock.fastForward(300_000);
+  await expect(
+    page.getByRole("heading", { name: "¡Terminaste tu tiempo de lectura!" }),
+  ).toBeFocused();
+  await page.getByRole("link", { name: "Practicar este cuento" }).click();
+  await expect(page).toHaveURL(/\/practicar\/semilla-viajera\?nivel=paso$/);
 });
 
 test("la página de herramientas requiere una cuenta o un código de lector", async ({

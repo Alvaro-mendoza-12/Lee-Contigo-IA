@@ -40,17 +40,21 @@ import {
   saveReadingPlace,
 } from "@/lib/reading-place";
 import { usePageAnimation } from "./use-page-animation";
+import type { ReadingDuration } from "@/lib/reading-duration";
+import { ReadingSession } from "./reading-session";
 
 export function Reader({
   story,
   initialLevel,
   accompanied = false,
   goal = "imaginar",
+  duration,
 }: {
   story: Story;
   initialLevel: Level;
   accompanied?: boolean;
   goal?: ReadingGoal;
+  duration?: ReadingDuration;
 }) {
   const level = initialLevel;
   const [size, setSize] = useReadingFont();
@@ -60,6 +64,7 @@ export function Reader({
   const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
   const expandControlRef = useRef<HTMLButtonElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const [animate, setAnimate] = usePageAnimation();
   const [compact, setCompact] = useState(false);
   const {
@@ -83,6 +88,7 @@ export function Reader({
   const index = matchedIndex < 0 ? 0 : matchedIndex;
   const current = pages[index];
   const lastPage = index === pages.length - 1;
+  const practiceHref = `/practicar/${story.id}?nivel=${level}`;
   const questionOnPage =
     accompanied && goal === "evidencia"
       ? version.questions.find(
@@ -191,6 +197,11 @@ export function Reader({
   function stopVoice() {
     stopNarration();
   }
+
+  function finishStory() {
+    removeReadingPlace(catalogueReadingBook(story.id, level));
+    terminarCuento(story.id, level);
+  }
   function turnPage(next: number) {
     stopVoice();
     const targetIndex = Math.max(0, Math.min(next, pages.length - 1));
@@ -232,7 +243,10 @@ export function Reader({
   return (
     <div className="container reader-page book-reader">
       <Journey current={2} />
-      <Link href={`/biblioteca?nivel=${level}`} className="back-link">
+      <Link
+        href={`/biblioteca?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`}
+        className="back-link"
+      >
         <ArrowLeft size={16} aria-hidden="true" />
         Volver a las historias
       </Link>
@@ -256,9 +270,19 @@ export function Reader({
           tabIndex={expanded ? -1 : undefined}
         >
           <div className="reading-content">
+            {duration && (
+              <ReadingSession
+                duration={duration}
+                practiceHref={lastPage || fullText ? practiceHref : undefined}
+                onPractice={finishStory}
+                onContinue={() => titleRef.current?.focus()}
+              />
+            )}
             <div className="reader-book-heading">
               <div>
-                <h1 id="reader-title">{story.title}</h1>
+                <h1 id="reader-title" ref={titleRef} tabIndex={duration ? -1 : undefined}>
+                  {story.title}
+                </h1>
               </div>
               {expanded ? (
                 <button
@@ -475,11 +499,8 @@ export function Reader({
               {lastPage || fullText ? (
                 <Link
                   className="button"
-                  href={`/practicar/${story.id}?nivel=${level}`}
-                  onClick={() => {
-                    removeReadingPlace(catalogueReadingBook(story.id, level));
-                    terminarCuento(story.id, level);
-                  }}
+                  href={practiceHref}
+                  onClick={finishStory}
                 >
                   Vamos a pensar
                   <ArrowRight size={19} aria-hidden="true" />

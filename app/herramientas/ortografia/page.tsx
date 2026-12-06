@@ -61,8 +61,7 @@ export default async function SpellingPage({
           <div>
             <h1>Palabras que suenan igual</h1>
             <p>
-              Lee la frase y escribe lo que falta. El significado te da una
-              pista.
+              Lee la escena y elige la palabra que completa la frase.
             </p>
           </div>
         </header>

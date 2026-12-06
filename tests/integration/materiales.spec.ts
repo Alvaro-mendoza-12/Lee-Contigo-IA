@@ -102,6 +102,14 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
       child.getByRole("heading", { name: "Tiempo para leer" }),
     ).toBeVisible();
     await expect(child.locator('[data-reading-kind="student"]')).toBeVisible();
+    await child.getByRole("link", { name: "Empezar", exact: true }).click();
+    await expect(
+      child.getByRole("heading", { name: "Elige un cuento" }),
+    ).toBeVisible();
+    await expect(child.getByRole("timer")).toHaveCount(0);
+    await child.getByRole("link", { name: /^Leer / }).first().click();
+    await expect(child.getByRole("timer")).toBeVisible();
+    await expect(child.locator('[data-reading-kind="student"]')).toBeVisible();
   } finally {
     await studentContext.close();
   }

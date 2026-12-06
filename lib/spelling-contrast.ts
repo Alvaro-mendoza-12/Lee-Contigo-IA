@@ -12,6 +12,7 @@ export type SpellingContrast = {
   title: string;
   stage: Stage;
   words: readonly [string, string];
+  context: string;
   sentences: readonly [SpellingSentence, SpellingSentence];
   remember: string;
   write: string;
@@ -22,9 +23,11 @@ export const spellingContrasts = {
     title: "En la playa",
     stage: "inicial",
     words: ["hola", "ola"],
+    context:
+      "Vera acaba de llegar a la playa y ve a su amigo Luis junto al mar. Levanta la mano para saludarlo.",
     sentences: [
       {
-        before: "Vera saludó a Luis con un «",
+        before: "Al ver a Luis, Vera le dijo «",
         after: "».",
         answer: "hola",
         hint: "Busca en la frase qué hizo Vera al encontrarse con Luis.",
@@ -46,6 +49,8 @@ export const spellingContrasts = {
     title: "La bandera",
     stage: "inicial",
     words: ["hasta", "asta"],
+    context:
+      "Hoy izaron la bandera en la escuela. Al llegar, nos acercamos a ver el palo que la sostiene.",
     sentences: [
       {
         before: "La bandera estaba atada a un ",
@@ -70,6 +75,8 @@ export const spellingContrasts = {
     title: "Agua para las plantas",
     stage: "fluidez",
     words: ["tuvo", "tubo"],
+    context:
+      "Mara está regando las plantas. Abre la llave y mira cómo llega el agua a las macetas.",
     sentences: [
       {
         before: "El agua pasó por un ",
@@ -96,6 +103,8 @@ export const spellingContrasts = {
     title: "Decisiones en el patio",
     stage: "fluidez",
     words: ["botar", "votar"],
+    context:
+      "En el recreo hay que elegir un juego. Antes de jugar, el grupo deja limpio el patio.",
     sentences: [
       {
         before: "El grupo se reunió para ",
@@ -120,6 +129,8 @@ export const spellingContrasts = {
     title: "Preparar la feria",
     stage: "interpretacion",
     words: ["hecho", "echo"],
+    context:
+      "En clase preparamos una feria de semillas. Un equipo llena los cuencos y otro prepara el cartel.",
     sentences: [
       {
         before: "Yo ",
@@ -146,6 +157,8 @@ export const spellingContrasts = {
     title: "Buscar refugio",
     stage: "interpretacion",
     words: ["a ver", "haber"],
+    context:
+      "Empieza a llover en el patio. El grupo busca un lugar cubierto donde pueda entrar todo el mundo.",
     sentences: [
       {
         before: "Debe ",

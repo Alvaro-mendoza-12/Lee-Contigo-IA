@@ -35,6 +35,7 @@ export default async function ReadingToolsPage() {
           </div>
           <Image src={art} alt="" sizes="(max-width: 640px) 100vw, 390px" />
         </header>
+        <ReadingTools />
         <nav className={styles.practiceLinks} aria-label="Prácticas de lectura">
           <Link className={styles.workshop} href="/taller-lectura">
             <PencilLine aria-hidden="true" size={22} />
@@ -52,7 +53,6 @@ export default async function ReadingToolsPage() {
             <ArrowRight aria-hidden="true" size={18} />
           </Link>
         </nav>
-        <ReadingTools />
       </div>
     </ReadingWorkspace>
   );

@@ -129,8 +129,7 @@
   gap: 0.5rem;
 }
 
-.choices button,
-.actions button {
+.choices button {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
@@ -146,27 +145,21 @@
   cursor: pointer;
 }
 
-.choices button[aria-pressed="true"],
-.actions .primary {
+.choices button[aria-pressed="true"] {
   border-color: var(--forest-dark);
   background: var(--forest-dark);
   color: white;
 }
 
-.choices button:disabled {
-  cursor: default;
-}
-.choices button:enabled:hover,
-.actions button:hover {
+.choices button:hover {
   box-shadow: 0 0 0 1px currentColor;
 }
 .back:focus-visible,
-.card button:focus-visible {
+.card :is(a, button):focus-visible {
   outline: 3px solid var(--forest);
   outline-offset: 3px;
 }
 
-.clock,
 .question {
   display: grid;
   min-height: 7.5rem;
@@ -176,25 +169,11 @@
   border-radius: 1rem;
 }
 
-.clock {
-  justify-items: center;
-  background: var(--sage);
-  font-size: clamp(2.6rem, 5.5vw, 3.7rem);
-  font-variant-numeric: tabular-nums;
-  font-weight: 900;
-  line-height: 1;
-}
-
 .question {
   background: var(--warm);
   font-size: clamp(1.15rem, 2.4vw, 1.6rem);
   font-weight: 800;
   line-height: 1.35;
-}
-
-.status {
-  min-height: 1.5em;
-  margin: -0.4rem 0 0;
 }
 
 @media (max-width: 660px) {
@@ -208,7 +187,6 @@
   .cardHeading {
     gap: 0.55rem;
   }
-  .clock,
   .question {
     min-height: 5.5rem;
   }

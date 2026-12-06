@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LockKeyhole, X } from "lucide-react";
 import type { Level } from "@/lib/stories";
+import type { ReadingDuration } from "@/lib/reading-duration";
 import {
   cuentoDesbloqueado,
   nivelParaCuento,
@@ -22,10 +23,12 @@ type Estado =
 export function GuardiaCuento({
   storyId,
   level,
+  duration,
   children,
 }: {
   storyId: string;
   level: Level;
+  duration?: ReadingDuration;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -77,7 +80,7 @@ export function GuardiaCuento({
           </span>
           <h1>Este cuento se desbloquea al ser {estado.nivel.titulo}</h1>
           <p>Sigue leyendo cuentos para ganar experiencia y abrirlo.</p>
-          <Link className="button" href="/biblioteca#cuentos">
+          <Link className="button" href={duration ? `/biblioteca?nivel=${level}&tiempo=${duration}` : "/biblioteca#cuentos"}>
             <ArrowLeft size={18} aria-hidden="true" /> Volver a los cuentos
           </Link>
         </section>

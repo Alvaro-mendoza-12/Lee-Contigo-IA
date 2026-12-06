@@ -1,16 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { MessageCircle, Pause, Play, RotateCcw, Timer } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { MessageCircle, Play, Timer } from "lucide-react";
+import { readingDurations, type ReadingDuration } from "@/lib/reading-duration";
 import styles from "./tools.module.css";
 
-const durations = [3, 5, 10];
-const timerMessages = {
-  idle: "",
-  reading: "Tiempo de lectura en marcha.",
-  paused: "Lectura en pausa.",
-  finished: "¡Terminaste tu tiempo de lectura!",
-};
 const moments = [
   { label: "Antes", question: "¿Qué crees que pasará al mirar la portada?" },
   {
@@ -23,58 +18,8 @@ const moments = [
   },
 ];
 
-function secondsLeft(deadline: number) {
-  return Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-}
-
-function ReadingTimer() {
-  const [duration, setDuration] = useState(5);
-  const [remaining, setRemaining] = useState(5 * 60);
-  const [deadline, setDeadline] = useState<number | null>(null);
-  const [phase, setPhase] = useState<keyof typeof timerMessages>("idle");
-  const running = deadline !== null;
-
-  useEffect(() => {
-    if (deadline === null) return;
-    const tick = window.setInterval(() => {
-      const seconds = secondsLeft(deadline);
-      setRemaining(seconds);
-      if (seconds === 0) {
-        setDeadline(null);
-        setPhase("finished");
-      }
-    }, 250);
-    return () => window.clearInterval(tick);
-  }, [deadline]);
-
-  function reset(minutes: number) {
-    setDeadline(null);
-    setDuration(minutes);
-    setRemaining(minutes * 60);
-    setPhase("idle");
-  }
-
-  function toggle() {
-    if (deadline !== null) {
-      const seconds = secondsLeft(deadline);
-      setRemaining(seconds);
-      setDeadline(null);
-      setPhase(seconds ? "paused" : "finished");
-      return;
-    }
-    const seconds = remaining || duration * 60;
-    setRemaining(seconds);
-    setDeadline(Date.now() + seconds * 1000);
-    setPhase("reading");
-  }
-
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
-  const label = running
-    ? "Pausar"
-    : phase === "paused"
-      ? "Continuar"
-      : "Empezar";
+function ReadingTimerSetup() {
+  const [duration, setDuration] = useState<ReadingDuration>(5);
 
   return (
     <section className={styles.card} aria-labelledby="tools-timer">
@@ -84,51 +29,26 @@ function ReadingTimer() {
         </span>
         <div>
           <h2 id="tools-timer">Tiempo para leer</h2>
-          <p>Abre tu libro o cuaderno y elige cuánto quieres leer.</p>
+          <p>Elige cuántos minutos quieres leer. Después escoge un cuento.</p>
         </div>
       </div>
-      <div
-        className={styles.choices}
-        role="group"
-        aria-label="Duración de la lectura"
-      >
-        {durations.map((minutes) => (
+      <div className={styles.choices} role="group" aria-label="Duración de la lectura">
+        {readingDurations.map((minutes) => (
           <button
             type="button"
             key={minutes}
             aria-pressed={duration === minutes}
-            disabled={running}
-            onClick={() => reset(minutes)}
+            onClick={() => setDuration(minutes)}
           >
             {minutes} min
           </button>
         ))}
       </div>
-      <div
-        className={styles.clock}
-        role="timer"
-        aria-label={`${minutes} min ${seconds} s restantes`}
-      >
-        <span aria-hidden="true">
-          {minutes}:{String(seconds).padStart(2, "0")}
-        </span>
-      </div>
       <div className={styles.actions}>
-        <button type="button" className={styles.primary} onClick={toggle}>
-          {running ? (
-            <Pause size={18} aria-hidden="true" />
-          ) : (
-            <Play size={18} aria-hidden="true" />
-          )}
-          {label}
-        </button>
-        <button type="button" onClick={() => reset(duration)}>
-          <RotateCcw size={18} aria-hidden="true" /> Reiniciar
-        </button>
+        <Link className="button" href={`/biblioteca?tiempo=${duration}`}>
+          <Play size={18} aria-hidden="true" /> Empezar
+        </Link>
       </div>
-      <p className={styles.status} role="status">
-        {timerMessages[phase]}
-      </p>
     </section>
   );
 }
@@ -150,11 +70,7 @@ function ConversationPrompts() {
           <p>Elige un momento y responde en voz alta.</p>
         </div>
       </div>
-      <div
-        className={styles.choices}
-        role="group"
-        aria-label="Momento de la lectura"
-      >
+      <div className={styles.choices} role="group" aria-label="Momento de la lectura">
         {moments.map((moment) => (
           <button
             type="button"
@@ -176,7 +92,7 @@ function ConversationPrompts() {
 export function ReadingTools() {
   return (
     <div className={styles.tools}>
-      <ReadingTimer />
+      <ReadingTimerSetup />
       <ConversationPrompts />
     </div>
   );

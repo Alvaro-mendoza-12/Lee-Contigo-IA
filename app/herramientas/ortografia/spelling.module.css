@@ -1,3 +1,28 @@
+.context {
+  margin-block: 0.75rem;
+  padding: 0.65rem 0.85rem;
+  border-inline-start: 0.25rem solid #6d9982;
+  border-radius: 0.5rem;
+  background: var(--mint);
+}
+
+.choiceSet {
+  min-width: 0;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.choiceSet legend {
+  margin-bottom: 0.4rem;
+  font-weight: 750;
+}
+
+.choiceSet button[aria-pressed="true"] {
+  background: var(--forest-dark);
+  color: var(--white);
+}
+
 .sentence {
   margin-block: 0.85rem;
   font-size: clamp(1.25rem, 4vw, 1.75rem);
@@ -12,6 +37,7 @@
   display: grid;
   width: min(100%, 23rem);
   gap: 0.3rem;
+  margin-block: 0.35rem 0.8rem;
   font-weight: 750;
 }
 

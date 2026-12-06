@@ -13,16 +13,19 @@ import { Library } from "./library";
 import { BarraXP } from "./barra-xp";
 import type { StoryLocks } from "./story-shelf-row";
 import type { CatalogueStory } from "@/lib/story-catalogue";
+import type { ReadingDuration } from "@/lib/reading-duration";
 
 // Empieza con los candados del nivel 1 para no mostrar un cuento abierto por error.
 export function BibliotecaXP({
   initialLevel,
   catalogue,
   adult = true,
+  duration,
 }: {
   initialLevel: Level;
   catalogue: CatalogueStory[];
   adult?: boolean;
+  duration?: ReadingDuration;
 }) {
   const [candados, setCandados] = useState<StoryLocks>(() =>
     cuentosBloqueados(1),
@@ -51,6 +54,7 @@ export function BibliotecaXP({
       readerLevel={nivel}
       lockedStories={candados}
       readStories={leidos}
+      duration={duration}
     />
   );
 }
