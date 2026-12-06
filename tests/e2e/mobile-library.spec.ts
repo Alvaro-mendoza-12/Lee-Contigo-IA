@@ -127,6 +127,7 @@ test("las tres categorías muestran cuentos y se deslizan con dedo, botones y te
   await expect
     .poll(() => rail.evaluate((el) => el.scrollLeft))
     .toBeGreaterThan(0);
+  await settleScroll(rail);
   const afterLeftSwipe = await rail.evaluate((el) => el.scrollLeft);
   await swipe(page, rail, "right");
   // Native touch inertia can travel several covers; the reverse gesture must

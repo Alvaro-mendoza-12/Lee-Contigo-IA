@@ -25,6 +25,7 @@ import {
   type ReadingPlace,
 } from "@/lib/reading-place";
 import type { ReadingDuration } from "@/lib/reading-duration";
+import { abrirTutorial, debeMostrarse } from "@/lib/tutorial";
 import { useReadingLevel } from "./use-reading-level";
 import { StoryShelfRow, type StoryLocks } from "./story-shelf-row";
 import { BotonTutorial } from "./tutorial";
@@ -65,6 +66,15 @@ export function Library({
 }) {
   const [level] = useReadingLevel(initialLevel);
   const [places, setPlaces] = useState<ReadingPlace[]>([]);
+  useEffect(() => {
+    if (duration || !debeMostrarse()) return;
+    const wait = window.setTimeout(() => {
+      if (debeMostrarse() && !document.querySelector(".tutorial-capa"))
+        abrirTutorial();
+    }, 400);
+    return () => window.clearTimeout(wait);
+  }, [duration]);
+
   useEffect(() => {
     const update = () => setPlaces(readReadingPlaces());
     update();

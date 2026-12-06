@@ -10,15 +10,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { CircleHelp } from "lucide-react";
-import { getReadingDuration } from "@/lib/reading-duration";
 import { LumaIntroduction } from "./luma-companion";
 import {
   EVENTO_ABRIR,
   abrirTutorial,
   buscarObjetivo,
-  debeMostrarse,
   marcarVisto,
   pasosDisponibles,
   type Paso,
@@ -66,21 +64,16 @@ function calcularPosicion(objetivo: Element | null, globo: HTMLElement | null) {
 
 /**
  * Tutorial de primera visita guiado por la luciérnaga lectora.
- * - `automatico`: se abre solo si nunca se vio (en el inicio).
  * - `recordar`: al saltar o terminar guarda «tutorial-visto».
+ * La biblioteca normal decide cuándo abrirlo por primera vez.
  * Siempre se puede abrir con abrirTutorial() o con <BotonTutorial />.
  */
 export function Tutorial({
-  automatico = true,
   recordar = true,
 }: {
-  automatico?: boolean;
   recordar?: boolean;
 }) {
   const pathname = usePathname();
-  const choosingTimedStory = Boolean(
-    getReadingDuration(useSearchParams().get("tiempo")),
-  );
   const [pasosActivos, setPasosActivos] = useState<Paso[] | null>(null);
   const [indice, setIndice] = useState(0);
   const [posicion, setPosicion] = useState<Posicion>({
@@ -119,19 +112,9 @@ export function Tutorial({
   }, [abrir]);
 
   useEffect(() => {
-    // The layout persists between routes. A first visit to the reader or
-    // creator must not interrupt the child with an automatic introduction.
+    // The layout persists between routes. Close a guide left in the old view.
     setPasosActivos(null);
-    if (
-      !automatico ||
-      pathname !== "/biblioteca" ||
-      choosingTimedStory ||
-      !debeMostrarse()
-    )
-      return;
-    const espera = window.setTimeout(abrir, 400);
-    return () => window.clearTimeout(espera);
-  }, [abrir, automatico, choosingTimedStory, pathname]);
+  }, [pathname]);
 
   const paso = pasosActivos?.[indice];
   const ultimo = pasosActivos ? indice === pasosActivos.length - 1 : false;

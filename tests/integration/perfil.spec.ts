@@ -49,6 +49,7 @@ test("el perfil separa la cuenta personal y el turno de lectura en el mismo equi
   await expect(
     plan.getByRole("meter", { name: "Plazas ocupadas" }),
   ).toHaveAttribute("max", "1");
+  await expect(page).toHaveTitle(/^Mi perfil/);
   const adultAudit = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
