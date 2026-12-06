@@ -132,17 +132,12 @@
   min-width: 0;
   overflow-wrap: break-word;
 }
-.motionControls {
-  display: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .page > .motionControls {
-    display: flex;
-    justify-content: flex-end;
-    max-width: none;
-    min-height: 44px;
-    padding-inline: 0.3rem;
-  }
+.page > .motionControls {
+  display: flex;
+  justify-content: flex-end;
+  max-width: none;
+  min-height: 44px;
+  padding-inline: 0.3rem;
 }
 .motionControls button {
   min-height: 44px;

@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
-test("la portada muestra la ilustración entera y conserva el acceso con movimiento reducido", async ({
+test("la portada muestra la ilustración entera y conserva el acceso", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -15,7 +15,8 @@ test("la portada muestra la ilustración entera y conserva el acceso con movimie
   const first = carousel.getByRole("img", { name: /semilla brota/ });
   await expect(first).toBeVisible();
   await expect(first).toHaveCSS("object-fit", "contain");
-  await expect(carousel.locator("img")).toHaveCount(1);
+  await expect(first).toHaveCSS("transition-duration", "0s");
+  await expect(carousel.locator("img")).toHaveCount(5);
   await expect(carousel.getByRole("button")).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: "Imprimir presentación" }),
@@ -31,9 +32,6 @@ test("la portada muestra la ilustración entera y conserva el acceso con movimie
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
-  await page.clock.install();
-  await page.clock.runFor(6100);
-  await expect(first).toBeVisible();
   expect(
     (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze())
       .violations,
@@ -52,13 +50,21 @@ test("la portada muestra la ilustración entera y conserva el acceso con movimie
   ).toHaveAttribute("href", "/cuenta?accion=alta&tipo=personal");
 });
 
-async function loadCarouselWithClock(page: Page, path: string) {
+async function loadCarouselWithClock(
+  page: Page,
+  path: string,
+  reducedMotion: "reduce" | "no-preference" = "no-preference",
+) {
   const startTime = new Date("2025-01-01T00:00:00Z");
-  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.emulateMedia({ reducedMotion });
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true,
+    });
+  });
   await page.clock.install({ time: startTime });
   await page.goto(path);
-  await page.clock.pauseAt(new Date(startTime.getTime() + 60_000));
-  await page.emulateMedia({ reducedMotion: "no-preference" });
 
   const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
   const images = carousel.locator("img");
@@ -70,47 +76,55 @@ async function loadCarouselWithClock(page: Page, path: string) {
       ),
     )
     .toBe(true);
+  await page.clock.pauseAt(new Date(startTime.getTime() + 60_000));
+  await page.evaluate(() => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
   return carousel;
 }
 
-test("el carrusel cambia de portada cada dos segundos y vuelve a la primera tras cinco", async ({
-  page,
-  isMobile,
-}) => {
-  const carousel = await loadCarouselWithClock(page, "/");
-  const caption = carousel.locator("figcaption");
-  await expect(carousel.getByRole("button")).toHaveCount(0);
-  if (!isMobile) await carousel.hover();
-  await carousel.click();
-  await expect(caption).toHaveText("La semilla viajera");
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`el carrusel alterna cinco portadas cada dos segundos con movimiento ${reducedMotion}`, async ({
+    page,
+    isMobile,
+  }) => {
+    const carousel = await loadCarouselWithClock(page, "/", reducedMotion);
+    const caption = carousel.locator("figcaption");
+    await expect(carousel.getByRole("button")).toHaveCount(0);
+    if (!isMobile) await carousel.hover();
+    await carousel.click();
+    await expect(caption).toHaveText("La semilla viajera");
 
-  const sequence = [
-    ["Una luz en el bosque", /luciérnaga/],
-    ["Una historia compartida", /Dos niños leen/],
-    ["La cometa que aprendió a volar", /cometa azul/],
-    ["El camino al faro", /contemplan el faro/],
-    ["La semilla viajera", /semilla brota/],
-  ] as const;
+    const sequence = [
+      ["Una luz en el bosque", /luciérnaga/],
+      ["Una historia compartida", /Dos niños leen/],
+      ["La cometa que aprendió a volar", /cometa azul/],
+      ["El camino al faro", /contemplan el faro/],
+      ["La semilla viajera", /semilla brota/],
+    ] as const;
 
-  let previousTitle = "La semilla viajera";
-  for (const [title, description] of sequence) {
-    await page.clock.runFor(1999);
-    await expect(caption).toHaveText(previousTitle);
-    await page.clock.runFor(1);
-    await expect(caption).toHaveText(title);
-    await expect(carousel.getByRole("img")).toHaveCount(1);
-    await expect(
-      carousel.getByRole("img", { name: description }),
-    ).toBeVisible();
-    previousTitle = title;
-  }
-});
+    let previousTitle = "La semilla viajera";
+    for (const [title, description] of sequence) {
+      await page.clock.runFor(1999);
+      await expect(caption).toHaveText(previousTitle);
+      await page.clock.runFor(1);
+      await expect(caption).toHaveText(title);
+      await expect(carousel.getByRole("img")).toHaveCount(1);
+      await expect(carousel.getByRole("img", { name: description })).toHaveCSS(
+        "transition-duration",
+        reducedMotion === "reduce" ? "0s" : "0.3s",
+      );
+      previousTitle = title;
+    }
+  });
+}
 
 test("se puede pausar fuera del carrusel y la pestaña oculta detiene la rotación", async ({
   page,
   isMobile,
 }) => {
-  const carousel = await loadCarouselWithClock(page, "/presentacion");
+  const carousel = await loadCarouselWithClock(page, "/presentacion", "reduce");
   const caption = carousel.locator("figcaption");
   const pause = page.getByRole("button", { name: "Pausar ilustraciones" });
   await expect(pause).toBeVisible();
