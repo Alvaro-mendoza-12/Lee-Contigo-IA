@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { Nunito_Sans } from "next/font/google";
 import { Header, Footer } from "@/components/shell";
 import { Tutorial } from "@/components/tutorial";
@@ -44,7 +45,9 @@ export default function RootLayout({
         <Header />
         <main id="contenido">{children}</main>
         <Footer />
-        <Tutorial />
+        <Suspense>
+          <Tutorial />
+        </Suspense>
         <AvisoNivel />
         <CelebracionXP />
       </body>

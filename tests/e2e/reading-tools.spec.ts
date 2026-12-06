@@ -31,6 +31,7 @@ test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la m
   expect(axe.violations).toEqual([]);
 
   await page.clock.install();
+  await page.evaluate(() => localStorage.removeItem("tutorial-visto"));
   await expect(page.getByRole("button", { name: "5 min", exact: true }))
     .toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "3 min", exact: true }).click();
@@ -38,6 +39,7 @@ test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la m
   await expect(page.getByRole("heading", { name: "Elige un cuento" })).toBeVisible();
   await expect(page.getByRole("timer")).toHaveCount(0);
   await page.clock.fastForward(10_000);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("link", { name: /^Leer / }).first().click();
   await expect(page).toHaveURL(/\/leer\/[^?]+\?nivel=paso&tiempo=3$/);
   const timer = page.getByRole("timer");

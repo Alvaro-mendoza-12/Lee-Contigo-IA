@@ -10,8 +10,9 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { CircleHelp } from "lucide-react";
+import { getReadingDuration } from "@/lib/reading-duration";
 import { LumaIntroduction } from "./luma-companion";
 import {
   EVENTO_ABRIR,
@@ -77,6 +78,9 @@ export function Tutorial({
   recordar?: boolean;
 }) {
   const pathname = usePathname();
+  const choosingTimedStory = Boolean(
+    getReadingDuration(useSearchParams().get("tiempo")),
+  );
   const [pasosActivos, setPasosActivos] = useState<Paso[] | null>(null);
   const [indice, setIndice] = useState(0);
   const [posicion, setPosicion] = useState<Posicion>({
@@ -118,10 +122,16 @@ export function Tutorial({
     // The layout persists between routes. A first visit to the reader or
     // creator must not interrupt the child with an automatic introduction.
     setPasosActivos(null);
-    if (!automatico || pathname !== "/biblioteca" || !debeMostrarse()) return;
+    if (
+      !automatico ||
+      pathname !== "/biblioteca" ||
+      choosingTimedStory ||
+      !debeMostrarse()
+    )
+      return;
     const espera = window.setTimeout(abrir, 400);
     return () => window.clearTimeout(espera);
-  }, [abrir, automatico, pathname]);
+  }, [abrir, automatico, choosingTimedStory, pathname]);
 
   const paso = pasosActivos?.[indice];
   const ultimo = pasosActivos ? indice === pasosActivos.length - 1 : false;
