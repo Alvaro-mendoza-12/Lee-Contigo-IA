@@ -56,16 +56,19 @@ async function swipe(page: Page, target: Locator, direction: "left" | "right") {
   await settleScroll(target);
 }
 
-test("el menú móvil ocupa una fila con iconos, nombres y estado actual", async ({
+test("el menú móvil ofrece cuatro accesos en una fila debajo del perfil", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto("/biblioteca");
   const nav = page.getByRole("navigation", { name: "Navegación principal" });
-  await expect(nav.getByRole("link")).toHaveCount(3);
-  expect(
-    (await page.locator(".site-header").boundingBox())!.height,
-  ).toBeLessThanOrEqual(72);
+  await expect(nav.getByRole("link")).toHaveCount(4);
+  const profile = page.getByRole("banner").getByRole("link", { name: "Mi perfil" });
+  const profileBox = (await profile.boundingBox())!;
+  const navBox = (await nav.boundingBox())!;
+  expect(profileBox.y + profileBox.height).toBeLessThan(navBox.y);
+  expect(profileBox.x + profileBox.width).toBeGreaterThan(280);
+  await expect(nav.getByRole("link", { name: "Herramientas", exact: true })).toBeVisible();
   await nav.getByRole("link", { name: "Cuentos", exact: true }).tap();
   await expect(
     nav.getByRole("link", { name: "Cuentos", exact: true }),

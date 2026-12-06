@@ -46,7 +46,9 @@ test("el menú resalta solo la sección actual, también al volver y dentro del 
     ["/biblioteca", "Cuentos"],
     ["/crear", "Crear"],
     ["/acompanar", "Acompañar"],
-    ["/herramientas", "Cuentos"],
+    ["/herramientas", "Herramientas"],
+    ["/herramientas/ordenar", "Herramientas"],
+    ["/taller-lectura", "Herramientas"],
     ["/leer/luz-del-bosque?nivel=paso", "Cuentos"],
     ["/practicar/luz-del-bosque?nivel=paso", "Cuentos"],
   ]) {
@@ -103,6 +105,11 @@ for (const [width, height] of [
       ),
     ).toBe(true);
     const nav = page.getByRole("navigation", { name: "Navegación principal" });
+    const tools = nav.getByRole("link", { name: "Herramientas", exact: true });
+    await expect(tools).toHaveAttribute("href", "/herramientas");
+    await expect(
+      page.getByRole("banner").getByRole("link", { name: "Mi perfil" }),
+    ).toBeVisible();
     const first = (await nav.getByRole("link").first().boundingBox())!;
     const last = (await nav.getByRole("link").last().boundingBox())!;
     expect(Math.abs(first.y - last.y)).toBeLessThan(2);

@@ -39,6 +39,17 @@
   min-width: 44px;
 }
 
+:global(.site-header .header-inner) > nav.workspaceNav {
+  flex-wrap: wrap;
+  gap: clamp(0.25rem, 1vw, 0.65rem);
+}
+
+:global(.site-header .header-inner) > nav.workspaceNav a {
+  justify-content: center;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
 @media (max-width: 760px) {
   .profile {
     padding-inline: 0;
@@ -57,5 +68,51 @@
   :global(.site-header .header-inner):has(> .profile) > nav a {
     font-size: 11px;
     padding-inline: 5px;
+  }
+}
+
+@media (max-width: 880px) {
+  :global(.site-header):has(.workspaceNav),
+  :global(body:has(.book-reader) .site-header):has(.workspaceNav) {
+    height: auto;
+  }
+
+  :global(.site-header .header-inner):has(> .workspaceNav) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+    padding-block: 0.5rem;
+  }
+
+  :global(.site-header .header-inner):has(> .workspaceNav)
+    :global(.brand > span:last-child) {
+    display: inline;
+  }
+
+  :global(.site-header .header-inner) > .workspaceNav ~ .profile {
+    grid-area: 1 / 2;
+    padding-inline: 0.65rem;
+  }
+
+  :global(.site-header .header-inner) > .workspaceNav ~ .profile span {
+    display: inline;
+    font-size: 0.8125rem;
+  }
+
+  :global(.site-header .header-inner):has(> .workspaceNav) > nav.workspaceNav {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-content: start;
+  }
+
+  :global(.site-header .header-inner):has(> .workspaceNav)
+    > nav.workspaceNav
+    a {
+    flex: 1 0 auto;
+    width: auto;
+    gap: 0.2rem;
+    padding: 0.3rem 0.375rem;
+    font-size: clamp(0.75rem, 2vw, 0.875rem);
+    line-height: 1.2;
   }
 }

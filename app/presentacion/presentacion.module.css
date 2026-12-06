@@ -125,38 +125,35 @@
   font-size: 0.94rem;
   line-height: 1.35;
 }
-.book .pauseSurface {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  padding: 0;
+.book figcaption svg {
+  flex: 0 0 auto;
+}
+.book figcaption span {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.motionControls {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page > .motionControls {
+    display: flex;
+    justify-content: flex-end;
+    max-width: none;
+    min-height: 2rem;
+    padding-inline: 0.3rem;
+  }
+}
+.motionControls button {
+  min-height: 2rem;
   border: 0;
-  border-radius: 0;
-  color: inherit;
+  padding: 0.25rem 0.55rem;
   background: transparent;
-  box-shadow: none;
+  color: var(--moss);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
   cursor: pointer;
-}
-.pauseSurface span {
-  position: absolute;
-  top: 0.8rem;
-  left: 0.8rem;
-  padding: 0.35rem 0.75rem;
-  border-radius: 0.45rem;
-  font:
-    700 0.9rem/1.5 system-ui,
-    sans-serif;
-  background: #fffdf6;
-  color: var(--pine);
-  opacity: 0;
-}
-.book .pauseSurface:focus-visible {
-  outline: 3px solid white;
-  outline-offset: -5px;
-  box-shadow: inset 0 0 0 8px var(--pine);
-}
-.pauseSurface:focus-visible span {
-  opacity: 1;
 }
 .paths {
   display: grid;

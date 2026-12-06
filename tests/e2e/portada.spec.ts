@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -52,83 +52,82 @@ test("la portada muestra la ilustración entera y conserva el acceso con movimie
   ).toHaveAttribute("href", "/cuenta?accion=alta&tipo=personal");
 });
 
-test("el carrusel mantiene el ciclo real de dos segundos con el puntero encima", async ({
+async function loadCarouselWithClock(page: Page, path: string) {
+  const startTime = new Date("2025-01-01T00:00:00Z");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install({ time: startTime });
+  await page.goto(path);
+  await page.clock.pauseAt(new Date(startTime.getTime() + 60_000));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+
+  const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
+  const images = carousel.locator("img");
+  await expect(images).toHaveCount(5);
+  await expect
+    .poll(() =>
+      images.evaluateAll((items: HTMLImageElement[]) =>
+        items.every((image) => image.complete && image.naturalWidth > 0),
+      ),
+    )
+    .toBe(true);
+  return carousel;
+}
+
+test("el carrusel cambia de portada cada dos segundos y vuelve a la primera tras cinco", async ({
   page,
   isMobile,
 }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
-  if (!isMobile) await carousel.hover();
+  const carousel = await loadCarouselWithClock(page, "/");
   const caption = carousel.locator("figcaption");
+  await expect(carousel.getByRole("button")).toHaveCount(0);
+  if (!isMobile) await carousel.hover();
+  await carousel.click();
   await expect(caption).toHaveText("La semilla viajera");
-  const changes = await caption.evaluate(
-    (element) =>
-      new Promise<{ title: string; time: number }[]>((resolve) => {
-        const changes: { title: string; time: number }[] = [];
-        let title = element.textContent?.trim();
-        const observer = new MutationObserver(() => {
-          const nextTitle = element.textContent?.trim();
-          if (!nextTitle || nextTitle === title) return;
-          title = nextTitle;
-          changes.push({ title, time: performance.now() });
-          if (changes.length === 5) finish();
-        });
-        const timeout = window.setTimeout(finish, 13_000);
-        function finish() {
-          window.clearTimeout(timeout);
-          observer.disconnect();
-          resolve(changes);
-        }
-        observer.observe(element, {
-          childList: true,
-          characterData: true,
-          subtree: true,
-        });
-      }),
-  );
-  expect(changes.map(({ title }) => title)).toEqual([
-    "Una luz en el bosque",
-    "Una historia compartida",
-    "La cometa que aprendió a volar",
-    "El camino al faro",
-    "La semilla viajera",
-  ]);
-  for (let index = 1; index < changes.length; index++) {
-    const duration = changes[index].time - changes[index - 1].time;
-    expect(duration).toBeGreaterThan(1500);
-    expect(duration).toBeLessThan(2700);
+
+  const sequence = [
+    ["Una luz en el bosque", /luciérnaga/],
+    ["Una historia compartida", /Dos niños leen/],
+    ["La cometa que aprendió a volar", /cometa azul/],
+    ["El camino al faro", /contemplan el faro/],
+    ["La semilla viajera", /semilla brota/],
+  ] as const;
+
+  let previousTitle = "La semilla viajera";
+  for (const [title, description] of sequence) {
+    await page.clock.runFor(1999);
+    await expect(caption).toHaveText(previousTitle);
+    await page.clock.runFor(1);
+    await expect(caption).toHaveText(title);
+    await expect(carousel.getByRole("img")).toHaveCount(1);
+    await expect(
+      carousel.getByRole("img", { name: description }),
+    ).toBeVisible();
+    previousTitle = title;
   }
 });
 
-test("la pausa por teclado y toque persiste y el carrusel se detiene al ocultar la pestaña", async ({
+test("se puede pausar fuera del carrusel y la pestaña oculta detiene la rotación", async ({
   page,
   isMobile,
 }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/presentacion");
-  const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
+  const carousel = await loadCarouselWithClock(page, "/presentacion");
   const caption = carousel.locator("figcaption");
-  const pause = carousel.getByRole("button", { name: "Pausar ilustraciones" });
-  await expect(pause).toHaveCount(1);
-  await expect(pause.locator("span")).toHaveCSS("opacity", "0");
-  await expect(
-    carousel.getByRole("button", { name: /anterior|siguiente/i }),
-  ).toHaveCount(0);
-  await pause.focus();
-  await page.keyboard.press("Space");
-  const resume = carousel.getByRole("button", {
-    name: "Reanudar ilustraciones",
-  });
-  await expect(resume).toBeFocused();
-  await expect(resume.locator("span")).toHaveCSS("opacity", "1");
-  await page.keyboard.press("Tab");
-  const pausedTitle = await caption.innerText();
-  await page.waitForTimeout(2300);
-  await expect(caption).toHaveText(pausedTitle);
+  const pause = page.getByRole("button", { name: "Pausar ilustraciones" });
+  await expect(pause).toBeVisible();
+  await expect(pause).toHaveAttribute("aria-controls", "ilustraciones-portada");
+  await expect(carousel.getByRole("button")).toHaveCount(0);
+  if (isMobile) await pause.tap();
+  else await pause.press("Space");
+
+  const resume = page.getByRole("button", { name: "Reanudar ilustraciones" });
+  await expect(resume).toBeVisible();
+  await page.clock.runFor(4300);
+  await expect(caption).toHaveText("La semilla viajera");
   if (isMobile) await resume.tap();
-  else await resume.click();
-  await expect(caption).not.toHaveText(pausedTitle, { timeout: 3500 });
+  else await resume.press("Space");
+  await expect(pause).toBeVisible();
+  await page.clock.runFor(2000);
+  await expect(caption).toHaveText("Una luz en el bosque");
 
   await page.evaluate(() => {
     Object.defineProperty(document, "hidden", {
@@ -137,12 +136,12 @@ test("la pausa por teclado y toque persiste y el carrusel se detiene al ocultar 
     });
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  const hiddenTitle = await caption.innerText();
-  await page.waitForTimeout(2300);
-  await expect(caption).toHaveText(hiddenTitle);
+  await page.clock.runFor(4300);
+  await expect(caption).toHaveText("Una luz en el bosque");
   await page.evaluate(() => {
     Reflect.deleteProperty(document, "hidden");
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  await expect(caption).not.toHaveText(hiddenTitle, { timeout: 3500 });
+  await page.clock.runFor(2000);
+  await expect(caption).toHaveText("Una historia compartida");
 });

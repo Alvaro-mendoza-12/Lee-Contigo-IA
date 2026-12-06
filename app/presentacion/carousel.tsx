@@ -2,7 +2,12 @@
 
 import Image from "next/image";
 import { BookOpen } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import lectores from "./ilustraciones/lectores.webp";
 import semilla from "./ilustraciones/semilla.webp";
 import bosque from "./ilustraciones/bosque.webp";
@@ -39,97 +44,96 @@ const illustrations = [
 ];
 
 const motionPreference = "(prefers-reduced-motion: reduce)";
+const rotationInterval = 2000;
 
 function subscribeToMotion(change: () => void) {
   const preference = window.matchMedia(motionPreference);
   preference.addEventListener("change", change);
-  document.addEventListener("visibilitychange", change);
-  return () => {
-    preference.removeEventListener("change", change);
-    document.removeEventListener("visibilitychange", change);
-  };
+  return () => preference.removeEventListener("change", change);
 }
 
 function motionAllowed() {
-  return !document.hidden && !window.matchMedia(motionPreference).matches;
+  return !window.matchMedia(motionPreference).matches;
 }
 
-export function CoverCarousel() {
+export function PresentationHero({ children }: { children: ReactNode }) {
   const allowMotion = useSyncExternalStore(
     subscribeToMotion,
     motionAllowed,
     () => false,
   );
   const [current, setCurrent] = useState(0);
-  const [firstSettled, setFirstSettled] = useState(false);
   const [paused, setPaused] = useState(false);
-  const loaded = useRef(new Set<number>());
 
   useEffect(() => {
-    if (!allowMotion || paused || !firstSettled) return;
-    const timer = window.setInterval(() => {
-      const available = illustrations.flatMap((_, index) =>
-        loaded.current.has(index) ? [index] : [],
-      );
-      setCurrent(
-        (previous) =>
-          available.find((index) => index > previous) ??
-          available[0] ??
-          previous,
-      );
-    }, 2000);
-    return () => window.clearInterval(timer);
-  }, [allowMotion, firstSettled, paused]);
+    if (!allowMotion || paused) return;
+    let timer: number | undefined;
+
+    function updateTimer() {
+      window.clearInterval(timer);
+      if (document.hidden) return;
+      timer = window.setInterval(() => {
+        setCurrent((previous) => (previous + 1) % illustrations.length);
+      }, rotationInterval);
+    }
+
+    updateTimer();
+    document.addEventListener("visibilitychange", updateTimer);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", updateTimer);
+    };
+  }, [allowMotion, paused]);
+
+  const activeIndex = allowMotion ? current : 0;
 
   return (
-    <figure className={styles.book} aria-label="Historias ilustradas">
-      <div className={styles.art}>
-        {illustrations.map((item, index) => {
-          const active = index === current;
-          if (!active && !(allowMotion && firstSettled)) return null;
-          return (
-            <Image
-              key={item.src.src}
-              src={item.src}
-              alt={active ? item.alt : ""}
-              aria-hidden={!active}
-              fill
-              sizes="(max-width: 760px) 94vw, (max-width: 1536px) 52vw, 792px"
-              preload={index === 0}
-              loading={index === 0 ? undefined : "eager"}
-              fetchPriority={index === 0 ? undefined : "low"}
-              placeholder={index === 0 ? "blur" : undefined}
-              className={active ? styles.current : undefined}
-              onLoad={() => {
-                loaded.current.add(index);
-                if (index === 0) setFirstSettled(true);
-              }}
-              onError={() => {
-                loaded.current.delete(index);
-                if (index === 0) setFirstSettled(true);
-              }}
-            />
-          );
-        })}
-      </div>
-      <figcaption>
-        <BookOpen size={17} aria-hidden="true" />
-        {illustrations[current].title}
-      </figcaption>
-      {allowMotion && (
-        <button
-          type="button"
-          className={styles.pauseSurface}
-          aria-label={
-            paused ? "Reanudar ilustraciones" : "Pausar ilustraciones"
-          }
-          onClick={() => setPaused((value) => !value)}
+    <>
+      <header className={styles.hero}>
+        {children}
+        <figure
+          className={styles.book}
+          id="ilustraciones-portada"
+          aria-label="Historias ilustradas"
         >
-          <span>
+          <div className={styles.art}>
+            {(allowMotion ? illustrations : illustrations.slice(0, 1)).map(
+              (item, index) => {
+                const active = index === activeIndex;
+                return (
+                  <Image
+                    key={item.src.src}
+                    src={item.src}
+                    alt={active ? item.alt : ""}
+                    aria-hidden={!active}
+                    fill
+                    sizes="(max-width: 760px) 94vw, (max-width: 1536px) 52vw, 792px"
+                    loading="eager"
+                    fetchPriority={index === 0 ? "high" : undefined}
+                    placeholder="blur"
+                    className={active ? styles.current : undefined}
+                  />
+                );
+              },
+            )}
+          </div>
+          <figcaption>
+            <BookOpen size={17} aria-hidden="true" />
+            <span>{illustrations[activeIndex].title}</span>
+          </figcaption>
+        </figure>
+      </header>
+      <div className={styles.motionControls}>
+        {allowMotion && (
+          <button
+            type="button"
+            aria-controls="ilustraciones-portada"
+            onClick={() => setPaused((value) => !value)}
+          >
             {paused ? "Reanudar ilustraciones" : "Pausar ilustraciones"}
-          </span>
-        </button>
-      )}
-    </figure>
+          </button>
+        )}
+      </div>
+    </>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, School } from "lucide-react";
 import { Demo } from "./demo";
-import { CoverCarousel } from "./carousel";
+import { PresentationHero } from "./carousel";
 import s from "./presentacion.module.css";
 
 export const metadata: Metadata = {
@@ -23,7 +23,7 @@ export default async function Presentacion({
       : 0;
   return (
     <article className={s.page}>
-      <header className={s.hero}>
+      <PresentationHero>
         <div className={s.heroCopy}>
           <p className={s.eyebrow}>LeeContigo · Familias y colegios</p>
           <h1>¿Qué leer después?</h1>
@@ -40,8 +40,7 @@ export default async function Presentacion({
             </Link>
           </div>
         </div>
-        <CoverCarousel />
-      </header>
+      </PresentationHero>
       <section aria-labelledby="family-school" className={s.people}>
         <h2 id="family-school">Lectura para familias y colegios</h2>
         <div className={s.paths}>

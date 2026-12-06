@@ -5,7 +5,10 @@ test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la m
   page,
 }) => {
   await page.goto("/biblioteca");
-  await page.getByRole("link", { name: /^Herramientas\b/ }).click();
+  await page
+    .getByRole("navigation", { name: "Navegación principal" })
+    .getByRole("link", { name: "Herramientas", exact: true })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Herramientas de lectura" }),
   ).toBeVisible();
@@ -15,6 +18,12 @@ test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la m
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.getByRole("link", { name: "Ver ejercicios" }).click();
+  const practices = page.getByRole("region", {
+    name: "Practica con una historia",
+  });
+  await expect(practices).toBeFocused();
+  await expect(practices.getByRole("link")).toHaveCount(4);
 
   await page.getByRole("button", { name: "Durante", exact: true }).click();
   await expect(

@@ -2,7 +2,13 @@
 import Link from "next/link";
 import { Suspense, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BookOpen, HeartHandshake, Sparkles, UserRound } from "lucide-react";
+import {
+  BookOpen,
+  HeartHandshake,
+  PencilRuler,
+  Sparkles,
+  UserRound,
+} from "lucide-react";
 import styles from "./primary-navigation.module.css";
 
 function subscribe(callback: () => void) {
@@ -50,19 +56,15 @@ export function PrimaryNavigation() {
   const path = usePathname();
   const within = (route: string) =>
     path === route || path.startsWith(route + "/");
-  const stories = [
-    "/biblioteca",
-    "/leer",
-    "/practicar",
-    "/herramientas",
-    "/taller-lectura",
-  ].some(within);
+  const stories = ["/biblioteca", "/leer", "/practicar"].some(within);
+  const tools = ["/herramientas", "/taller-lectura"].some(within);
   const account = useSyncExternalStore(subscribe, accountContext, () => null);
   const student = account === "student";
   const inPanel = ["/aula", "/panel"].some(within);
   const inProfile = within("/perfil");
   const workspace =
     stories ||
+    tools ||
     student ||
     inPanel ||
     inProfile ||
@@ -93,7 +95,18 @@ export function PrimaryNavigation() {
     );
   return (
     <>
-      <nav aria-label="Navegación principal" className="kid-nav">
+      <nav
+        aria-label="Navegación principal"
+        className={`kid-nav ${styles.workspaceNav}`}
+      >
+        {student && (
+          <Link
+            href="/aprender"
+            aria-current={within("/aprender") ? "page" : undefined}
+          >
+            <HeartHandshake size={18} aria-hidden="true" /> Mis lecturas
+          </Link>
+        )}
         <Link href="/biblioteca" aria-current={stories ? "page" : undefined}>
           <BookOpen size={18} aria-hidden="true" /> Cuentos
         </Link>
@@ -103,14 +116,7 @@ export function PrimaryNavigation() {
         >
           <Sparkles size={18} aria-hidden="true" /> Crear
         </Link>
-        {student ? (
-          <Link
-            href="/aprender"
-            aria-current={within("/aprender") ? "page" : undefined}
-          >
-            <HeartHandshake size={18} aria-hidden="true" /> Mis lecturas
-          </Link>
-        ) : (
+        {!student && (
           <Link
             href="/acompanar"
             aria-current={within("/acompanar") ? "page" : undefined}
@@ -118,6 +124,9 @@ export function PrimaryNavigation() {
             <HeartHandshake size={18} aria-hidden="true" /> Acompañar
           </Link>
         )}
+        <Link href="/herramientas" aria-current={tools ? "page" : undefined}>
+          <PencilRuler size={18} aria-hidden="true" /> Herramientas
+        </Link>
       </nav>
       {profile}
     </>

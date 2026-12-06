@@ -28,7 +28,24 @@ test("un lector nuevo entiende el contexto y encuentra el siguiente paso en las 
     await child.getByLabel("Código de estudiante").fill(code);
     await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
     await expect(child.getByRole("heading", { name: `Las lecturas de ${alias}` })).toBeVisible();
-    await child.getByRole("link", { name: "Herramientas de lectura" }).click();
+    const navigation = child.getByRole("navigation", {
+      name: "Navegación principal",
+    });
+    await expect(navigation.getByRole("link")).toHaveText([
+      "Mis lecturas",
+      "Cuentos",
+      "Crear",
+      "Herramientas",
+    ]);
+    await expect(
+      child.getByRole("banner").getByRole("link", { name: "Mi perfil" }),
+    ).toBeVisible();
+    const tools = navigation.getByRole("link", {
+      name: "Herramientas",
+      exact: true,
+    });
+    await tools.click();
+    await expect(tools).toHaveAttribute("aria-current", "page");
 
     const conversation = child.getByRole("region", { name: "Hablemos del cuento" });
     await expect(conversation.getByText(/La portada muestra una planta/)).toBeVisible();

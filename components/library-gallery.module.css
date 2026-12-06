@@ -11,23 +11,29 @@
 }
 .collections {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
   margin: 0.8rem 0 1.25rem;
 }
 .collections button {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  justify-content: flex-start;
-  gap: 0.5rem;
-  padding: 0.43rem 0.55rem;
+  gap: 0.4rem;
+  padding: 0.45rem;
   border-radius: 1rem;
   border: 2px solid #ddd5ef;
   background: #fff;
   color: #302452;
   min-height: 54px;
   font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.25;
+  text-align: start;
   cursor: pointer;
+}
+.collections button strong {
+  overflow-wrap: anywhere;
 }
 .collections button[aria-pressed="true"] {
   border-color: #6b42b2;
@@ -36,14 +42,12 @@
 }
 .collections button:last-child svg {
   color: #675026;
-  flex: none;
 }
 .thumb {
   display: block;
   position: relative;
-  width: 3rem;
-  height: 2.5rem;
-  flex: none;
+  width: clamp(1.75rem, 7vw, 3rem);
+  height: clamp(1.75rem, 7vw, 2.5rem);
   overflow: hidden;
   border-radius: 0.6rem;
 }
@@ -59,19 +63,18 @@
   border-radius: 1rem;
 }
 .trail summary {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 0.65rem;
   min-height: 44px;
   cursor: pointer;
+  font-size: 1rem;
   font-weight: 850;
   color: var(--forest-dark);
 }
-.trail summary svg {
-  flex-shrink: 0;
-}
 .readerLevel {
-  margin-inline-start: auto;
+  justify-self: start;
   padding: 0.28rem 0.6rem;
   border-radius: 0.8rem;
   background: #dbead8;
@@ -87,16 +90,30 @@
 .trail[open] {
   padding-bottom: 1rem;
 }
-@media (max-width: 700px) {
+@container biblioteca (min-width: 17.5rem) {
   .collections {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .collections button {
-    font-size: 0.92rem;
+}
+@container biblioteca (min-width: 46rem) {
+  .collections {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .thumb {
-    width: 2.3rem;
-    height: 2.1rem;
+  .collections button {
+    font-size: 1rem;
+  }
+}
+@container biblioteca (max-width: 22rem) {
+  .trail summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.35rem 0.65rem;
+    padding-block: 0.35rem;
+  }
+  .readerLevel {
+    grid-column: 2;
+  }
+  .trail summary::after {
+    grid-area: 1 / 3;
   }
 }
 .timedChoice {
