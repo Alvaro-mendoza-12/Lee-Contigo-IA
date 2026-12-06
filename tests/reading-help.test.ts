@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { z } from "zod";
 import {
   readingHelpInput,
+  readingHelpDraftOutput,
   resolveReadingHelp,
   safeReadingHelp,
   preparedReadingHelp,
@@ -13,6 +15,27 @@ import {
   composeStoryPlan,
   scenePlanSchema,
 } from "../lib/story-illustrations.ts";
+
+test("el esquema del proveedor conserva los campos y la validación final exige una pregunta", () => {
+  const draftSchema = z.toJSONSchema(readingHelpDraftOutput);
+  const reflection = draftSchema.properties?.reflection;
+  assert.ok(reflection && typeof reflection === "object");
+  assert.equal(reflection.pattern, undefined);
+  assert.equal(draftSchema.additionalProperties, false);
+
+  const prepared = preparedReadingHelp("diminuta", 0);
+  const withoutQuestion = {
+    ...prepared,
+    reflection: "Imagina el tamaño de la luz.",
+  };
+  assert.ok(readingHelpDraftOutput.safeParse(withoutQuestion).success);
+  assert.equal(completeReadingHelp(withoutQuestion), null);
+  assert.equal(safeReadingHelp(withoutQuestion), false);
+  assert.deepEqual(
+    completeReadingHelp(readingHelpDraftOutput.parse(prepared)),
+    prepared,
+  );
+});
 
 test("una explicación recortada conserva solo frases completas o usa el respaldo", () => {
   const prepared = preparedReadingHelp("diminuta", 0);

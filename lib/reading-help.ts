@@ -29,18 +29,19 @@ export const readingHelpInput = z.discriminatedUnion("source", [
     .strict(),
 ]);
 export type ReadingHelpInput = z.infer<typeof readingHelpInput>;
-export const readingHelpOutput = z
+const reflectionText = z.string().trim().min(12).max(90);
+
+// Apply punctuation rules locally so providers can use a basic JSON schema.
+export const readingHelpDraftOutput = z
   .object({
     explanation: z.string().trim().min(15).max(180),
     example: z.string().trim().min(10).max(110),
-    reflection: z
-      .string()
-      .trim()
-      .min(12)
-      .max(90)
-      .regex(/^¿[^¿?]+\?$/),
+    reflection: reflectionText,
   })
   .strict();
+export const readingHelpOutput = readingHelpDraftOutput.extend({
+  reflection: reflectionText.regex(/^¿[^¿?]+\?$/),
+});
 export type ReadingHelpOutput = z.infer<typeof readingHelpOutput>;
 export function completeReadingHelp(
   value: ReadingHelpOutput,

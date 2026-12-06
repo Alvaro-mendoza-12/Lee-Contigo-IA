@@ -6,7 +6,7 @@ import { generateStructuredText, hasTextAi } from "@/lib/structured-ai";
 import { signHelpNarration } from "@/lib/narration";
 import {
   readingHelpInput,
-  readingHelpOutput,
+  readingHelpDraftOutput,
   resolveReadingHelp,
   safeReadingHelp,
   preparedReadingHelp,
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
   if (quota !== "allowed") return fallback(quota);
   try {
     const { output } = await generateStructuredText({
-      schema: readingHelpOutput,
+      schema: readingHelpDraftOutput,
       signal: request.signal,
       feature: "contextual-reading-help",
       timeoutMs: 10500,
