@@ -31,10 +31,25 @@ test("el lector vuelve a enviar su respuesta después de un corte breve", async 
     const submit = child.getByRole("button", {
       name: "Comprobar mi respuesta",
     });
-    // A radio can already be selected before React receives a change event.
-    await answer.evaluate((input: HTMLInputElement) => {
-      input.checked = true;
-    });
+    await answer.check();
+    let serviceAvailable = false;
+    await child.route("**/aprender/vigencia", (route) =>
+      serviceAvailable ? route.continue() : route.fulfill({ status: 503 }),
+    );
+    await childContext.setOffline(true);
+    await expect(
+      child.getByRole("heading", { name: "Se interrumpió la conexión" }),
+    ).toBeVisible();
+    await expect(answer).toHaveCount(0);
+    const failedCheck = child.waitForResponse(
+      (response) =>
+        response.url().endsWith("/aprender/vigencia") &&
+        response.status() === 503,
+    );
+    await childContext.setOffline(false);
+    await failedCheck;
+    serviceAvailable = true;
+    await child.getByRole("button", { name: "Volver a comprobar" }).click();
     await expect(answer).toBeChecked();
 
     let interrupted = false;

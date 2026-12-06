@@ -12,6 +12,7 @@ import {
 } from "@/lib/progreso";
 import "@/app/xp.css";
 import { clearReadingPlaces } from "@/lib/reading-place";
+import { writeSequenceProgress } from "@/lib/sequence-progress";
 
 export const avisoReto = `Un nuevo reto se abre al ser ${NIVELES[NIVEL_RETO - 1].titulo}.`;
 
@@ -90,8 +91,9 @@ export function BorrarProgreso() {
       {confirmando ? (
         <div role="group" aria-labelledby={pregunta}>
           <p id={pregunta} className="xp-nota">
-            ¿Seguro? Se borrarán tus puntos y las páginas que recordamos. Los
-            cuentos nuevos se cerrarán otra vez.
+            ¿Seguro? Se borrarán tus puntos, las páginas que recordamos y las
+            historias que completaste en Ordena la historia. Los cuentos nuevos
+            se cerrarán otra vez.
           </p>
           <div className="xp-borrar-acciones">
             <button
@@ -100,6 +102,7 @@ export function BorrarProgreso() {
               onClick={() => {
                 reiniciarProgreso();
                 clearReadingPlaces();
+                writeSequenceProgress(0);
                 cerrar("Listo. Tu progreso empezó de nuevo.");
               }}
             >

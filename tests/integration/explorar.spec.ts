@@ -45,9 +45,15 @@ test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de 
   });
   try {
     await enter(child, a);
-    await child.getByRole("link", { name: "Taller de lectura y escritura" }).click();
-    await expect(child.getByRole("heading", { name: "Agua para el huerto" })).toBeVisible();
-    await expect(child.getByRole("heading", { name: "Qué observar al acompañar" })).toHaveCount(0);
+    await child
+      .getByRole("link", { name: "Taller de lectura y escritura" })
+      .click();
+    await expect(
+      child.getByRole("heading", { name: "Agua para el huerto" }),
+    ).toBeVisible();
+    await expect(
+      child.getByRole("heading", { name: "Qué observar al acompañar" }),
+    ).toHaveCount(0);
     await child.goto("/aprender");
     await child.getByText("Elegir mi avatar", { exact: true }).click();
     await child.getByRole("button", { name: "Concha", exact: true }).click();
@@ -119,6 +125,28 @@ test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de 
     await child.reload();
     await expect(
       child.getByRole("heading", { name: "El mapa de la estrella azul" }),
+    ).toBeVisible();
+    await child.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) =>
+        name.startsWith("lee-contigo-mi-historia:"),
+      );
+      if (!key) throw new Error("Falta el cuento guardado");
+      const record = JSON.parse(localStorage.getItem(key)!);
+      localStorage.setItem(
+        key,
+        JSON.stringify({ ...record, until: Date.now() - 1000 }),
+      );
+    });
+    await child.reload();
+    await expect(
+      child.getByText(/Tu libro anterior cumplió sus 7 días/),
+    ).toBeVisible();
+    await expect(
+      child.getByRole("heading", { name: "Construye tu libro" }),
+    ).toBeVisible();
+    await child.reload();
+    await expect(
+      child.getByText(/Tu libro anterior cumplió sus 7 días/),
     ).toBeVisible();
     await child.goto("/aprender");
     await expect(child.getByText("Nube · Avatar Concha")).toBeVisible();

@@ -219,6 +219,11 @@ export default function Privacy() {
             Quien vuelva con el mismo perfil y navegador puede retomar sus
             libros.
           </p>
+          <p>
+            Ordena la historia guarda en este navegador cuántas historias
+            completaste. Ese número permite retomar la práctica y se elimina con
+            «Borrar mi progreso». El orden de las frases se usa en memoria.
+          </p>
           <h2>Qué se envía al solicitar una pista</h2>
           <p>
             El navegador envía solo identificadores de relato y pregunta, nivel,
@@ -318,6 +323,12 @@ export default function Privacy() {
             la falta de espacio o la limpieza del navegador pueden impedir el
             guardado o eliminar los libros antes. Si falla, podrás seguir
             leyendo mientras la página esté abierta.
+          </p>
+          <p>
+            En el taller de historias de estudiantes, «Guardar mi libro»
+            recuerda las tres escenas elegidas durante siete días. Al vencer,
+            se quitan las escenas y queda un aviso en ese navegador hasta que
+            guardes un cuento nuevo o borres los datos del sitio.
           </p>
           <p>
             El cuento incluye tres tipos de preguntas —buscar información,

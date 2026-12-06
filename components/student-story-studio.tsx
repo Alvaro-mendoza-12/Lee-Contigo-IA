@@ -82,6 +82,7 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
     [ready, setReady] = useState(false),
     [message, setMessage] = useState(""),
     [removing, setRemoving] = useState(false);
+  const [expired, setExpired] = useState(false);
   const key = "lee-contigo-mi-historia:" + scope;
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -103,6 +104,13 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
             setPicks(data.picks);
             setSaved(true);
             setBook(true);
+          } else if (
+            data.expired === true ||
+            (Number.isFinite(data.until) && data.until <= Date.now())
+          ) {
+            setExpired(true);
+            if (data.expired !== true)
+              localStorage.setItem(key, JSON.stringify({ expired: true }));
           } else localStorage.removeItem(key);
         }
       } catch {
@@ -125,6 +133,7 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
         JSON.stringify({ picks, until: Date.now() + lifetime }),
       );
       setSaved(true);
+      setExpired(false);
       setMessage(
         "Guardaste tu libro en este perfil y dispositivo durante 7 días.",
       );
@@ -147,6 +156,7 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
     setPicks([null, null, null]);
     setBook(false);
     setSaved(false);
+    setExpired(false);
     setRemoving(false);
     setStep(0);
     setPage(0);
@@ -169,6 +179,12 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
           Escoge tres escenas ilustradas y conviértelas en un cuento que puedas
           leer.
         </p>
+        {expired && (
+          <p role="status">
+            Tu libro anterior cumplió sus 7 días de guardado. Puedes crear otro
+            aquí.
+          </p>
+        )}
       </header>
       <section className={css.workbench}>
         <div className={css.heading}>
@@ -208,6 +224,10 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
             </div>
             {page === 2 && (
               <p>
+                <strong>¡Llegaste al final de tu cuento!</strong>{" "}
+                {saved
+                  ? "Puedes volver a leerlo desde tu taller."
+                  : "Guárdalo para volver a leerlo en este navegador durante 7 días."}{" "}
                 <strong>¿Qué cambió entre el inicio y el final?</strong>{" "}
                 Cuéntalo a tu manera.
               </p>

@@ -44,6 +44,10 @@ test("relee, ordena los hechos por teclado y termina las tres historias", async 
     page.getByRole("heading", { name: "El dibujo de Sol" }),
   ).toBeFocused();
   await expect(page.getByText("Historia 2 de 3")).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "El dibujo de Sol" }),
+  ).toBeVisible();
   await expect(answers.getByRole("listitem")).toHaveCount(4);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -68,9 +72,25 @@ test("relee, ordena los hechos por teclado y termina las tres historias", async 
   }
   await check.click();
   await expect(feedback).toContainText("¡Así pasó!");
+  await expect(feedback).toContainText(
+    "Práctica terminada. Ordenaste las tres historias.",
+  );
   await expect(next).toHaveCount(0);
   await exercise.getByRole("link", { name: "Volver a herramientas" }).click();
   await expect(page).toHaveURL(/\/herramientas$/);
+  await expect(
+    page.getByText("Práctica terminada · Puedes repetirla"),
+  ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Ordena la historia", exact: true })
+    .click();
+  await expect(feedback).toContainText(
+    "Práctica terminada. Ordenaste las tres historias.",
+  );
+  await exercise.getByRole("button", { name: "Practicar de nuevo" }).click();
+  await expect(
+    page.getByRole("heading", { name: "El huerto de Ana" }),
+  ).toBeFocused();
 });
 
 test("ordenar historias requiere una sesión de lectura", async ({

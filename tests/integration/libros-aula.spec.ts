@@ -147,6 +147,21 @@ test("el colegio importa un cuento y el lector lo termina como libro sin pregunt
       reader.getByText("Lectura terminada", { exact: true }),
     ).toBeVisible();
     await expect(reader.getByText("1 de 1 lectura terminada.")).toBeVisible();
+    await expect(reader.getByText("Tu avance quedó guardado.")).toBeVisible();
+    await reader
+      .getByRole("link", { name: "Ver mis lecturas terminadas" })
+      .click();
+    await expect(
+      reader.getByRole("button", { name: "Terminadas", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    const finished = reader
+      .getByRole("listitem")
+      .filter({ has: reader.getByRole("link", { name: title, exact: true }) });
+    await expect(finished.getByText("Libro terminado")).toBeVisible();
+    await finished.getByRole("link", { name: title }).click();
+    await expect(
+      book.getByRole("region", { name: "Página 2 de 2" }),
+    ).toBeVisible();
     await expect(
       reader.getByRole("button", { name: "Comprobar mi respuesta" }),
     ).toHaveCount(0);

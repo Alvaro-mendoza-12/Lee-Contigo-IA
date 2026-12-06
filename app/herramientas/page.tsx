@@ -13,6 +13,7 @@ import { requireReadingAccess } from "@/lib/reading-access";
 import { getConversationMoment } from "@/lib/reading";
 import art from "@/public/images/portada-lectura-compartida.webp";
 import { ReadingTools } from "./reading-tools";
+import { SequenceProgressLabel } from "./ordenar/progress-label";
 import styles from "./tools.module.css";
 
 export const dynamic = "force-dynamic";
@@ -99,6 +100,7 @@ export default async function ReadingToolsPage({
                 <span className={styles.workshopCopy}>
                   <strong id={`practica-${id}`}>{title}</strong>
                   <span id={`descripcion-${id}`}>{description}</span>
+                  {id === "ordenar" && <SequenceProgressLabel scope={scope} />}
                 </span>
                 <ArrowRight aria-hidden="true" size={18} />
               </Link>

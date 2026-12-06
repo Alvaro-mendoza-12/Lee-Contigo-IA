@@ -1,7 +1,8 @@
 "use client";
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useContext, useState } from "react";
 import { saveStudentAnswer, studentAction } from "./actions";
 import { formatStudentCode } from "./student-code";
+import { AnswerDraftContext } from "./live-library";
 import styles from "../aula/learning.module.css";
 import readerStyles from "./lector.module.css";
 
@@ -81,6 +82,7 @@ export function StudentAnswerForm({
   choices: string[];
 }) {
   const [error, submit, pending] = useActionState(submitReading, "");
+  const { draft, saveDraft } = useContext(AnswerDraftContext);
 
   return (
     <form
@@ -100,7 +102,18 @@ export function StudentAnswerForm({
         <legend>{question}</legend>
         {choices.map((label, i) => (
           <label className={styles.choice} key={i}>
-            <input name="choice" type="radio" value={i} required />
+            <input
+              name="choice"
+              type="radio"
+              value={i}
+              defaultChecked={
+                draft?.task === taskId &&
+                draft.revision === revision &&
+                draft.choice === i
+              }
+              onChange={() => saveDraft({ task: taskId, revision, choice: i })}
+              required
+            />
             {label}
           </label>
         ))}

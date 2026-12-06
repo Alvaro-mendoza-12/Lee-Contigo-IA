@@ -1,7 +1,15 @@
 "use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { createContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import styles from "../aula/learning.module.css";
+
+type AnswerDraft = { task: string; revision: number; choice: number };
+export const AnswerDraftContext = createContext<{
+  draft: AnswerDraft | null;
+  saveDraft: (draft: AnswerDraft) => void;
+}>({ draft: null, saveDraft: () => {} });
+
+type CheckStatus = "ready" | "checking" | "retry" | "updating";
 
 export function LiveLibrary({
   revision,
@@ -11,13 +19,15 @@ export function LiveLibrary({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const [visible, setVisible] = useState(true);
+  const [status, setStatus] = useState<CheckStatus>("ready");
+  const [retry, setRetry] = useState(0);
+  const [draft, saveDraft] = useState<AnswerDraft | null>(null);
   useEffect(() => {
     let controller: AbortController | undefined;
     const check = async () => {
       controller?.abort();
       if (document.visibilityState !== "visible") {
-        setVisible(false);
+        setStatus("checking");
         return;
       }
       const request = new AbortController();
@@ -25,7 +35,7 @@ export function LiveLibrary({
       const timeout = window.setTimeout(() => {
         if (controller === request) {
           request.abort();
-          setVisible(false);
+          setStatus("retry");
         }
       }, 7000);
       try {
@@ -35,32 +45,35 @@ export function LiveLibrary({
         });
         if (request.signal.aborted) return;
         if (!response.ok) {
-          setVisible(false);
-          if ([401, 403, 404].includes(response.status)) router.refresh();
+          if ([401, 403, 404].includes(response.status)) {
+            saveDraft(null);
+            setStatus("updating");
+            router.refresh();
+          } else setStatus("retry");
           return;
         }
         const data = await response.json();
         if (request.signal.aborted) return;
         if (data.revision !== revision) {
-          setVisible(false);
+          setStatus("updating");
           router.refresh();
-        } else setVisible(true);
+        } else setStatus("ready");
       } catch {
-        if (!request.signal.aborted) setVisible(false);
+        if (!request.signal.aborted) setStatus("retry");
       } finally {
         window.clearTimeout(timeout);
       }
     };
     const offline = () => {
       controller?.abort();
-      setVisible(false);
+      setStatus("retry");
     };
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") void check();
     }, 15000);
     const onShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
-        setVisible(false);
+        setStatus("checking");
         void check();
       }
     };
@@ -77,20 +90,37 @@ export function LiveLibrary({
       window.removeEventListener("online", check);
       window.removeEventListener("offline", offline);
     };
-  }, [router, revision]);
-  return visible ? (
-    <>{children}</>
+  }, [router, revision, retry]);
+  return status === "ready" ? (
+    <AnswerDraftContext.Provider value={{ draft, saveDraft }}>
+      {children}
+    </AnswerDraftContext.Provider>
   ) : (
     <section className={styles.card} role="status">
-      <h2>Comprobando tus lecturas</h2>
-      <p>Necesitas conexión para volver a abrir tus actividades.</p>
-      <button
-        type="button"
-        className="button"
-        onClick={() => window.location.reload()}
-      >
-        Volver a comprobar
-      </button>
+      <h2>
+        {status === "retry"
+          ? "Se interrumpió la conexión"
+          : "Comprobando tus lecturas"}
+      </h2>
+      <p>
+        {status === "updating"
+          ? "Estamos actualizando las actividades disponibles."
+          : status === "retry"
+            ? "Cuando vuelva la conexión, podrás continuar aquí."
+            : "Estamos verificando tu acceso al aula."}
+      </p>
+      {status === "retry" && (
+        <button
+          type="button"
+          className="button"
+          onClick={() => {
+            setStatus("checking");
+            setRetry((attempt) => attempt + 1);
+          }}
+        >
+          Volver a comprobar
+        </button>
+      )}
     </section>
   );
 }

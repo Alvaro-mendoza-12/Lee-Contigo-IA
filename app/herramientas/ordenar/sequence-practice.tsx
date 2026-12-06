@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, CheckCircle2 } from "lucide-react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  readSequenceProgress,
+  sequenceStoryCount,
+  subscribeToSequenceProgress,
+  writeSequenceProgress,
+} from "@/lib/sequence-progress";
 import shared from "../palabras/words.module.css";
 import styles from "./sequence.module.css";
 
@@ -52,16 +58,39 @@ const stories = [
   },
 ];
 
-export function SequencePractice() {
-  const [storyIndex, setStoryIndex] = useState(0);
+type Attempt = {
+  storyIndex: number;
+  order: number[];
+  result?: "finished" | "retry";
+};
+
+export function SequencePractice({ scope }: { scope: string }) {
+  const completedCount = useSyncExternalStore(
+    subscribeToSequenceProgress,
+    () => readSequenceProgress(scope),
+    () => 0,
+  );
+  const [attempt, setAttempt] = useState<Attempt>();
+  const [saveFailed, setSaveFailed] = useState(false);
+  const alreadyFinished = completedCount === sequenceStoryCount;
+  const storyIndex =
+    attempt?.storyIndex ?? Math.min(completedCount, stories.length - 1);
   const story = stories[storyIndex];
-  const [order, setOrder] = useState(story.mixed);
-  const [result, setResult] = useState<"finished" | "retry">();
+  const order =
+    attempt?.order ??
+    (alreadyFinished ? story.events.map((_, index) => index) : story.mixed);
+  const result = attempt
+    ? attempt.result
+    : alreadyFinished
+      ? "finished"
+      : undefined;
   const [announcement, setAnnouncement] = useState("");
   const finished = result === "finished";
+  const finalStory = storyIndex === stories.length - 1;
   const heading = useRef<HTMLHeadingElement>(null);
   const nextFocus = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
+  const focusFeedback = useRef(false);
   const list = useRef<HTMLOListElement>(null);
   const moved = useRef<{ event: number; direction: "up" | "down" } | null>(
     null,
@@ -86,10 +115,11 @@ export function SequencePractice() {
       heading.current?.focus();
       nextFocus.current = false;
     }
-  }, [storyIndex]);
+  }, [attempt]);
 
   useLayoutEffect(() => {
-    if (result) feedback.current?.focus();
+    if (focusFeedback.current && result) feedback.current?.focus();
+    focusFeedback.current = false;
   }, [result]);
 
   function move(index: number, offset: -1 | 1) {
@@ -100,8 +130,7 @@ export function SequencePractice() {
     next[index] = next[to];
     next[to] = event;
     moved.current = { event, direction: offset < 0 ? "up" : "down" };
-    setResult(undefined);
-    setOrder(next);
+    setAttempt({ storyIndex, order: next });
     setAnnouncement(
       `«${story.events[event]}» ahora está en el lugar ${to + 1} de ${order.length}.`,
     );
@@ -111,16 +140,22 @@ export function SequencePractice() {
     const answer = order.every((event, index) => event === index)
       ? "finished"
       : "retry";
-    if (answer === result) feedback.current?.focus();
-    else setResult(answer);
+    if (answer === result) {
+      feedback.current?.focus();
+      return;
+    }
+    focusFeedback.current = true;
+    setAttempt({ storyIndex, order, result: answer });
+    if (answer === "finished") {
+      setSaveFailed(
+        !writeSequenceProgress(Math.max(storyIndex + 1, completedCount), scope),
+      );
+    }
   }
 
-  function nextStory() {
-    const next = storyIndex + 1;
+  function openStory(next: number) {
     nextFocus.current = true;
-    setStoryIndex(next);
-    setOrder(stories[next].mixed);
-    setResult(undefined);
+    setAttempt({ storyIndex: next, order: stories[next].mixed });
     setAnnouncement("");
   }
 
@@ -128,7 +163,7 @@ export function SequencePractice() {
     <div className={shared.layout}>
       <section className={shared.card} aria-labelledby="story-sequence-title">
         <p className={shared.step}>
-          Historia {storyIndex + 1} de {stories.length}
+          Historia {storyIndex + 1} de {sequenceStoryCount}
         </p>
         <h2 id="story-sequence-title" ref={heading} tabIndex={-1}>
           {story.title}
@@ -197,6 +232,19 @@ export function SequencePractice() {
                 <CheckCircle2 size={20} aria-hidden="true" /> ¡Así pasó!
               </strong>
               <p>{story.explanation}</p>
+              {finalStory && (
+                <p>
+                  <strong>
+                    Práctica terminada. Ordenaste las tres historias.
+                  </strong>
+                </p>
+              )}
+              {saveFailed && (
+                <p>
+                  Tu navegador no pudo guardar este avance. Puedes seguir
+                  practicando aquí.
+                </p>
+              )}
             </>
           )}
           {result === "retry" && (
@@ -212,21 +260,30 @@ export function SequencePractice() {
           </button>
         ) : (
           <div className={shared.finishActions}>
-            {storyIndex < stories.length - 1 && (
-              <button type="button" className="button" onClick={nextStory}>
+            {!finalStory && (
+              <button
+                type="button"
+                className="button"
+                onClick={() => openStory(storyIndex + 1)}
+              >
                 Siguiente historia <ArrowRight size={18} aria-hidden="true" />
               </button>
             )}
             <Link
-              className={
-                storyIndex < stories.length - 1
-                  ? "button button-outline"
-                  : "button"
-              }
+              className={finalStory ? "button" : "button button-outline"}
               href="/herramientas"
             >
               Volver a herramientas
             </Link>
+            {finalStory && (
+              <button
+                type="button"
+                className="button button-outline"
+                onClick={() => openStory(0)}
+              >
+                Practicar de nuevo
+              </button>
+            )}
           </div>
         )}
       </section>

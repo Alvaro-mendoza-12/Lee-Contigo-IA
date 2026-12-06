@@ -27,15 +27,16 @@ export const metadata = {
 export default async function LearningRoom({
   searchParams,
 }: {
-  searchParams: Promise<{ actividad?: string }>;
+  searchParams: Promise<{ actividad?: string; filtro?: string }>;
 }) {
-  const { actividad } = await searchParams;
+  const { actividad, filtro } = await searchParams;
+  const showCompleted = filtro === "terminadas";
   const response = await learnerRequest(
     "student-work",
     actividad ? { taskId: actividad } : {},
   );
   const work: ChildWork | null = response.ok ? await response.json() : null;
-  const current = work?.activity;
+  const current = showCompleted && !actividad ? undefined : work?.activity;
   const nextReading = current?.completedAt
     ? work?.tasks.find((task) => task.completedAt === null)
     : undefined;
@@ -118,10 +119,7 @@ export default async function LearningRoom({
         </section>
       ) : (
         <>
-          <LiveLibrary
-            key={work.scope + work.revision}
-            revision={work.revision}
-          >
+          <LiveLibrary key={work.scope} revision={work.revision}>
             {!!work.upcoming?.length && (
               <section
                 className={styles.card}
@@ -176,12 +174,14 @@ export default async function LearningRoom({
               </section>
             )}
             <ReaderTrail
+              key={showCompleted ? "terminadas" : "todas"}
               alias={work.alias}
               scope={work.scope}
               tasks={work.tasks}
               level={work.level}
               current={current?.id}
               goal={work.weekGoal}
+              showCompleted={showCompleted}
             />
             {current && (
               <section
@@ -195,39 +195,54 @@ export default async function LearningRoom({
                   </p>
                 )}
                 {current.completedAt && (
-                  <div role="status" className={styles.notice}>
-                    <strong>
-                      {current.understood
-                        ? "¡Lo descubriste!"
-                        : "Lectura terminada"}
-                    </strong>
-                  </div>
-                )}
-                {current.format === "book" ? (
                   <>
-                    <ClassroomBook
-                      key={current.id}
-                      title={current.title}
-                      pages={paginateClassroomBook(current.passage)}
-                      resumeKey={`${work.scope}:${current.id}`}
-                    >
-                      {!current.completedAt && (
-                        <StudentBookForm taskId={current.id} />
+                    <div role="status" className={styles.notice}>
+                      <strong>
+                        {current.understood
+                          ? "¡Lo descubriste!"
+                          : "Lectura terminada"}
+                      </strong>
+                      <p>Tu avance quedó guardado.</p>
+                      {!nextReading && (
+                        <p>Tus lecturas asignadas están al día.</p>
                       )}
-                    </ClassroomBook>
-                    {nextReading && (
+                    </div>
+                    <nav
+                      className={readerStyles.completionActions}
+                      aria-label="Después de leer"
+                    >
+                      {nextReading && (
+                        <Link
+                          className="button"
+                          href={
+                            "/aprender?" +
+                            new URLSearchParams({ actividad: nextReading.id }) +
+                            "#titulo-actividad"
+                          }
+                        >
+                          Leer «{nextReading.title}»
+                        </Link>
+                      )}
                       <Link
                         className="button button-outline"
-                        href={
-                          "/aprender?" +
-                          new URLSearchParams({ actividad: nextReading.id }) +
-                          "#titulo-actividad"
-                        }
+                        href="/aprender?filtro=terminadas#mis-actividades"
                       >
-                        Leer «{nextReading.title}»
+                        Ver mis lecturas terminadas
                       </Link>
-                    )}
+                    </nav>
                   </>
+                )}
+                {current.format === "book" ? (
+                  <ClassroomBook
+                    key={current.id}
+                    title={current.title}
+                    pages={paginateClassroomBook(current.passage)}
+                    resumeKey={`${work.scope}:${current.id}`}
+                  >
+                    {!current.completedAt && (
+                      <StudentBookForm taskId={current.id} />
+                    )}
+                  </ClassroomBook>
                 ) : (
                   <>
                     <ReadingTools
@@ -273,20 +288,6 @@ export default async function LearningRoom({
                               </Link>
                             )}
                           </aside>
-                        )}
-                        {nextReading && (
-                          <Link
-                            className="button button-outline"
-                            href={
-                              "/aprender?" +
-                              new URLSearchParams({
-                                actividad: nextReading.id,
-                              }) +
-                              "#titulo-actividad"
-                            }
-                          >
-                            Leer «{nextReading.title}»
-                          </Link>
                         )}
                       </>
                     ) : (

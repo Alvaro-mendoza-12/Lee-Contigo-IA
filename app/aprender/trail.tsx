@@ -35,6 +35,7 @@ export function ReaderTrail({
   level,
   scope,
   goal,
+  showCompleted,
 }: {
   alias: string;
   tasks: ChildTask[];
@@ -42,8 +43,11 @@ export function ReaderTrail({
   level: Stage;
   scope: string;
   goal?: { target: number; finished: number } | null;
+  showCompleted?: boolean;
 }) {
-  const [filter, setFilter] = useState<Collection>("todas");
+  const [filter, setFilter] = useState<Collection>(
+    showCompleted ? "terminadas" : "todas",
+  );
   const [offset, setOffset] = useState(0);
   const [avatar, setAvatar] = useState<Avatar>("brote");
   const avatarKey = /^[a-f0-9]{64}$/.test(scope)
@@ -214,7 +218,9 @@ export function ReaderTrail({
               crear.
             </p>
           )}
-          <h3>Mis actividades</h3>
+          <h3 id="mis-actividades" tabIndex={-1}>
+            Mis actividades
+          </h3>
           <div
             className={styles.tabs}
             role="group"

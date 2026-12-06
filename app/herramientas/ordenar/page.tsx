@@ -25,9 +25,10 @@ export default async function StoryOrderPage() {
           <div>
             <h1>Ordena la historia</h1>
             <p>Lee y descubre qué pasó primero, después y al final.</p>
+            <p>Las historias completadas se recuerdan en este navegador.</p>
           </div>
         </header>
-        <SequencePractice />
+        <SequencePractice scope={scope} />
       </div>
     </ReadingWorkspace>
   );

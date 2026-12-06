@@ -296,3 +296,9 @@
   text-decoration: underline;
   text-underline-offset: 0.16em;
 }
+.completionActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block: 1rem;
+}
