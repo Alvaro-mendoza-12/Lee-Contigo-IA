@@ -220,9 +220,12 @@ export default function Privacy() {
             libros.
           </p>
           <p>
-            Ordena la historia guarda en este navegador cuántas historias
-            completaste. Ese número permite retomar la práctica y se elimina con
-            «Borrar mi progreso». El orden de las frases se usa en memoria.
+            En las herramientas de lectura, este navegador puede guardar el
+            paso alcanzado para que retomes la práctica con el mismo perfil.
+            El guardado contiene el identificador de la práctica y un número de
+            avance. Puedes eliminarlo con «Borrar mi progreso». El texto que
+            escribas, las opciones elegidas y el orden de las frases se usan en
+            memoria mientras la página está abierta.
           </p>
           <h2>Qué se envía al solicitar una pista</h2>
           <p>
@@ -473,10 +476,11 @@ export default function Privacy() {
           </p>
           <h2>Volver a empezar</h2>
           <p>
-            Recargar la página reinicia las respuestas y los intentos. Tus
-            libros permanecen en «Mis libros» durante el periodo indicado; usa
-            sus botones de borrado para quitarlos antes. También puedes cerrar
-            la sesión de adulto desde{" "}
+            Al recargar se pierden los borradores y las respuestas de las
+            prácticas libres. El paso ya completado se puede retomar en el
+            mismo navegador. Tus libros permanecen en «Mis libros» durante el
+            periodo indicado. Usa sus botones de borrado para quitarlos antes.
+            También puedes cerrar la sesión de adulto desde{" "}
             <Link href="/cuenta">Cuenta de adulto</Link>.
           </p>
         </div>

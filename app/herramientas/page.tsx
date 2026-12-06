@@ -11,9 +11,13 @@ import {
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireReadingAccess } from "@/lib/reading-access";
 import { getConversationMoment } from "@/lib/reading";
+import { contextWords } from "@/lib/context-words";
+import { spellingContrasts } from "@/lib/spelling-contrast";
+import { stages, type Stage } from "@/lib/learning";
+import { workshopLesson } from "@/lib/literacy-workshop";
 import art from "@/public/images/portada-lectura-compartida.webp";
 import { ReadingTools } from "./reading-tools";
-import { SequenceProgressLabel } from "./ordenar/progress-label";
+import { PracticeCard } from "./practice-card";
 import styles from "./tools.module.css";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +41,12 @@ const practices = [
     title: "Palabras con pistas",
     description: "Usa lo que dice el cuento para entender una palabra.",
     icon: BookOpenText,
+    lessons: Object.entries(contextWords).map(([key, lesson]) => ({
+      id: `palabras-${key}`,
+      title: lesson.word,
+      href: `/herramientas/palabras?palabra=${key}`,
+      finish: 2,
+    })),
   },
   {
     id: "ortografia",
@@ -44,6 +54,12 @@ const practices = [
     title: "Palabras que suenan igual",
     description: "Elige la palabra que encaja en la escena.",
     icon: CaseSensitive,
+    lessons: Object.entries(spellingContrasts).map(([key, lesson]) => ({
+      id: `ortografia:${key}`,
+      title: lesson.title,
+      href: `/herramientas/ortografia?practica=${key}`,
+      finish: lesson.sentences.length,
+    })),
   },
   {
     id: "taller",
@@ -51,6 +67,17 @@ const practices = [
     title: "Taller de lectura y escritura",
     description: "Lee, dibuja una pista y escribe con tus palabras.",
     icon: PencilLine,
+    lessons: (Object.keys(stages) as Stage[]).flatMap((stage) =>
+      (["primera", "nuevo"] as const).map((variant) => {
+        const lesson = workshopLesson(stage, variant);
+        return {
+          id: `taller:${stage}:${variant}`,
+          title: lesson.title,
+          href: `/taller-lectura?etapa=${stage}&texto=${variant}`,
+          finish: lesson.questions.length + 1,
+        };
+      }),
+    ),
   },
 ];
 
@@ -86,24 +113,10 @@ export default async function ReadingToolsPage({
         >
           <h2 id="titulo-practicas">Practica con una historia</h2>
           <div className={styles.practiceLinks}>
-            {practices.map(({ id, href, title, description, icon: Icon }) => (
-              <Link
-                className={styles.workshop}
-                href={href}
-                key={id}
-                aria-labelledby={`practica-${id}`}
-                aria-describedby={`descripcion-${id}`}
-              >
-                <span className={styles.icon}>
-                  <Icon aria-hidden="true" size={22} />
-                </span>
-                <span className={styles.workshopCopy}>
-                  <strong id={`practica-${id}`}>{title}</strong>
-                  <span id={`descripcion-${id}`}>{description}</span>
-                  {id === "ordenar" && <SequenceProgressLabel scope={scope} />}
-                </span>
-                <ArrowRight aria-hidden="true" size={18} />
-              </Link>
+            {practices.map(({ icon: Icon, ...practice }) => (
+              <PracticeCard {...practice} key={practice.id} scope={scope}>
+                <Icon aria-hidden="true" size={22} />
+              </PracticeCard>
             ))}
           </div>
         </section>

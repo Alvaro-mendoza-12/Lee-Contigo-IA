@@ -76,6 +76,13 @@
   font-size: 0.9rem;
 }
 
+.practiceProgress:not(:empty) {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--forest-dark);
+  font-weight: 800;
+}
+
 .hero {
   display: grid;
   grid-template-columns: 1.6fr 1fr;

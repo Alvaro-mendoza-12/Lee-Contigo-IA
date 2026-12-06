@@ -1,8 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, Lightbulb } from "lucide-react";
+import {
+  readPracticeProgress,
+  subscribeToPracticeProgress,
+  writePracticeProgress,
+} from "@/lib/practice-progress";
 import {
   normalizeSpelling,
   type SpellingContrast,
@@ -13,24 +18,42 @@ import spellingStyles from "./spelling.module.css";
 type Feedback = "hint" | "correct" | "example";
 
 export function SpellingPractice({
+  scope,
+  progressId,
   lesson,
   next,
 }: {
+  scope: string;
+  progressId: string;
   lesson: SpellingContrast;
   next: { href: string; label: string };
 }) {
-  const [step, setStep] = useState(0);
+  const savedStep = useSyncExternalStore(
+    subscribeToPracticeProgress,
+    () =>
+      Math.min(
+        readPracticeProgress(scope, progressId),
+        lesson.sentences.length,
+      ),
+    () => 0,
+  );
+  const [activeStep, setActiveStep] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const moved = useRef(false);
+  const step = activeStep ?? savedStep;
   const sentence = lesson.sentences[step];
   const finished = feedback === "correct" || feedback === "example";
 
   useEffect(() => {
-    if (moved.current) heading.current?.focus();
+    if (moved.current) {
+      heading.current?.focus();
+      moved.current = false;
+    }
   }, [step]);
 
   useEffect(() => {
@@ -39,21 +62,42 @@ export function SpellingPractice({
 
   function move(next: number) {
     moved.current = true;
-    setStep(next);
+    setActiveStep(next);
     setDraft("");
     setFeedback(null);
   }
 
+  function changeDraft(text: string) {
+    setActiveStep(step);
+    setDraft(text);
+  }
+
+  function checkSentence() {
+    const word = normalizeSpelling(draft);
+    if (!word || !sentence) return;
+    if (word !== sentence.answer && feedback !== "hint") {
+      setDraft("");
+      setFeedback("hint");
+      return;
+    }
+    setFeedback(word === sentence.answer ? "correct" : "example");
+    if (savedStep < step + 1)
+      setSaveFailed(!writePracticeProgress(scope, progressId, step + 1));
+  }
+
   if (!sentence) {
     return (
-      <section className={styles.card} aria-labelledby="ortografia-frase">
+      <section className={styles.card} aria-labelledby="ortografia-escritura">
         <h2 id="ortografia-frase" tabIndex={-1} ref={heading}>
-          Ahora una frase tuya
+          Práctica terminada
         </h2>
+        <p>Terminaste «{lesson.title}».</p>
         <p>{lesson.remember}</p>
+        <h3 id="ortografia-escritura">Ahora una frase tuya</h3>
         <p>{lesson.write} Puedes hacerlo en tu cuaderno.</p>
         <details>
           <summary>Escribir aquí</summary>
+          <p>Al salir o recargar se borra lo que escribas aquí.</p>
           <div className={spellingStyles.options}>
             <label className={spellingStyles.field}>
               Mi texto
@@ -62,12 +106,15 @@ export function SpellingPractice({
                 maxLength={240}
                 spellCheck={false}
                 value={draft}
-                onChange={(event) => setDraft(event.target.value)}
+                onChange={(event) => changeDraft(event.target.value)}
               />
             </label>
           </div>
         </details>
         <p>Relee tu texto. ¿Las palabras dicen lo que querías contar?</p>
+        {saveFailed && (
+          <p role="status">Este navegador no pudo guardar tu avance.</p>
+        )}
         <div className={styles.finishActions}>
           <Link className="button" href={next.href}>
             {next.label} <ArrowRight size={18} aria-hidden="true" />
@@ -104,14 +151,7 @@ export function SpellingPractice({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            const word = normalizeSpelling(draft);
-            if (!word) return;
-            if (word === sentence.answer) setFeedback("correct");
-            else if (feedback === "hint") setFeedback("example");
-            else {
-              setDraft("");
-              setFeedback("hint");
-            }
+            checkSentence();
           }}
         >
           <p className={spellingStyles.sentence} id="ortografia-contexto">
@@ -137,7 +177,7 @@ export function SpellingPractice({
                   key={word}
                   type="button"
                   aria-pressed={normalizeSpelling(draft) === word}
-                  onClick={() => setDraft(word)}
+                  onClick={() => changeDraft(word)}
                 >
                   {word}
                 </button>
@@ -157,7 +197,7 @@ export function SpellingPractice({
               enterKeyHint="done"
               aria-describedby="ortografia-contexto"
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => changeDraft(event.target.value)}
             />
           </label>
           <button type="submit" className="button" disabled={!draft.trim()}>
@@ -191,6 +231,7 @@ export function SpellingPractice({
               {sentence.after}
             </p>
             <p>{sentence.explain}</p>
+            {saveFailed && <p>Este navegador no pudo guardar tu avance.</p>}
           </>
         ) : null}
       </div>

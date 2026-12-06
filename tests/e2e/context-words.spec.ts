@@ -39,9 +39,22 @@ test("relee una pista y distingue dos sentidos de la misma palabra", async ({
   await expect(
     page.getByRole("heading", { name: "Pruébala en otra frase" }),
   ).toBeFocused();
-  await expect(page.getByText("«Me dio la impresión de que la sala estaba vacía»."))
-    .toBeVisible();
-  await expect(page.getByText("Lee lo que pasó", { exact: true })).toHaveCount(0);
+  await expect(
+    page.getByText("«Me dio la impresión de que la sala estaba vacía»."),
+  ).toBeVisible();
+  await expect(page.getByText("Lee lo que pasó", { exact: true })).toHaveCount(
+    0,
+  );
+  await page
+    .getByRole("radio", { name: "Una idea que me hice al mirar." })
+    .check();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Pruébala en otra frase" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Una idea que me hice al mirar." }),
+  ).not.toBeChecked();
   await page.getByRole("radio", { name: "Una marca de tinta." }).check();
   await check.click();
   await page.getByRole("radio", { name: "Una hoja sobre la mesa." }).check();
@@ -54,12 +67,22 @@ test("relee una pista y distingue dos sentidos de la misma palabra", async ({
   await expect(
     page.getByRole("heading", { name: "Una palabra para recordar" }),
   ).toBeFocused();
-  await expect(page.getByRole("link", { name: "Practicar «relieve»" }))
-    .toHaveAttribute("href", "/herramientas/palabras?palabra=papel-con-tiza");
+  await expect(
+    page.getByRole("link", { name: "Practicar «relieve»" }),
+  ).toHaveAttribute("href", "/herramientas/palabras?palabra=papel-con-tiza");
+  await page.reload();
+  await expect(
+    page.getByText("Práctica terminada", { exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Practicar otra vez" }).click();
   await expect(
     page.getByRole("heading", { name: "Encuentra la pista" }),
   ).toBeFocused();
+  await page.reload();
+  await expect(
+    page.getByText("Práctica terminada", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Practicar otra vez" }).click();
   await page.setViewportSize({ width: 320, height: 720 });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),

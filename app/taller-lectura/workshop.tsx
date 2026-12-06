@@ -1,10 +1,20 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import {
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { ArrowRight, Lightbulb, PencilLine } from "lucide-react";
 import type { WorkshopLesson } from "@/lib/literacy-workshop";
-import type { WorkshopAssignment } from "@/lib/learning";
+import {
+  readPracticeProgress,
+  subscribeToPracticeProgress,
+  writePracticeProgress,
+} from "@/lib/practice-progress";
 import { finishWorkshop } from "./actions";
 import { ProblemBoard, ProblemCheck } from "./problem-tools";
 import styles from "./workshop.module.css";
@@ -13,23 +23,35 @@ type NextPractice = { href: string; label: string };
 
 export function Workshop({
   lesson,
-  assignment,
+  assignmentId,
+  progress,
   next,
 }: {
   lesson: WorkshopLesson;
-  assignment?: WorkshopAssignment;
+  assignmentId?: string;
+  progress?: { scope: string; id: string };
   next: NextPractice;
 }) {
-  const [step, setStep] = useState(0);
+  const finalStep = lesson.questions.length + 1;
+  const saved = useSyncExternalStore(
+    subscribeToPracticeProgress,
+    () => (progress ? readPracticeProgress(progress.scope, progress.id) : 0),
+    () => 0,
+  );
+  const [activeStep, setActiveStep] = useState<number>();
+  const step = activeStep ?? Math.min(saved, finalStep);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [choice, setChoice] = useState<number | null>(null);
   const [missed, setMissed] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<"right" | "model" | null>(null);
   const nextHeading = useRef<HTMLHeadingElement>(null);
+  const focusStep = useRef(false);
   const feedback = useRef<HTMLDivElement>(null);
   const question = lesson.questions[step];
 
   useEffect(() => {
-    if (step > 0) nextHeading.current?.focus();
+    if (focusStep.current) nextHeading.current?.focus();
+    focusStep.current = false;
   }, [step]);
   useEffect(() => {
     if (missed !== null || outcome) feedback.current?.focus();
@@ -45,11 +67,17 @@ export function Workshop({
     }
   }
 
-  function advance() {
+  function moveTo(nextStep: number) {
     setChoice(null);
     setMissed(null);
     setOutcome(null);
-    setStep(step + 1);
+    focusStep.current = true;
+    setActiveStep(nextStep);
+    if (progress && nextStep > saved) {
+      setSaveFailed(
+        !writePracticeProgress(progress.scope, progress.id, nextStep),
+      );
+    }
   }
 
   return (
@@ -64,13 +92,38 @@ export function Workshop({
         </a>
       </article>
       <section className={styles.activity} aria-labelledby="actividad-taller">
-        <p className={styles.step}>
-          Actividad {step + 1} de {lesson.questions.length + 1}
-        </p>
+        {step < finalStep && (
+          <p className={styles.step}>
+            Actividad {step + 1} de {finalStep}
+          </p>
+        )}
         <h2 id="actividad-taller" ref={nextHeading} tabIndex={-1}>
-          {question ? question.skill : "Escribe y revisa"}
+          {step === finalStep
+            ? "Práctica terminada"
+            : (question?.skill ?? "Escribe y revisa")}
         </h2>
-        {question ? (
+        {saveFailed && (
+          <p className={styles.note}>
+            Tu navegador no pudo guardar el paso. Puedes seguir aquí.
+          </p>
+        )}
+        {step === finalStep ? (
+          <>
+            <p>Leíste, buscaste pistas y revisaste tu idea.</p>
+            <div className={styles.actions}>
+              <Link className="button" href={next.href}>
+                {next.label} <ArrowRight aria-hidden="true" size={18} />
+              </Link>
+              <button
+                type="button"
+                className={styles.textLink}
+                onClick={() => moveTo(0)}
+              >
+                Repetir este texto
+              </button>
+            </div>
+          </>
+        ) : question ? (
           <>
             <fieldset
               id="opciones-taller"
@@ -86,7 +139,10 @@ export function Workshop({
                     name="opcion-taller"
                     checked={choice === index}
                     disabled={missed === index}
-                    onChange={() => setChoice(index)}
+                    onChange={() => {
+                      setActiveStep(step);
+                      setChoice(index);
+                    }}
                   />
                   {option}
                 </label>
@@ -96,7 +152,7 @@ export function Workshop({
               <details className={styles.example}>
                 <summary>Dibujar los datos</summary>
                 {question.problemModel ? (
-                  <ProblemBoard model={question.problemModel} />
+                  <ProblemBoard key={step} model={question.problemModel} />
                 ) : (
                   <p>{question.representation}</p>
                 )}
@@ -138,7 +194,11 @@ export function Workshop({
                 {question.problemModel && (
                   <ProblemCheck model={question.problemModel} />
                 )}
-                <button type="button" className="button" onClick={advance}>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => moveTo(step + 1)}
+                >
                   {step + 1 === lesson.questions.length
                     ? "Ir a escribir"
                     : "Siguiente actividad"}
@@ -162,8 +222,8 @@ export function Workshop({
         ) : (
           <WorkshopWriting
             writing={lesson.writing}
-            assignment={assignment}
-            next={next}
+            assignmentId={assignmentId}
+            onFinish={() => moveTo(finalStep)}
           />
         )}
       </section>
@@ -172,16 +232,16 @@ export function Workshop({
 }
 
 const writingSteps = ["Piensa", "Escribe", "Revisa"] as const;
-type WritingStep = (typeof writingSteps)[number] | "Terminada";
+type WritingStep = (typeof writingSteps)[number];
 
 function WorkshopWriting({
   writing,
-  assignment,
-  next,
+  assignmentId,
+  onFinish,
 }: {
   writing: WorkshopLesson["writing"];
-  assignment?: WorkshopAssignment;
-  next: NextPractice;
+  assignmentId?: string;
+  onFinish: () => void;
 }) {
   const [phase, setPhase] = useState<WritingStep>("Piensa");
   const [draft, setDraft] = useState("");
@@ -196,19 +256,6 @@ function WorkshopWriting({
     hasMoved.current = true;
     setPhase(next);
   }
-
-  if (phase === "Terminada")
-    return (
-      <div className={styles.writingPanel}>
-        <h3 ref={heading} tabIndex={-1}>
-          Práctica terminada
-        </h3>
-        <p>Leíste, buscaste pistas y revisaste tu idea.</p>
-        <Link className="button" href={next.href}>
-          {next.label} <ArrowRight aria-hidden="true" size={18} />
-        </Link>
-      </div>
-    );
 
   return (
     <>
@@ -265,8 +312,8 @@ function WorkshopWriting({
               />
             </label>
             <p id="ayuda-borrador" className={styles.note}>
-              Puedes escribir en tu cuaderno o aquí. Lo que escribas aquí se
-              borra cuando sales o recargas.
+              Puedes escribir en tu cuaderno o aquí. El borrador se borra al
+              salir, recargar o terminar.
             </p>
             <div className={styles.actions}>
               <button
@@ -289,7 +336,12 @@ function WorkshopWriting({
         {phase === "Revisa" && (
           <>
             {draft.trim() ? (
-              <blockquote className={styles.draftPreview}>{draft}</blockquote>
+              <>
+                <blockquote className={styles.draftPreview}>{draft}</blockquote>
+                <p className={styles.note}>
+                  Si quieres conservarlo, copia tu borrador antes de terminar.
+                </p>
+              </>
             ) : (
               <p>Si escribiste en el cuaderno, léelo y revisa estas ideas.</p>
             )}
@@ -307,12 +359,8 @@ function WorkshopWriting({
               <p>{writing.example}</p>
             </details>
             <div className={styles.actions}>
-              {!assignment && (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => goToPhase("Terminada")}
-                >
+              {!assignmentId && (
+                <button type="button" className="button" onClick={onFinish}>
                   Terminar práctica
                 </button>
               )}
@@ -324,7 +372,7 @@ function WorkshopWriting({
                 Volver al borrador
               </button>
             </div>
-            {assignment && <WorkshopFinish assignment={assignment} />}
+            {assignmentId && <WorkshopFinish assignmentId={assignmentId} />}
           </>
         )}
       </div>
@@ -332,21 +380,11 @@ function WorkshopWriting({
   );
 }
 
-function WorkshopFinish({ assignment }: { assignment: WorkshopAssignment }) {
+function WorkshopFinish({ assignmentId }: { assignmentId: string }) {
   const [error, submit, pending] = useActionState(
-    finishWorkshop.bind(null, assignment.id),
+    finishWorkshop.bind(null, assignmentId),
     "",
   );
-  if (assignment.completedAt !== null) {
-    return (
-      <div className={styles.feedback}>
-        <p role="status">
-          Práctica terminada. Tu acompañante ya puede ver tu avance.
-        </p>
-        <Link href="/aprender">Volver a mis lecturas</Link>
-      </div>
-    );
-  }
   return (
     <form action={submit} className={styles.actions}>
       <button type="submit" className="button" disabled={pending}>

@@ -29,6 +29,10 @@ test("relee una pista, distingue palabras, resuelve y escribe un borrador privad
   await expect(
     page.getByRole("heading", { name: "Distinguir palabras" }),
   ).toBeFocused();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Distinguir palabras" }),
+  ).toBeVisible();
   await page.getByRole("radio", { name: "tubo", exact: true }).check();
   await check.click();
   await expect(page.getByRole("status")).toContainText(
@@ -151,10 +155,20 @@ test("relee una pista, distingue palabras, resuelve y escribe un borrador privad
     ),
   ).toBe(false);
   await expect(
-    page.getByRole("heading", { name: "Explicar una causa" }),
+    page.getByRole("heading", { name: "Prepara tu idea" }),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Empezar a escribir" }).click();
+  await expect(page.getByRole("textbox", { name: "Mi borrador" })).toHaveValue(
+    "",
+  );
+  await page.getByRole("button", { name: "Revisar mi texto" }).click();
+  await page.getByRole("button", { name: "Terminar práctica" }).click();
+  const complete = page.getByRole("heading", { name: "Práctica terminada" });
+  await expect(complete).toBeFocused();
+  await page.reload();
+  await expect(complete).toBeVisible();
+  await page.getByRole("link", { name: "Leer el siguiente texto" }).click();
   const other = page.getByRole("link", { name: "Prueba con otro texto" });
-  await other.click();
   await expect(other).toHaveAttribute("aria-current", "page");
   await expect(
     page.getByRole("heading", { name: "Los carteles de la feria" }),

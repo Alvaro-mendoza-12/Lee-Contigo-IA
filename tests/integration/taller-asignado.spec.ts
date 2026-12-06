@@ -98,6 +98,22 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
     await expect(
       child.getByRole("region", { name: "Qué observar al acompañar" }),
     ).toHaveCount(0);
+    await expect(
+      child.getByText(/Si sales antes, volverás a la primera actividad/),
+    ).toBeVisible();
+    const firstQuestion = lesson.questions[0];
+    await child
+      .getByRole("radio", {
+        name: firstQuestion.choices[firstQuestion.correct],
+        exact: true,
+      })
+      .check();
+    await child.getByRole("button", { name: "Comprobar mi respuesta" }).click();
+    await child.getByRole("button", { name: "Siguiente actividad" }).click();
+    await child.reload();
+    await expect(
+      child.getByText(`Actividad 1 de ${lesson.questions.length + 1}`),
+    ).toBeVisible();
     await answerWorkshop(child, lesson);
     await expect(
       child.getByText(lesson.writing.plan, { exact: true }),
@@ -160,14 +176,32 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
     await child.getByRole("button", { name: "Siguiente frase" }).click();
     await child.getByRole("button", { name: "tuvo", exact: true }).click();
     await child.getByRole("button", { name: "Comprobar" }).click();
-    await child.getByRole("button", { name: "Escribir mi propia frase" }).click();
-    await child.getByRole("region", { name: "Ahora una frase tuya" })
-      .getByRole("link", { name: "Volver a mi taller" }).click();
+    await child
+      .getByRole("button", { name: "Escribir mi propia frase" })
+      .click();
+    await child
+      .getByRole("region", { name: "Ahora una frase tuya" })
+      .getByRole("link", { name: "Volver a mi taller" })
+      .click();
     await expect(child).toHaveURL(finishedURL);
     await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
+    const completed = child.getByRole("link", {
+      name: /Terminada · Ver resultado/,
+    });
+    await completed.click();
     await expect(
-      child.getByRole("link", { name: /Terminada · Volver a practicar/ }),
+      child.getByRole("heading", { name: "Práctica terminada" }),
     ).toBeVisible();
+    await child.getByRole("link", { name: "Volver a practicar" }).click();
+    await expect(
+      child.getByText(/Tu avance anterior sigue guardado/),
+    ).toBeVisible();
+    await expect(
+      child.getByText(`Actividad 1 de ${lesson.questions.length + 1}`),
+    ).toBeVisible();
+    await child.getByRole("link", { name: "Resultado de mi práctica" }).click();
+    await expect(child).toHaveURL(finishedURL);
+    await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
     await page.reload();
     await expect(
       assignments.getByText("Marcada como terminada", { exact: true }),

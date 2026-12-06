@@ -1,24 +1,46 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Link from "next/link";
 import { ArrowRight, Lightbulb } from "lucide-react";
 import type { ContextWordLesson } from "@/lib/context-words";
+import {
+  readPracticeProgress,
+  subscribeToPracticeProgress,
+  writePracticeProgress,
+} from "@/lib/practice-progress";
 import styles from "./words.module.css";
 
 export function WordPractice({
+  scope,
+  practiceId,
   lesson,
   passage,
   next,
 }: {
+  scope: string;
+  practiceId: string;
   lesson: ContextWordLesson;
   passage: string;
   next: { href: string; label: string };
 }) {
-  const [step, setStep] = useState(0);
+  const savedStep = useSyncExternalStore(
+    subscribeToPracticeProgress,
+    () => Math.min(2, readPracticeProgress(scope, practiceId)),
+    () => 0,
+  );
+  const [activeStep, setActiveStep] = useState<number>();
+  const step = activeStep ?? savedStep;
   const [choice, setChoice] = useState<number | null>(null);
   const [missed, setMissed] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<"correct" | "example" | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const question = step === 0 ? lesson.meaning : lesson.transfer;
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -35,12 +57,19 @@ export function WordPractice({
 
   function check() {
     if (choice === null || outcome) return;
-    if (choice === question.correct) setOutcome("correct");
-    else if (missed !== null) setOutcome("example");
-    else {
+    if (choice !== question.correct && missed === null) {
       setMissed(choice);
       setChoice(null);
+      return;
     }
+
+    setActiveStep(step);
+    setOutcome(choice === question.correct ? "correct" : "example");
+    const milestone = Math.max(
+      readPracticeProgress(scope, practiceId),
+      step + 1,
+    );
+    setSaveFailed(!writePracticeProgress(scope, practiceId, milestone));
   }
 
   function move(next: number) {
@@ -48,7 +77,7 @@ export function WordPractice({
     setChoice(null);
     setMissed(null);
     setOutcome(null);
-    setStep(next);
+    setActiveStep(next);
   }
 
   if (step === 2) {
@@ -57,11 +86,13 @@ export function WordPractice({
         <h2 tabIndex={-1} ref={heading} id="palabra-practica">
           Una palabra para recordar
         </h2>
+        <p className={styles.step}>Práctica terminada</p>
         <p>{lesson.transfer.explanation}</p>
         <p>
           Cuando otra palabra te detenga, relee la frase y la que viene antes o
           después. Si aún queda duda, pregunta qué significa.
         </p>
+        {saveFailed && <p>El navegador no pudo guardar este avance.</p>}
         <div className={styles.finishActions}>
           <Link className="button" href={next.href}>
             {next.label} <ArrowRight size={18} aria-hidden="true" />
@@ -89,8 +120,8 @@ export function WordPractice({
           <details>
             <summary>¿Cómo busco una pista?</summary>
             <p>
-              Encuentra «{lesson.word}». Lee su frase y las de al lado. Busca una
-              acción o un detalle que te ayude a entenderla.
+              Encuentra «{lesson.word}». Lee su frase y las de al lado. Busca
+              una acción o un detalle que te ayude a entenderla.
             </p>
           </details>
           <a className={styles.back} href="#palabra-practica">
@@ -121,7 +152,10 @@ export function WordPractice({
                 name={fieldName}
                 checked={choice === index}
                 disabled={missed === index}
-                onChange={() => setChoice(index)}
+                onChange={() => {
+                  setActiveStep(step);
+                  setChoice(index);
+                }}
               />
               {option}
             </label>
@@ -156,6 +190,7 @@ export function WordPractice({
               <p>{question.hint}</p>
             </>
           ) : null}
+          {saveFailed && <p>El navegador no pudo guardar este avance.</p>}
         </div>
         {outcome ? (
           <button

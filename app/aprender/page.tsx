@@ -165,7 +165,7 @@ export default async function LearningRoom({
                           <span>
                             {completedAt === null
                               ? "Abrir práctica"
-                              : "Terminada · Volver a practicar"}
+                              : "Terminada · Ver resultado"}
                           </span>
                         </Link>
                       </li>

@@ -1,6 +1,44 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
+test("Herramientas vuelve a la práctica con avance y Ajustes lo puede borrar", async ({
+  page,
+}) => {
+  await page.goto("/herramientas/palabras?palabra=surco-huerto");
+  await page
+    .getByRole("radio", { name: "La abertura es larga y estrecha." })
+    .check();
+  await page.getByRole("button", { name: "Comprobar mi respuesta" }).click();
+  await expect(page.getByRole("status")).toContainText("La segunda oración");
+
+  await page.goto("/herramientas");
+  const card = page.getByRole("link", {
+    name: "Palabras con pistas",
+    exact: true,
+  });
+  await expect(card).toContainText("Retomar «surco»");
+  await expect(card).toHaveAttribute(
+    "href",
+    "/herramientas/palabras?palabra=surco-huerto",
+  );
+  await card.click();
+  await expect(
+    page.getByRole("heading", { name: "Pruébala en otra frase" }),
+  ).toBeVisible();
+
+  await page.goto("/leer/puente-de-ardillas?nivel=paso");
+  await page.getByRole("button", { name: "Ajustes", exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Ajustes de lectura" });
+  await settings.getByRole("button", { name: "Borrar mi progreso" }).click();
+  await settings.getByRole("button", { name: "Sí, borrar" }).click();
+  await page.goto("/herramientas");
+  await expect(card).toHaveAttribute("href", "/herramientas/palabras");
+  await page.goto("/herramientas/palabras?palabra=surco-huerto");
+  await expect(
+    page.getByRole("heading", { name: "Encuentra la pista" }),
+  ).toBeVisible();
+});
+
 test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la misma página", async ({
   page,
 }) => {

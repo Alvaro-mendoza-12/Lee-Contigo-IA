@@ -40,6 +40,7 @@ export default async function ContextWordsPage({
     kind === "student" &&
     typeof desde === "string" &&
     /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(desde);
+  const practiceId = `palabras-${key}${fromAssignment ? `-${desde}` : ""}`;
   const returnUrl = fromAssignment
     ? "/aprender?" +
       new URLSearchParams({ actividad: desde }) +
@@ -84,7 +85,9 @@ export default async function ContextWordsPage({
           </nav>
         )}
         <WordPractice
-          key={key}
+          key={practiceId}
+          scope={scope}
+          practiceId={practiceId}
           lesson={lesson}
           passage={text.passage}
           next={

@@ -51,6 +51,9 @@ export default async function SpellingPage({
   const nextExample = fromWorkshop
     ? undefined
     : examples[examples.indexOf(key) + 1];
+  const progressId = fromWorkshop
+    ? `ortografia:${key}:${taller}`
+    : `ortografia:${key}`;
 
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
@@ -63,9 +66,8 @@ export default async function SpellingPage({
           <PencilLine size={27} aria-hidden="true" />
           <div>
             <h1>Palabras que suenan igual</h1>
-            <p>
-              Lee la escena y elige la palabra que completa la frase.
-            </p>
+            <p>Lee la escena y elige la palabra que completa la frase.</p>
+            <p>Este navegador recuerda las frases que ya practicaste.</p>
           </div>
         </header>
         {!fromWorkshop && (
@@ -82,7 +84,9 @@ export default async function SpellingPage({
           </nav>
         )}
         <SpellingPractice
-          key={key}
+          key={`${scope}:${progressId}`}
+          scope={scope}
+          progressId={progressId}
           lesson={lesson}
           next={
             nextExample

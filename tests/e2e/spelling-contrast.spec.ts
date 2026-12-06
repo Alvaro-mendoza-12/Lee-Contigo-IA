@@ -11,11 +11,18 @@ test("practica el significado, recibe pistas y escribe una frase propia", async 
   ).toBeVisible();
   await expect(page.getByText(/Vera acaba de llegar a la playa/)).toBeVisible();
   await page.getByRole("button", { name: "hola", exact: true }).click();
-  await expect(page.getByRole("button", { name: "hola", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "hola", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Comprobar" }).click();
-  await expect(page.getByText("Al ver a Luis, Vera le dijo «hola»."))
-    .toBeVisible();
+  await expect(
+    page.getByText("Al ver a Luis, Vera le dijo «hola»."),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("En la playa · Frase 2 de 2")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Tu respuesta" })).toHaveValue(
+    "",
+  );
   await page.getByRole("link", { name: "Leer con fluidez" }).click();
   await expect(
     page.getByText("Agua para las plantas · Frase 1 de 2"),
@@ -44,8 +51,9 @@ test("practica el significado, recibe pistas y escribe una frase propia", async 
   await expect(field).toHaveValue("");
   await page.getByRole("button", { name: "tubo", exact: true }).click();
   await expect(field).toHaveValue("tubo");
-  await expect(page.getByRole("button", { name: "tubo", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("button", { name: "tubo", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await check.click();
   await expect(feedback).toContainText(
     "El agua pasó por un tubo hacia las macetas.",
@@ -62,6 +70,13 @@ test("practica el significado, recibe pistas y escribe una frase propia", async 
   await check.click();
   await expect(feedback).toContainText("Mara tuvo que cerrar la llave");
   await page.getByRole("button", { name: "Escribir mi propia frase" }).click();
+  const completed = page.getByRole("heading", { name: "Práctica terminada" });
+  await expect(completed).toBeFocused();
+  await expect(
+    page.getByRole("link", {
+      name: "Siguiente escena · Decisiones en el patio",
+    }),
+  ).toBeVisible();
   await page.getByText("Escribir aquí", { exact: true }).click();
   const draft = "Mara tuvo que ayudar a la abuela.";
   const writing = page.getByRole("textbox", { name: "Mi texto" });
@@ -75,8 +90,15 @@ test("practica el significado, recibe pistas y escribe una frase propia", async 
     ),
   ).toBe(false);
   await page.reload();
-  await expect(writing).toHaveCount(0);
+  await expect(completed).toBeVisible();
+  await expect(field).toHaveCount(0);
+  await page.getByText("Escribir aquí", { exact: true }).click();
+  await expect(writing).toHaveValue("");
+  await page.getByRole("button", { name: "Practicar otra vez" }).click();
   await expect(field).toHaveValue("");
+  await expect(
+    page.getByText("Agua para las plantas · Frase 1 de 2"),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Interpretar textos" }).click();
   await page.getByRole("link", { name: "Buscar refugio" }).click();
   await expect(page.getByText("Buscar refugio · Frase 1 de 2")).toBeVisible();

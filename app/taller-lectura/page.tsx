@@ -63,11 +63,19 @@ export default async function WorkshopPage({
     }
     assignment = (await response.json()) as WorkshopAssignment;
   }
-  if (
-    resultado === "guardado" &&
-    assignment &&
-    assignment.completedAt !== null
-  ) {
+  const stage =
+    assignment?.stage ??
+    (etapa && Object.hasOwn(stages, etapa) ? (etapa as Stage) : "inicial");
+  const variant =
+    (assignment?.variant ?? texto) === "nuevo" ? "nuevo" : "primera";
+  const newText = variant === "nuevo";
+  const lesson = workshopLesson(stage, variant);
+  const completed = assignment && assignment.completedAt !== null;
+  const savedUrl = assignment
+    ? "/taller-lectura?" +
+      new URLSearchParams({ tarea: assignment.id, resultado: "guardado" })
+    : "/taller-lectura";
+  if (assignment && completed && resultado !== "repetir") {
     return (
       <ReadingWorkspace scope={scope} kind={kind}>
         <div className={styles.page}>
@@ -75,6 +83,9 @@ export default async function WorkshopPage({
             <BookOpen aria-hidden="true" />
             <div>
               <h1 id="practica-terminada">Práctica terminada</h1>
+              <p>
+                <strong>{lesson.title}</strong>
+              </p>
               <p>Tu acompañante ya puede ver tu avance.</p>
               <div className={styles.actions}>
                 {assignment.stage === "fluidez" && (
@@ -91,6 +102,18 @@ export default async function WorkshopPage({
                     Practicar «tubo» y «tuvo»
                   </Link>
                 )}
+                <Link
+                  className={styles.textLink}
+                  href={
+                    "/taller-lectura?" +
+                    new URLSearchParams({
+                      tarea: assignment.id,
+                      resultado: "repetir",
+                    })
+                  }
+                >
+                  Volver a practicar
+                </Link>
                 <Link className={styles.textLink} href="/aprender">
                   Volver a mis lecturas
                 </Link>
@@ -101,11 +124,6 @@ export default async function WorkshopPage({
       </ReadingWorkspace>
     );
   }
-  const stage =
-    assignment?.stage ??
-    (etapa && Object.hasOwn(stages, etapa) ? (etapa as Stage) : "inicial");
-  const newText = (assignment?.variant ?? texto) === "nuevo";
-  const lesson = workshopLesson(stage, newText ? "nuevo" : "primera");
   const weeklyContext =
     kind === "adult" && espacio && perfil ? { espacio, perfil } : null;
   const weeklyUrl = weeklyContext
@@ -115,12 +133,16 @@ export default async function WorkshopPage({
     "/taller-lectura?" +
     new URLSearchParams({ etapa: key, texto: variant, ...weeklyContext });
   const returnHref = assignment
-    ? "/aprender"
+    ? completed
+      ? savedUrl
+      : "/aprender"
     : weeklyContext
       ? weeklyUrl
       : "/herramientas";
   const returnLabel = assignment
-    ? "Mis lecturas"
+    ? completed
+      ? "Resultado de mi práctica"
+      : "Mis lecturas"
     : weeklyContext
       ? "Plan semanal"
       : "Herramientas de lectura";
@@ -128,14 +150,20 @@ export default async function WorkshopPage({
     <ReadingWorkspace scope={scope} kind={kind}>
       <div className={styles.page}>
         <Link className={styles.back} href={returnHref}>
-          <ArrowLeft aria-hidden="true" size={18} />{" "}
-          {returnLabel}
+          <ArrowLeft aria-hidden="true" size={18} /> {returnLabel}
         </Link>
         <header className={styles.hero}>
           <BookOpen aria-hidden="true" />
           <div>
             <h1>Taller de lectura y escritura</h1>
             <p>Lee un texto, prueba tus ideas y escribe con tus palabras.</p>
+            <p>
+              {completed
+                ? "Estás repasando una práctica que ya terminaste. Tu avance anterior sigue guardado."
+                : assignment
+                  ? "Trabaja en esta página hasta terminar para guardar tu avance. Si sales antes, volverás a la primera actividad."
+                  : "Al volver en este navegador, puedes continuar desde la siguiente actividad que te falta."}
+            </p>
           </div>
         </header>
         {!assignment && (
@@ -144,7 +172,7 @@ export default async function WorkshopPage({
               {(Object.keys(stages) as Stage[]).map((key) => (
                 <Link
                   key={key}
-                  href={workshopUrl(key, newText ? "nuevo" : "primera")}
+                  href={workshopUrl(key, variant)}
                   aria-current={stage === key ? "page" : undefined}
                 >
                   {stages[key].name}
@@ -168,18 +196,26 @@ export default async function WorkshopPage({
           </>
         )}
         <Workshop
-          key={assignment?.id ?? lesson.title}
+          key={`${scope}:${assignment?.id ?? lesson.title}`}
           lesson={lesson}
-          assignment={assignment}
+          assignmentId={completed ? undefined : assignment?.id}
+          progress={
+            assignment ? undefined : { scope, id: `taller:${stage}:${variant}` }
+          }
           next={
-            newText
-              ? {
-                  href: returnHref,
-                  label: weeklyContext
-                    ? "Volver al plan semanal"
-                    : "Volver a herramientas",
-                }
-              : { href: workshopUrl(stage, "nuevo"), label: "Leer el siguiente texto" }
+            completed
+              ? { href: savedUrl, label: "Volver a mi resultado" }
+              : newText
+                ? {
+                    href: returnHref,
+                    label: weeklyContext
+                      ? "Volver al plan semanal"
+                      : "Volver a herramientas",
+                  }
+                : {
+                    href: workshopUrl(stage, "nuevo"),
+                    label: "Leer el siguiente texto",
+                  }
           }
         />
         {kind === "adult" && (
