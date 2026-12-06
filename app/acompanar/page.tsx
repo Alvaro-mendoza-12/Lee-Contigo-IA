@@ -280,7 +280,9 @@ export default async function Guide({
                         <li key={i}>
                           <strong>{task.title}</strong>
                           <span>
-                            {task.understood
+                            {task.format === "book"
+                              ? "Libro terminado"
+                              : task.understood
                               ? task.attempts === 1
                                 ? "Al primer intento"
                                 : "Con pista"

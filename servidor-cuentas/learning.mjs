@@ -1,4 +1,9 @@
 import { reserveAssignments, workspaceUsage } from "./plan-usage.mjs";
+import {
+  classroomBookMaxCharacters,
+  classroomBookMaxPages,
+  paginateClassroomBook,
+} from "./classroom-book.mjs";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError } from "./store.mjs";
 import {
@@ -64,6 +69,14 @@ export function migrateLearningLibrary(db) {
   initializeWeeklyReading(db);
 }
 
+export function initializeClassroomBooks(db) {
+  const columns = db.prepare("PRAGMA table_info(learning_materials)").all();
+  if (!columns.some(({ name }) => name === "format"))
+    db.exec(
+      "ALTER TABLE learning_materials ADD COLUMN format TEXT CHECK(format IS NULL OR format='book')",
+    );
+}
+
 export function initializeLearning(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS learning_groups (
@@ -91,6 +104,7 @@ export function initializeLearning(db) {
     CREATE INDEX IF NOT EXISTS learn_materials_workspace ON learning_materials(workspace_id);
   `);
   migrateLearningLibrary(db);
+  initializeClassroomBooks(db);
   initializeProfilePrivacy(db);
   initializeParentConsent(db);
   initializeSchoolConsent(db);
@@ -122,6 +136,44 @@ function level(value) {
     fail(400, "invalid_level");
   return value;
 }
+function materialFields(input) {
+  const title = text(input.title, 100);
+  const format = input.format;
+  if (format !== undefined && format !== "book") fail(400, "invalid_input");
+  if (format === "book") {
+    const passage = text(input.passage, classroomBookMaxCharacters, 12);
+    if (paginateClassroomBook(passage).length > classroomBookMaxPages)
+      fail(400, "book_too_long");
+    // The legacy table keeps these columns NOT NULL even without a question.
+    return [title, passage, "", "[]", 0, "", level(input.level)];
+  }
+
+  const choices = Array.isArray(input.choices)
+    ? input.choices.map((item) => text(item, 160))
+    : [];
+  if (
+    choices.length !== 3 ||
+    new Set(choices.map((item) => item.toLowerCase())).size !== 3 ||
+    !Number.isInteger(input.correct) ||
+    input.correct < 0 ||
+    input.correct > 2
+  )
+    fail(400, "invalid_input");
+  return [
+    title,
+    text(input.passage, 12000, 12),
+    text(input.question, 250, 4),
+    JSON.stringify(choices),
+    input.correct,
+    text(input.hint, 250, 4),
+    level(input.level),
+  ];
+}
+
+function withMaterialFormat({ format, ...item }) {
+  return format === "book" ? { ...item, format } : item;
+}
+
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 function creationId(key, workspace, subject, operation) {
   if (key === undefined) return randomUUID();
@@ -168,7 +220,7 @@ export function createLearning(
   schoolConsent = null,
 ) {
   const taskProgressColumns =
-    "t.id,t.attempts,t.understood,t.completed_at AS completedAt";
+    "t.id,t.attempts,CASE WHEN m.format IS NULL THEN t.understood END AS understood,t.completed_at AS completedAt";
   const taskMaterialJoin =
     "FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id LEFT JOIN reading_follow_ups f ON f.task_id=t.id";
   const visibleTasks =
@@ -177,7 +229,7 @@ export function createLearning(
     `SELECT ${taskProgressColumns} ${taskMaterialJoin} ${visibleTasks}`,
   );
   const studentTasks = db.prepare(
-    `SELECT ${taskProgressColumns},m.title,m.level,c.activity_key AS editorialKey
+    `SELECT ${taskProgressColumns},m.title,m.level,m.format,c.activity_key AS editorialKey
     ${taskMaterialJoin} LEFT JOIN reading_path_materials c ON c.material_id=m.id
     ${visibleTasks}`,
   );
@@ -206,11 +258,14 @@ export function createLearning(
   const profileBySession = studentByCredential("session");
   const assignedWorkshops = prepareWorkshopAssignments(db);
   const upcomingReadings = prepareScheduledReadings(db);
-  const questionForAnswer = db.prepare(`
-    SELECT t.id,t.attempts,t.completed_at,m.correct ${taskMaterialJoin}
+  const taskForStudent = db.prepare(`
+    SELECT t.id,t.attempts,t.completed_at,m.correct,m.format ${taskMaterialJoin}
     WHERE t.id=? AND t.profile_id=? AND m.workspace_id=? AND m.withdrawn_at IS NULL
       AND (f.opens_at IS NULL OR f.opens_at<=?)
   `);
+  const finishBook = db.prepare(
+    "UPDATE learning_tasks SET completed_at=? WHERE id=? AND completed_at IS NULL",
+  );
   const saveAnswer = db.prepare("INSERT INTO reading_task_answers(task_id,revision,choice) VALUES(?,?,?)");
   const saveAttempt = db.prepare("UPDATE learning_tasks SET attempts=attempts+1,understood=?,completed_at=? WHERE id=?");
 
@@ -274,9 +329,11 @@ export function createLearning(
         c.version,c.accepted_at,c.revoked_at,
         sc.profile_id IS NOT NULL AS schoolReader,sc.parent AS schoolParent,sc.agreement_ref AS agreement,
         sc.version AS schoolVersion,sc.accepted_at AS schoolAcceptedAt,sc.revoked_at AS schoolRevokedAt,
-        COUNT(t.id) AS assigned, COUNT(t.completed_at) AS finished, COALESCE(SUM(t.understood),0) AS understood
+        COUNT(t.id) AS assigned, COUNT(t.completed_at) AS finished, COALESCE(SUM(t.understood),0) AS understood,
+        COUNT(CASE WHEN m.format='book' THEN t.completed_at END) AS booksFinished
         FROM learning_profiles p LEFT JOIN learning_groups g ON g.id=p.group_id AND g.workspace_id=p.workspace_id
         LEFT JOIN learning_tasks t ON t.profile_id=p.id
+        LEFT JOIN learning_materials m ON m.id=t.material_id
         LEFT JOIN parent_consents c ON c.profile_id=p.id
         LEFT JOIN school_consents sc ON sc.profile_id=p.id
         WHERE p.workspace_id=? AND (?=1 OR (?=1 AND g.teacher=?) OR (?=0 AND p.guardian=?))
@@ -304,6 +361,7 @@ export function createLearning(
             schoolVersion,
             schoolAcceptedAt,
             schoolRevokedAt,
+            booksFinished,
             ...profile
           }) => {
             if (schoolReader) {
@@ -331,6 +389,7 @@ export function createLearning(
                   ...profile,
                   schoolReader: true,
                   processingAllowed,
+                  ...(processingAllowed && booksFinished > 0 && { booksFinished }),
                   ...(!processingAllowed && {
                     assigned: 0,
                     finished: 0,
@@ -346,13 +405,15 @@ export function createLearning(
                 },
               ];
             }
-            if (accepted_at === null) return profile;
+            if (accepted_at === null)
+              return booksFinished > 0 ? { ...profile, booksFinished } : profile;
             const processingAllowed = parentConsent.canProcess(
               { version, accepted_at, revoked_at },
               subject,
             );
             return {
               ...profile,
+              ...(processingAllowed && booksFinished > 0 && { booksFinished }),
               ...(!processingAllowed && {
                 assigned: 0,
                 finished: 0,
@@ -664,12 +725,14 @@ export function createLearning(
       const materialForAdult = () => {
         const item = db
           .prepare(
-            `SELECT id,title,level,passage,question,choices,correct,hint FROM learning_materials
+            `SELECT id,title,level,passage,question,choices,correct,hint,format FROM learning_materials
           WHERE workspace_id=? AND id=? AND withdrawn_at IS NULL AND (?=1 OR author=?)`,
           )
           .get(ws, text(input.materialId, 64), Number(owner), subject);
         if (!item) fail(404, "not_found");
-        return { ...item, choices: JSON.parse(item.choices) };
+        if (item.format === "book")
+          return { id: item.id, title: item.title, level: item.level, passage: item.passage, format: item.format };
+        return withMaterialFormat({ ...item, choices: JSON.parse(item.choices) });
       };
       if (operation === "material") return { material: materialForAdult() };
       if (operation === "withdraw-material") {
@@ -713,6 +776,7 @@ export function createLearning(
           kind: access.kind,
           personal: access.personal,
           active: access.active,
+          ...(school && { booksEnabled: true }),
           realReadersEnabled: parentConsent.canCreate(subject, access),
           schoolReadersEnabled: Boolean(
             school &&
@@ -726,12 +790,13 @@ export function createLearning(
           team,
           materials: db
             .prepare(
-              `SELECT id,title,level,CASE WHEN author=? THEN 'mine'
+              `SELECT id,title,level,format,CASE WHEN author=? THEN 'mine'
             WHEN EXISTS(SELECT 1 FROM reading_path_materials c WHERE c.material_id=learning_materials.id) THEN 'editorial'
             WHEN author IS NULL THEN 'unattributed' ELSE 'workspace' END AS origin FROM learning_materials
             WHERE workspace_id=? AND withdrawn_at IS NULL AND (?=1 OR author=?) ORDER BY rights_at DESC,rowid DESC`,
             )
-            .all(subject, ws, Number(owner), subject),
+            .all(subject, ws, Number(owner), subject)
+            .map(withMaterialFormat),
         };
       }
       if (operation === "report") {
@@ -740,11 +805,11 @@ export function createLearning(
           requireProcessing(profile);
         const tasks = db
           .prepare(
-            `SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt
+            `SELECT m.title,m.level,m.format,t.attempts,CASE WHEN m.format IS NULL THEN t.understood END AS understood,t.completed_at AS completedAt
           FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
           WHERE t.profile_id=? AND m.workspace_id=? ORDER BY t.rowid DESC`,
           )
-          .all(profile.id, ws);
+          .all(profile.id, ws).map(withMaterialFormat);
         return { profile, tasks };
       }
       if (operation === "archive") {
@@ -956,6 +1021,7 @@ export function createLearning(
       if (!["assign", "save-material", "reuse-material"].includes(operation))
         fail(400, "invalid_input");
       if (input.rights !== true) fail(400, "rights_required");
+      if (input.format === "book" && !school) fail(403, "forbidden");
       const groupId = input.groupId ? ownGroup(input.groupId) : null;
       if (groupId && input.profileId) fail(400, "invalid_input");
       let targets =
@@ -987,27 +1053,9 @@ export function createLearning(
           )
           .get(ws, catalogEntry.key)?.id;
       if (!id) {
-        const choices = Array.isArray(input.choices)
-          ? input.choices.map((item) => text(item, 160))
-          : [];
-        if (
-          choices.length !== 3 ||
-          new Set(choices.map((item) => item.toLowerCase())).size !== 3 ||
-          !Number.isInteger(input.correct) ||
-          input.correct < 0 ||
-          input.correct > 2
-        )
-          fail(400, "invalid_input");
-        const fields = [
-          text(input.title, 100),
-          text(input.passage, 12000, 12),
-          text(input.question, 250, 4),
-          JSON.stringify(choices),
-          input.correct,
-          text(input.hint, 250, 4),
-          level(input.level),
-        ];
-        const fingerprint = hash(JSON.stringify(fields));
+        const fields = materialFields(input);
+        const format = input.format ?? null;
+        const fingerprint = hash(JSON.stringify(format ? [...fields, format] : fields));
         if (!catalogEntry)
           id = db
             .prepare(
@@ -1026,8 +1074,8 @@ export function createLearning(
             fail(409, "material_quota");
           id = randomUUID();
           db.prepare(
-            `INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at,author,fingerprint)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`,
+            `INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at,author,fingerprint,format)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
           ).run(
             id,
             ws,
@@ -1035,6 +1083,7 @@ export function createLearning(
             now(),
             catalogEntry ? null : subject,
             fingerprint,
+            format,
           );
         }
         if (catalogEntry)
@@ -1140,6 +1189,13 @@ export function createLearning(
         if (!assignment) fail(404, "not_found");
         return assignment;
       }
+      if (operation === "complete-reading") {
+        const at = now();
+        const task = taskForStudent.get(text(input.taskId, 64), profile.id, profile.workspace_id, at);
+        if (task?.format !== "book") fail(404, "not_found");
+        finishBook.run(at, task.id);
+        return { ok: true };
+      }
       if (operation === "submit") {
         if (
           !Number.isInteger(input.choice) ||
@@ -1149,8 +1205,8 @@ export function createLearning(
         )
           fail(400, "invalid_input");
         const at = now();
-        const task = questionForAnswer.get(text(input.taskId, 64), profile.id, profile.workspace_id, at);
-        if (!task) fail(404, "not_found");
+        const task = taskForStudent.get(text(input.taskId, 64), profile.id, profile.workspace_id, at);
+        if (!task || task.format === "book") fail(404, "not_found");
         if (task.completed_at === null && task.attempts === input.revision) {
           const right = input.choice === task.correct;
           saveAnswer.run(task.id, input.revision, input.choice);
@@ -1197,7 +1253,8 @@ export function createLearning(
       );
       if (checkOnly) return { revision };
 
-      const tasks = rows.map(({ editorialKey, ...task }) => {
+      const tasks = rows.map(({ editorialKey, ...row }) => {
+        const task = withMaterialFormat(row);
         const entry = pathwayCatalog.find((item) => item.key === editorialKey);
         if (!entry) return task;
         return {
@@ -1230,7 +1287,9 @@ export function createLearning(
           )
           .get(selected.id, profile.id, profile.workspace_id);
       let activity = null;
-      if (detail) {
+      if (detail && selected.format === "book") {
+        activity = { ...selected, passage: detail.passage };
+      } else if (detail) {
         const { passage, question, hint, key, firstChoice, reviewChoice, isFollowUp } =
           detail;
         const choices = JSON.parse(detail.choices);

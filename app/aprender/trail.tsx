@@ -21,11 +21,12 @@ const avatars = {
   concha: { name: "Concha", Icon: Shell },
 };
 type Avatar = keyof typeof avatars;
-type Collection = "todas" | "pendientes" | "terminadas";
+type Collection = "todas" | "pendientes" | "terminadas" | "libros";
 const labels: Record<Collection, string> = {
   todas: "Todas",
   pendientes: "Pendientes",
   terminadas: "Terminadas",
+  libros: "Libros de mi aula",
 };
 export function ReaderTrail({
   alias,
@@ -77,11 +78,13 @@ export function ReaderTrail({
     (task) => task.completedAt === null && task.attempts > 0,
   );
   const next = begun ?? tasks.find((task) => task.completedAt === null);
-  const filtered = tasks.filter(
-    (task) =>
-      filter === "todas" ||
-      (filter === "terminadas") === (task.completedAt !== null),
-  );
+  const hasBooks = tasks.some((task) => task.format === "book");
+  const activeFilter = filter === "libros" && !hasBooks ? "todas" : filter;
+  const filtered = tasks.filter((task) => {
+    if (activeFilter === "todas") return true;
+    if (activeFilter === "libros") return task.format === "book";
+    return (activeFilter === "terminadas") === (task.completedAt !== null);
+  });
   const last = Math.max(0, Math.floor((filtered.length - 1) / 4) * 4),
     start = Math.min(offset, last);
   const Icon = avatars[avatar].Icon;
@@ -217,19 +220,21 @@ export function ReaderTrail({
             role="group"
             aria-label="Filtrar mi camino"
           >
-            {(Object.keys(labels) as Collection[]).map((key) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={filter === key}
-                onClick={() => {
-                  setFilter(key);
-                  setOffset(0);
-                }}
-              >
-                {labels[key]}
-              </button>
-            ))}
+            {(Object.keys(labels) as Collection[])
+              .filter((key) => key !== "libros" || hasBooks)
+              .map((key) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={activeFilter === key}
+                  onClick={() => {
+                    setFilter(key);
+                    setOffset(0);
+                  }}
+                >
+                  {labels[key]}
+                </button>
+              ))}
           </div>
           {filtered.length ? (
             <ol className={styles.trail} start={start + 1}>
@@ -261,15 +266,19 @@ export function ReaderTrail({
                       {task.title}
                     </Link>
                     <small>
-                      {task.completedAt !== null
-                        ? task.understood
-                          ? task.attempts === 1
-                            ? "Resuelta al primer intento"
-                            : "Resuelta con una pista"
-                          : "Para releer juntos"
-                        : task.attempts
-                          ? "En práctica con pista"
-                          : "Por descubrir"}
+                      {task.format === "book"
+                        ? task.completedAt !== null
+                          ? "Libro terminado"
+                          : "Libro de aula · Por leer"
+                        : task.completedAt !== null
+                          ? task.understood
+                            ? task.attempts === 1
+                              ? "Resuelta al primer intento"
+                              : "Resuelta con una pista"
+                            : "Para releer juntos"
+                          : task.attempts
+                            ? "En práctica con pista"
+                            : "Por descubrir"}
                     </small>
                   </div>
                 </li>
@@ -321,7 +330,10 @@ export function ReaderTrail({
         <Link className={styles.explore} href="/herramientas">
           Herramientas de lectura <ArrowRight aria-hidden="true" />
         </Link>
-        <Link className={styles.explore} href={"/taller-lectura?etapa=" + level}>
+        <Link
+          className={styles.explore}
+          href={"/taller-lectura?etapa=" + level}
+        >
           Taller de lectura y escritura <ArrowRight aria-hidden="true" />
         </Link>
       </div>

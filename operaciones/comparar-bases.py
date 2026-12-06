@@ -24,7 +24,7 @@ def compare(previous, current, migration):
             raise ValueError("tablas_incompatibles")
         old_version = db.execute("PRAGMA main.user_version").fetchone()[0]
         new_version = db.execute("PRAGMA candidate.user_version").fetchone()[0]
-        if not (1 <= old_version <= new_version <= 18) or (not migration and old_version != new_version):
+        if not (1 <= old_version <= new_version <= 19) or (not migration and old_version != new_version):
             raise ValueError("version_incompatible")
         to_v4 = migration and old_version in (2, 3) and new_version >= 4
         if migration and old_version < 5 <= new_version:
@@ -83,6 +83,14 @@ def compare(previous, current, migration):
         if migration and old_version < 18 <= new_version:
             if db.execute("SELECT 1 FROM candidate.reading_follow_up_locations LIMIT 1").fetchone():
                 raise ValueError("observaciones_de_localizacion_previas_inesperadas")
+        if new_version >= 19:
+            material_columns = db.execute("PRAGMA candidate.table_info(learning_materials)")
+            if not any(column[1] == "format" and column[2] == "TEXT" for column in material_columns):
+                raise ValueError("formato_de_material_ausente")
+            if migration and old_version < 19 and db.execute(
+                "SELECT 1 FROM candidate.learning_materials WHERE format IS NOT NULL LIMIT 1"
+            ).fetchone():
+                raise ValueError("libro_previo_inesperado")
         for table in before:
             if not re.fullmatch("[a-z_][a-z0-9_]*", table):
                 raise ValueError("tabla_inesperada")

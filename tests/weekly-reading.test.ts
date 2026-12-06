@@ -94,7 +94,7 @@ test("el plan conserva las semanas previas y separa las observaciones de los int
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
   db.exec(
-    "PRAGMA foreign_keys=ON; CREATE TABLE learning_profiles(id TEXT PRIMARY KEY); CREATE TABLE learning_tasks(profile_id TEXT,completed_at INTEGER,attempts INTEGER,understood INTEGER); INSERT INTO learning_profiles VALUES('uno'),('dos')",
+    "PRAGMA foreign_keys=ON; CREATE TABLE learning_profiles(id TEXT PRIMARY KEY); CREATE TABLE learning_materials(id TEXT PRIMARY KEY,format TEXT); CREATE TABLE learning_tasks(profile_id TEXT,completed_at INTEGER,attempts INTEGER,understood INTEGER,material_id TEXT REFERENCES learning_materials(id)); INSERT INTO learning_materials VALUES('cuento',NULL); INSERT INTO learning_profiles VALUES('uno'),('dos')",
   );
   initializeWeeklyReading(db);
   const profile = {
@@ -112,7 +112,7 @@ test("el plan conserva las semanas previas y separa las observaciones de los int
     skill: "vocabulario",
     support: "juntos",
   });
-  const insert = db.prepare("INSERT INTO learning_tasks VALUES(?,?,?,?)");
+  const insert = db.prepare("INSERT INTO learning_tasks VALUES(?,?,?,?,'cuento')");
   insert.run("uno", time - 1, 1, 1);
   insert.run("uno", time, 2, 1);
   insert.run("dos", time, 2, 0);

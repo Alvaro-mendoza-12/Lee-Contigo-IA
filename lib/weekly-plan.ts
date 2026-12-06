@@ -76,6 +76,7 @@ export type ReadingWeek = {
   id: string;
   target: number | null;
   alone: number;
+  books?: number;
   hinted: number;
   review: number;
   observations: { skill: Skill; support: Support }[];
@@ -110,7 +111,9 @@ export function recentPractice(report: WeeklyReport) {
       ...base,
       evidence: week
         ? "Solo hay una actividad terminada en la última semana con práctica. Hace falta otra lectura para comparar."
-        : "Todavía no hay actividades terminadas en las últimas cuatro semanas.",
+        : report.weeks.some((row) => row.books)
+          ? "Hay libros terminados. Las actividades con pregunta aportarán más información sobre la comprensión."
+          : "Todavía no hay actividades terminadas en las últimas cuatro semanas.",
       activity:
         "Elijan un pasaje corto de esta etapa y escuchen cómo explica su respuesta.",
     };

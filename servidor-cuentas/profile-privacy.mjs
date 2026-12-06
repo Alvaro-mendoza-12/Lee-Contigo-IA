@@ -39,7 +39,7 @@ export function exportProfile(db, profile, workspaceId) {
     activities: db
       .prepare(
         `
-      SELECT m.title,m.level,t.attempts,t.understood,t.completed_at AS completedAt,c.activity_key AS key,${answerFields},f.opens_at AS opensAt
+      SELECT m.title,m.level,m.format,t.attempts,CASE WHEN m.format IS NULL THEN t.understood END AS understood,t.completed_at AS completedAt,c.activity_key AS key,${answerFields},f.opens_at AS opensAt
       FROM learning_tasks t JOIN learning_materials m ON m.id=t.material_id
       LEFT JOIN reading_path_materials c ON c.material_id=m.id
       ${answerJoins}
@@ -49,6 +49,7 @@ export function exportProfile(db, profile, workspaceId) {
       )
       .all(profileId, workspaceId).map((row) => ({
         title: row.title, level: row.level, attempts: row.attempts, understood: row.understood,
+        ...(row.format === "book" && { format: row.format }),
         completedAt: row.completedAt, catalogActivity: row.key,
         opensAt: row.opensAt,
         answers: readingAnswerRecord(row),

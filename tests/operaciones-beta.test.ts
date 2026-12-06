@@ -41,6 +41,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       PRAGMA foreign_keys=ON;
       DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
@@ -72,7 +73,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   openAccounts(migrated).close();
   const latest = new DatabaseSync(migrated);
   try {
-    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 18);
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 19);
     assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
     const rows = () => latest
       .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
@@ -115,6 +116,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
@@ -134,7 +136,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   openAccounts(migrated).close();
   const current = new DatabaseSync(migrated);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 18);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 19);
     assert.deepEqual({...current.prepare("SELECT attempts,understood,completed_at FROM learning_tasks WHERE id='t'").get()}, {
       attempts: 2, understood: 1, completed_at: 20,
     });
@@ -163,6 +165,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   const previous = new DatabaseSync(path);
   try {
     previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
       DROP TABLE reading_follow_up_observations;
@@ -182,7 +185,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   openAccounts(next).close();
   const current = new DatabaseSync(next);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 18);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 19);
     assert.equal(current.prepare("SELECT choice FROM reading_task_answers WHERE task_id='t'").get()?.choice, 0);
     assert.deepEqual(current.prepare("SELECT * FROM reading_follow_ups").all(), []);
     const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -207,6 +210,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   const previous = new DatabaseSync(before);
   try {
     previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       PRAGMA foreign_keys=ON;
       DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
@@ -227,7 +231,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 18);
+  assert.equal(verifyDatabase(after), 19);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_ups").get() }, {
@@ -260,6 +264,7 @@ test("la migración de v16 conserva las prácticas y el respaldo exige sus obser
   const previous = new DatabaseSync(before);
   try {
     previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       PRAGMA foreign_keys=ON;
       DROP TABLE reading_follow_up_locations;
       DROP TABLE workshop_observations;
@@ -276,7 +281,7 @@ test("la migración de v16 conserva las prácticas y el respaldo exige sus obser
   openAccounts(after).close();
   openAccounts(after).close();
   assert.equal(verifyDatabase(before), 16);
-  assert.equal(verifyDatabase(after), 18);
+  assert.equal(verifyDatabase(after), 19);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual(
@@ -310,6 +315,7 @@ test("la migración de v17 conserva las explicaciones y el respaldo exige las lo
   const previous = new DatabaseSync(before);
   try {
     previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       PRAGMA foreign_keys=ON;
       DROP TABLE reading_follow_up_locations;
       INSERT INTO workspaces(id,name,kind,created_at) VALUES('familia','Ficticia','family',1);
@@ -330,7 +336,7 @@ test("la migración de v17 conserva las explicaciones y el respaldo exige las lo
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 18);
+  assert.equal(verifyDatabase(after), 19);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_up_observations").get() }, {
@@ -354,6 +360,56 @@ test("la migración de v17 conserva las explicaciones y el respaldo exige las lo
   }
 });
 
+test("la migración de v18 conserva los ejercicios y el respaldo exige el formato de material", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-libros-v18-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const before = join(dir, "anterior.sqlite");
+  const after = join(dir, "migrada.sqlite");
+  openAccounts(before).close();
+  const previous = new DatabaseSync(before);
+  try {
+    previous.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
+      INSERT INTO workspaces(id,name,kind,created_at)
+        VALUES('colegio','Colegio ficticio','school',1);
+      INSERT INTO learning_materials(id,workspace_id,title,passage,question,choices,correct,hint,level,rights_at)
+        VALUES('a','colegio','La planta','Hay una flor.','¿Qué hay?','["Una flor","Un árbol","Una nube"]',0,'Relee.','fluidez',1);
+      PRAGMA user_version=18;
+    `);
+  } finally {
+    previous.close();
+  }
+
+  assert.equal(verifyDatabase(before), 18);
+  await copyFile(before, after);
+  openAccounts(after).close();
+  openAccounts(after).close();
+  assert.equal(verifyDatabase(after), 19);
+  const migrated = new DatabaseSync(after);
+  try {
+    assert.deepEqual({
+      ...migrated.prepare("SELECT title,question,correct,format FROM learning_materials WHERE id='a'").get(),
+    }, { title: "La planta", question: "¿Qué hay?", correct: 0, format: null });
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    if (spawnSync(python, ["--version"], { windowsHide: true }).status === 0) {
+      const script = fileURLToPath(new URL("../operaciones/comparar-bases.py", import.meta.url));
+      const check = () => execFileSync(python, [script, before, after, "migracion"], {
+        windowsHide: true, stdio: "pipe", timeout: 10000,
+      });
+      assert.doesNotThrow(check);
+      migrated.exec("UPDATE learning_materials SET format='book' WHERE id='a'");
+      assert.throws(check);
+      migrated.exec("UPDATE learning_materials SET format=NULL WHERE id='a'");
+      assert.doesNotThrow(check);
+    }
+    migrated.exec("ALTER TABLE learning_materials DROP COLUMN format");
+    assert.throws(() => verifyDatabase(after), /base_invalida/);
+  } finally {
+    migrated.close();
+  }
+});
+
+
 test("el comparador exige la revocación exacta de las credenciales estudiantiles de v3", async (t) => {
   const python =
     process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -375,6 +431,7 @@ test("el comparador exige la revocación exacta de las credenciales estudiantile
   const fixture = new DatabaseSync(source);
   try {
     fixture.exec(`
+      ALTER TABLE learning_materials DROP COLUMN format;
       ALTER TABLE learning_profiles DROP COLUMN synthetic_declared_by;
       ALTER TABLE learning_profiles DROP COLUMN synthetic_declared_at;
       ALTER TABLE workspaces DROP COLUMN personal;

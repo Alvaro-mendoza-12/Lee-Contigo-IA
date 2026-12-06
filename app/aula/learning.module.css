@@ -469,3 +469,13 @@
   font-size: 1.7rem;
   font-weight: 800;
 }
+
+.bookImport {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid #d8dfd5;
+  border-radius: 1rem;
+  background: #f6f9f3;
+  overflow-wrap: anywhere;
+}

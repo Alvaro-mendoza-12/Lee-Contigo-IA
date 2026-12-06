@@ -55,6 +55,10 @@ export function verifyDatabase(file) {
       !Number.isSafeInteger(version) ||
       version < 1 ||
       (version >= 7 && !db.prepare("PRAGMA table_info(workspaces)").all().some((column) => column.name === "personal")) ||
+      (version >= 19 &&
+        !db.prepare("PRAGMA table_info(learning_materials)").all().some(
+          (column) => column.name === "format" && column.type === "TEXT",
+        )) ||
       required.some((name) => !tables.has(name)) ||
       db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
       db.prepare("PRAGMA foreign_key_check").get()

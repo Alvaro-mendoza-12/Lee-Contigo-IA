@@ -94,9 +94,11 @@ export async function GET(request: Request) {
         stages[t.level].name,
         t.attempts,
         t.completedAt
-          ? t.understood
-            ? "Resuelta"
-            : "Para conversar"
+          ? t.format === "book"
+            ? "Libro terminado"
+            : t.understood
+              ? "Resuelta"
+              : "Para conversar"
           : "En curso",
         t.completedAt ? new Date(t.completedAt).toISOString() : "",
       ]);
@@ -112,7 +114,9 @@ export async function GET(request: Request) {
     ]);
     const names = new Map(groups.map((g) => [g.id, g.name]));
     for (const p of profiles.filter(
-      (profile) => !(profile.parentConsent || profile.schoolReader) || allowsReaderProcessing(profile),
+      (profile) =>
+        !(profile.parentConsent || profile.schoolReader) ||
+        allowsReaderProcessing(profile),
     ))
       rows.push([
         p.alias,

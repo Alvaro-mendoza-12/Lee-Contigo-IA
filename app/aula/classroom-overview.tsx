@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BookMarked, CalendarDays, ArrowRight, Sprout } from "lucide-react";
-import { allowsReaderProcessing, stages, type Dashboard } from "@/lib/learning";
+import { allowsReaderProcessing, readingsForReview, stages, type Dashboard } from "@/lib/learning";
 import styles from "./learning.module.css";
 
 export function ClassroomOverview({
@@ -168,7 +168,7 @@ export function ClassroomOverview({
   const trackable = readers.filter(allowsReaderProcessing);
   const completed = trackable.reduce((sum, p) => sum + p.finished, 0);
   const pending = trackable.reduce((sum, p) => sum + p.assigned - p.finished, 0);
-  const review = trackable.filter((p) => p.finished > p.understood).length;
+  const review = trackable.filter((p) => readingsForReview(p) > 0).length;
   return (
     <section className={styles.teacherBrief} aria-labelledby="teacher-focus">
       <div>

@@ -61,7 +61,7 @@ export function StudentCodeForm() {
   );
 }
 
-async function submitAnswer(previous: string, form: FormData) {
+async function submitReading(previous: string, form: FormData) {
   try {
     return await studentAction(previous, form);
   } catch {
@@ -80,7 +80,7 @@ export function StudentAnswerForm({
   question: string;
   choices: string[];
 }) {
-  const [error, submit, pending] = useActionState(submitAnswer, "");
+  const [error, submit, pending] = useActionState(submitReading, "");
 
   return (
     <form
@@ -107,6 +107,20 @@ export function StudentAnswerForm({
       </fieldset>
       <button type="submit" className="button" disabled={pending}>
         {pending ? "Un momento…" : "Comprobar mi respuesta"}
+      </button>
+      {!pending && error && <p role="alert">{error}</p>}
+    </form>
+  );
+}
+
+export function StudentBookForm({ taskId }: { taskId: string }) {
+  const [error, submit, pending] = useActionState(submitReading, "");
+  return (
+    <form action={submit} className={styles.form}>
+      <input type="hidden" name="action" value="complete-reading" />
+      <input type="hidden" name="taskId" value={taskId} />
+      <button type="submit" className="button" disabled={pending}>
+        {pending ? "Guardando…" : "Terminé de leer"}
       </button>
       {!pending && error && <p role="alert">{error}</p>}
     </form>

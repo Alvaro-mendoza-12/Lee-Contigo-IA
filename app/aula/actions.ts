@@ -1,6 +1,11 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import {
+  classroomBookMaxCharacters,
+  classroomBookMaxPages,
+  paginateClassroomBook,
+} from "@/servidor-cuentas/classroom-book.mjs";
 import { parentConsentVersion } from "@/servidor-cuentas/parent-consent-policy.mjs";
 import {
   adultServiceRequest,
@@ -36,6 +41,7 @@ export async function updateLearning(
     ].includes(operation)
   )
     return { message: "Vuelve a abrir el aula." };
+  const isBook = value("format") === "book";
   const input: Record<string, unknown> = { workspaceId: value("workspaceId") };
   for (const key of [
     "alias",
@@ -117,16 +123,22 @@ export async function updateLearning(
         };
       }
     }
-    if (!passage.trim() || passage.trim().length > 12000)
-      return { message: "Usa un fragmento de hasta 12 000 caracteres." };
+    if (!passage.trim() || passage.trim().length > classroomBookMaxCharacters)
+      return { message: "Usa un texto de hasta 12 000 caracteres." };
+    if (isBook && paginateClassroomBook(passage).length > classroomBookMaxPages)
+      return { message: "Acorta el cuento hasta que quepa en 15 páginas." };
     Object.assign(input, {
       title: value("title"),
       passage,
-      question: value("question"),
-      choices: [value("a"), value("b"), value("c")],
-      correct: Number(value("correct")),
-      hint: value("hint"),
       rights: form.get("rights") === "on",
+      ...(isBook
+        ? { format: "book" }
+        : {
+            question: value("question"),
+            choices: [value("a"), value("b"), value("c")],
+            correct: Number(value("correct")),
+            hint: value("hint"),
+          }),
     });
   }
   const response = await adultServiceRequest("learning", { operation, input });
@@ -175,6 +187,8 @@ export async function updateLearning(
         message:
           "El espacio alcanzó la capacidad de materiales propios. Puedes reutilizar material guardado o consultar los planes en Mi espacio.",
       };
+    if (result?.error === "book_too_long")
+      return { message: "Acorta el cuento hasta que quepa en 15 páginas." };
     if (response.status === 409)
       return {
         message:
@@ -185,8 +199,9 @@ export async function updateLearning(
         message: "El aula no está disponible ahora. Inténtalo otra vez.",
       };
     return {
-      message:
-        "Revisa los datos, las tres opciones distintas y el permiso para usar el material.",
+      message: isBook
+        ? "Revisa el título, el texto y el permiso para compartir el libro."
+        : "Revisa los datos, las tres opciones distintas y el permiso para usar el material.",
     };
   }
   revalidatePath("/aula");
@@ -252,12 +267,16 @@ export async function updateLearning(
     ok: true,
     message:
       operation === "save-material"
-        ? "Material guardado en la biblioteca."
+        ? isBook
+          ? "Libro guardado en la biblioteca."
+          : "Material guardado en la biblioteca."
         : operation === "withdraw-material"
           ? "Material retirado de las lecturas de estudiantes."
           : operation === "assign" || operation === "reuse-material"
             ? result.assigned
-              ? "Lectura asignada."
+              ? isBook
+                ? "Libro asignado. Ya aparece en las lecturas de los destinatarios."
+                : "Lectura asignada."
               : "Los lectores elegidos ya tenían esta actividad."
             : "Cambio guardado.",
   };

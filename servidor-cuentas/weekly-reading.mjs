@@ -146,13 +146,15 @@ export function weeklyReading(
   const earliest = current.start - 3 * week;
   const results = db
     .prepare(
-      `SELECT completed_at,attempts,understood FROM learning_tasks
-    WHERE profile_id=? AND completed_at BETWEEN ? AND ?`,
+      `SELECT t.completed_at,t.attempts,t.understood,m.format FROM learning_tasks t
+    JOIN learning_materials m ON m.id=t.material_id
+    WHERE t.profile_id=? AND t.completed_at BETWEEN ? AND ?`,
     )
     .all(profile.id, earliest, timestamp);
   for (const task of results) {
     const row = byWeek.get(readingWeek(task.completed_at).id);
-    if (!task.understood) row.review++;
+    if (task.format === "book") row.books = (row.books ?? 0) + 1;
+    else if (!task.understood) row.review++;
     else if (task.attempts === 1) row.alone++;
     else row.hinted++;
   }

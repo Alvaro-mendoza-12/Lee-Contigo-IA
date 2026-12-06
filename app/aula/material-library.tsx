@@ -104,6 +104,7 @@ export function MaterialLibrary({
                   {item.title}
                 </Link>
                 <small>
+                  {item.format === "book" ? "Libro de aula · " : ""}
                   {stages[item.level].name} ·{" "}
                   {item.origin === "mine"
                     ? "Mi material"
@@ -137,26 +138,41 @@ export function MaterialLibrary({
           className={styles.preview}
         >
           <h3>{material.title}</h3>
-          <p>{stages[material.level].name}</p>
+          <p>
+            {material.format === "book" ? "Libro de aula · " : ""}
+            {stages[material.level].name}
+          </p>
           <details className={styles.disclosure}>
-            <summary>Revisar texto, pregunta y pista</summary>
+            <summary>
+              {material.format === "book"
+                ? "Revisar texto del libro"
+                : "Revisar texto, pregunta y pista"}
+            </summary>
             <p className={styles.story}>{material.passage}</p>
-            <strong>{material.question}</strong>
-            <ol>
-              {material.choices.map((choice, i) => (
-                <li key={choice}>
-                  {choice}
-                  {i === material.correct ? " (respuesta correcta)" : ""}
-                </li>
-              ))}
-            </ol>
-            <p>Pista: {material.hint}</p>
+            {material.format !== "book" && (
+              <>
+                <strong>{material.question}</strong>
+                <ol>
+                  {material.choices.map((choice, i) => (
+                    <li key={choice}>
+                      {choice}
+                      {i === material.correct ? " (respuesta correcta)" : ""}
+                    </li>
+                  ))}
+                </ol>
+                <p>Pista: {material.hint}</p>
+              </>
+            )}
           </details>
           {canAssign && (
             <SchoolForm
               space={space}
               operation="reuse-material"
-              button="Asignar este material"
+              button={
+                material.format === "book"
+                  ? "Asignar este libro"
+                  : "Asignar este material"
+              }
             >
               <input type="hidden" name="materialId" value={material.id} />
               <label>

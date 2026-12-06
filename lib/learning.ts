@@ -44,9 +44,19 @@ export type LearningProfile = {
   assigned: number;
   finished: number;
   understood: number;
+  booksFinished?: number;
 };
 export function allowsReaderProcessing(profile: LearningProfile) {
   return profile.processingAllowed ?? profile.syntheticDeclaredAt != null;
+}
+
+export function readingsForReview(
+  profile: Pick<LearningProfile, "finished" | "understood" | "booksFinished">,
+) {
+  return Math.max(
+    0,
+    profile.finished - profile.understood - (profile.booksFinished ?? 0),
+  );
 }
 
 export function readingGroupProgress(
@@ -64,7 +74,7 @@ export function readingGroupProgress(
     progress.readers++;
     progress.assigned += profile.assigned;
     progress.finished += profile.finished;
-    progress.review += profile.finished - profile.understood;
+    progress.review += readingsForReview(profile);
   }
   return progress;
 }
@@ -79,14 +89,20 @@ export type MaterialSummary = {
   title: string;
   level: Stage;
   origin: "mine" | "workspace" | "unattributed" | "editorial";
+  format?: "book";
 };
 export type LibraryMaterial = Omit<MaterialSummary, "origin"> & {
   passage: string;
-  question: string;
-  choices: string[];
-  correct: number;
-  hint: string;
-};
+} & (
+    | { format: "book" }
+    | {
+        format?: undefined;
+        question: string;
+        choices: string[];
+        correct: number;
+        hint: string;
+      }
+  );
 export type Dashboard = {
   role: "owner" | "guardian" | "teacher";
   kind: "school" | "family";
@@ -94,6 +110,7 @@ export type Dashboard = {
   active: boolean;
   realReadersEnabled?: boolean;
   schoolReadersEnabled?: boolean;
+  booksEnabled?: boolean;
   groups: LearningGroup[];
   profiles: LearningProfile[];
   team: { subject: string; email: string }[];
@@ -103,7 +120,8 @@ export type TaskResult = {
   title: string;
   level: Stage;
   attempts: number;
-  understood: number;
+  understood: number | null;
+  format?: "book";
   completedAt: number | null;
 };
 export type ChildTask = TaskResult & {
@@ -121,7 +139,9 @@ export type ChildWork = {
   workshopAssignments?: WorkshopAssignment[];
   upcoming?: { title: string; opensAt: number }[];
   activity:
+    | (ChildTask & { format: "book"; passage: string })
     | (ChildTask & {
+        format?: undefined;
         passage: string;
         guide?: {
           skill: string;

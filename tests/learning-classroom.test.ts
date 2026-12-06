@@ -13,6 +13,10 @@ import {
   initializeWorkspaces,
 } from "../servidor-cuentas/workspaces.mjs";
 import { readingWeek } from "../servidor-cuentas/weekly-reading.mjs";
+import {
+  classroomBookMaxPages,
+  paginateClassroomBook,
+} from "../servidor-cuentas/classroom-book.mjs";
 import type { WorkshopAssignment } from "../lib/learning.ts";
 import type { WeeklyReport } from "../lib/weekly-plan.ts";
 
@@ -75,12 +79,13 @@ function fixture(t: TestContext, initialTime = Date.now()) {
     }) as unknown as {
       id: string;
       code: string;
-      profiles: { id: string }[];
-      tasks: { attempts: number; understood: number }[];
+      profiles: { id: string; finished?: number; booksFinished?: number }[];
+      tasks: { attempts: number; understood: number | null; format?: "book"; completedAt?: number | null }[];
       assigned: number;
       materialId: string;
       materials: { id: string; title: string }[];
-      material: { passage: string };
+      material: { passage: string; format?: "book" };
+      weeks: { alone: number; hinted: number; review: number; books?: number }[];
       workshopAssignments: WorkshopAssignment[];
       workshopEvidence: NonNullable<WeeklyReport["workshopEvidence"]>;
       workshopObservations: { stage: string; variant: string; skill: string; support: string; observedAt: number }[];
@@ -95,13 +100,13 @@ function fixture(t: TestContext, initialTime = Date.now()) {
     return learning.student(token, op, args) as unknown as {
       studentToken: string;
       revision: string;
-      tasks: { id: string; title: string }[];
+      tasks: { id: string; title: string; format?: "book" }[];
       workshopAssignments: WorkshopAssignment[];
       completedAt: number | null;
       activity: {
         id: string;
         attempts: number;
-        understood: number;
+        understood: number | null;
         hint: string | null;
         completedAt: number | null;
       };
@@ -1172,4 +1177,96 @@ test("rotación, caducidad de plaza y baja revocan accesos; archivar y restaurar
   assert.throws(() => adult("titular", "casa", "report", { profileId }), {
     status: 404,
   });
+});
+
+test("el libro del aula tiene un máximo de quince páginas y conserva el texto", () => {
+  const passage = "El árbol 🌳 da sombra.\r\n\r\n".repeat(365).trim();
+  const pages = paginateClassroomBook(passage);
+  assert.equal(pages.length, classroomBookMaxPages);
+  const normalize = (value: string) => value.replace(/\s+/gu, " ").trim();
+  assert.equal(normalize(pages.join(" ")), normalize(passage));
+  assert.ok(pages.every((page) => !/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/u.test(page)));
+});
+
+test("el colegio publica un libro privado y distingue leerlo de resolver una pregunta", (t) => {
+  const { db, adult, child, advance } = fixture(t);
+  const ws = "colegio";
+  const group = (name: string, responsible: string) =>
+    adult("titular", ws, "group", { name, course: "Lectura", responsible }).id;
+  const firstGroup = group("Sauces", "uno");
+  const secondGroup = group("Pinos", "dos");
+  const reader = (alias: string, groupId: string) =>
+    adult("titular", ws, "profile", { alias, groupId, level: "fluidez" }).id;
+  const first = reader("Viento", firstGroup);
+  const classmate = reader("Laguna", firstGroup);
+  const other = reader("Nube", secondGroup);
+  const login = (teacher: string, profileId: string) =>
+    child(adult(teacher, ws, "entry", { profileId }).code, "enter").studentToken;
+  const student = login("uno", first);
+  const peer = login("uno", classmate);
+  const outsider = login("dos", other);
+
+  const passage = "Al salir del huerto, Inés encontró un sendero cubierto de hojas.\n\nSiguió las huellas hasta su casa.";
+  const input = { format: "book", title: "Camino del huerto", passage, level: "fluidez", rights: true };
+  assert.throws(
+    () => adult("titular", ws, "save-material", { ...input, rights: false }),
+    /rights_required/,
+  );
+  assert.throws(
+    () => adult("titular", ws, "save-material", { ...input, passage: "Bosque. ".repeat(1400) }),
+    /book_too_long/,
+  );
+  assert.throws(() => adult("titular", "casa", "save-material", input), /forbidden/);
+  assert.throws(() => adult("dos", ws, "assign", { ...input, groupId: firstGroup }), /not_found/);
+
+  const saved = adult("titular", ws, "save-material", input);
+  assert.equal(saved.assigned, 0);
+  const { material } = adult("titular", ws, "material", { materialId: saved.materialId });
+  assert.deepEqual(material, {
+    id: saved.materialId, title: input.title, level: input.level, passage, format: "book",
+  });
+  assert.throws(() => adult("dos", ws, "material", { materialId: saved.materialId }), /not_found/);
+  const result = adult("titular", ws, "reuse-material", {
+    materialId: saved.materialId, groupId: firstGroup, rights: true,
+  });
+  assert.deepEqual(result, { materialId: saved.materialId, assigned: 2 });
+  assert.deepEqual(adult("titular", ws, "assign", { ...input, groupId: firstGroup }), {
+    materialId: saved.materialId, assigned: 0,
+  });
+  const work = child(student, "student-work");
+  const id = work.activity.id;
+  assert.deepEqual(work.activity, {
+    id, title: input.title, level: input.level, passage, format: "book",
+    understood: null, completedAt: null, attempts: 0,
+  });
+  assert.deepEqual(child(peer, "student-work").tasks.map((task) => task.title), [input.title]);
+  assert.equal(child(outsider, "student-work").tasks.length, 0);
+  assert.throws(() => child(peer, "complete-reading", { taskId: id }), /not_found/);
+  assert.throws(() => child(outsider, "complete-reading", { taskId: id }), /not_found/);
+  assert.throws(() => child(student, "submit", { taskId: id, choice: 0, revision: 0 }), /not_found/);
+
+  assert.deepEqual(child(student, "complete-reading", { taskId: id }), { ok: true });
+  const finished = child(student, "student-work", { taskId: id });
+  assert.notEqual(finished.revision, work.revision);
+  assert.equal(typeof finished.activity.completedAt, "number");
+  assert.equal(finished.activity.understood, null);
+  advance(1000);
+  assert.deepEqual(child(student, "complete-reading", { taskId: id }), { ok: true });
+  assert.equal(child(student, "student-work", { taskId: id }).activity.completedAt, finished.activity.completedAt);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM reading_task_answers WHERE task_id=?").get(id)?.n, 0);
+
+  const view = adult("uno", ws, "dashboard");
+  const stats = view.profiles.find((profile) => profile.id === first);
+  assert.equal(stats?.finished, 1);
+  assert.equal(stats?.booksFinished, 1);
+  const report = adult("uno", ws, "report", { profileId: first });
+  assert.equal(report.tasks[0].format, "book");
+  assert.equal(report.tasks[0].understood, null);
+  const week = adult("uno", ws, "weekly-report", { profileId: first }).weeks[0];
+  assert.deepEqual([week.alone, week.hinted, week.review, week.books], [0, 0, 0, 1]);
+
+  adult("titular", ws, "withdraw-material", { materialId: saved.materialId, confirm: true });
+  assert.throws(() => child(student, "complete-reading", { taskId: id }), /not_found/);
+  assert.equal(child(peer, "student-work").tasks.length, 0);
+  assert.equal(adult("uno", ws, "report", { profileId: first }).tasks[0].completedAt, finished.activity.completedAt);
 });

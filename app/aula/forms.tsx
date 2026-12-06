@@ -10,6 +10,11 @@ import {
 } from "@/lib/learning";
 import styles from "./learning.module.css";
 import { PdfFragment } from "./pdf-fragment";
+import { BookDraftFields } from "./book-draft-fields";
+import {
+  classroomBookMaxPages,
+  paginateClassroomBook,
+} from "@/servidor-cuentas/classroom-book.mjs";
 
 export function DestinationOptions({ data }: { data: Dashboard }) {
   const active = data.profiles.filter(
@@ -39,12 +44,14 @@ export function SchoolForm({
   button,
   children,
   profile,
+  disabled = false,
 }: {
   operation: string;
   space: string;
   button: string;
   children?: ReactNode;
   profile?: string;
+  disabled?: boolean;
 }) {
   const [result, action, pending] = useActionState(updateLearning, {
     message: "",
@@ -55,7 +62,7 @@ export function SchoolForm({
       <input type="hidden" name="workspaceId" value={space} />
       {profile && <input type="hidden" name="profileId" value={profile} />}
       {children}
-      <button className="button" disabled={pending}>
+      <button className="button" disabled={pending || disabled}>
         {pending ? "Guardando…" : button}
       </button>
       <div aria-live="polite">
@@ -95,6 +102,7 @@ export function AssignmentForm({
   const active = data.profiles.filter(
     (p) => !p.archived && allowsReaderProcessing(p),
   );
+  const [model, setModel] = useState<Stage | "custom" | "book">("custom");
   const [chosenTarget, setChosenTarget] = useState<string | null>(null);
   const target =
     chosenTarget === "library" ||
@@ -105,19 +113,32 @@ export function AssignmentForm({
           (p.groupId && chosenTarget === "group:" + p.groupId),
       ))
       ? chosenTarget
-      : active.length
-        ? "profile:" + active[0].id
-        : "library";
-  const [model, setModel] = useState<Stage | "custom">("custom");
+      : model === "book" || !active.length
+        ? "library"
+        : "profile:" + active[0].id;
+  const [bookTitle, setBookTitle] = useState("");
+  const [bookText, setBookText] = useState("");
+  const isBook = model === "book" && data.booksEnabled === true;
+  const pages = isBook ? paginateClassroomBook(bookText) : [];
   const [fileError, setFileError] = useState("");
   const passageRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const template = model === "custom" ? null : samples[model];
+  const template =
+    model === "custom" || model === "book" ? null : samples[model];
   return (
     <SchoolForm
       operation="assign"
       space={space}
-      button={target === "library" ? "Guardar material" : "Asignar lectura"}
+      button={
+        isBook
+          ? target === "library"
+            ? "Guardar libro"
+            : "Asignar libro"
+          : target === "library"
+            ? "Guardar material"
+            : "Asignar lectura"
+      }
+      disabled={isBook && pages.length > classroomBookMaxPages}
     >
       <label>
         Para quién
@@ -140,6 +161,9 @@ export function AssignmentForm({
           <option value="custom">
             Mi texto, archivo .txt o fragmento de PDF
           </option>
+          {data.booksEnabled && (
+            <option value="book">Libro de aula (.txt o PDF)</option>
+          )}
           {Object.entries(samples).map(([key, s]) => (
             <option key={key} value={key}>
               {s.title} · {stages[key as Stage].name}
@@ -147,111 +171,127 @@ export function AssignmentForm({
           ))}
         </select>
       </label>
-      <div key={model} className={styles.fields}>
-        <StageChoice initial={model === "custom" ? "inicial" : model} />
-        <label>
-          Título del material
-          <input
-            name="title"
-            maxLength={100}
-            required
-            defaultValue={template?.title}
+      {isBook ? (
+        <div className={styles.fields}>
+          <input type="hidden" name="format" value="book" />
+          <StageChoice />
+          <BookDraftFields
+            title={bookTitle}
+            text={bookText}
+            pages={pages}
+            onTitle={setBookTitle}
+            onText={setBookText}
           />
-        </label>
-        <label>
-          Texto de lectura
-          <textarea
-            name="passage"
-            ref={passageRef}
-            rows={5}
-            maxLength={12000}
-            defaultValue={template?.passage}
-            aria-describedby="material-policy"
+        </div>
+      ) : (
+        <div key={model} className={styles.fields}>
+          <StageChoice
+            initial={model === "custom" || model === "book" ? "inicial" : model}
           />
-        </label>
-        {!template && (
           <label>
-            O adjunta un fragmento .txt
+            Título del material
             <input
-              name="file"
-              ref={fileRef}
-              type="file"
-              accept=".txt,text/plain"
+              name="title"
+              maxLength={100}
+              required
+              defaultValue={template?.title}
+            />
+          </label>
+          <label>
+            Texto de lectura
+            <textarea
+              name="passage"
+              ref={passageRef}
+              rows={5}
+              maxLength={12000}
+              defaultValue={template?.passage}
               aria-describedby="material-policy"
-              onChange={(event) => {
-                const field = event.currentTarget;
-                const file = field.files?.[0];
-                const invalid =
-                  file &&
-                  (!file.name.toLowerCase().endsWith(".txt") ||
-                    file.size > 32 * 1024);
-                setFileError(
-                  invalid ? "Elige un archivo .txt de hasta 32 KB." : "",
-                );
-                if (invalid) field.value = "";
+            />
+          </label>
+          {!template && (
+            <label>
+              O adjunta un fragmento .txt
+              <input
+                name="file"
+                ref={fileRef}
+                type="file"
+                accept=".txt,text/plain"
+                aria-describedby="material-policy"
+                onChange={(event) => {
+                  const field = event.currentTarget;
+                  const file = field.files?.[0];
+                  const invalid =
+                    file &&
+                    (!file.name.toLowerCase().endsWith(".txt") ||
+                      file.size > 32 * 1024);
+                  setFileError(
+                    invalid ? "Elige un archivo .txt de hasta 32 KB." : "",
+                  );
+                  if (invalid) field.value = "";
+                }}
+              />
+            </label>
+          )}
+          {!template && (
+            <PdfFragment
+              onUse={(fragment) => {
+                const field = passageRef.current;
+                if (!field) return false;
+                const joined = [field.value.trimEnd(), fragment.trim()]
+                  .filter(Boolean)
+                  .join("\n\n");
+                if (joined.length > 12000) return false;
+                field.value = joined;
+                if (fileRef.current) fileRef.current.value = "";
+                setFileError("");
+                return true;
               }}
             />
-          </label>
-        )}
-        {!template && (
-          <PdfFragment
-            onUse={(fragment) => {
-              const field = passageRef.current;
-              if (!field) return false;
-              const joined = [field.value.trimEnd(), fragment.trim()]
-                .filter(Boolean)
-                .join("\n\n");
-              if (joined.length > 12000) return false;
-              field.value = joined;
-              if (fileRef.current) fileRef.current.value = "";
-              setFileError("");
-              return true;
-            }}
-          />
-        )}
-        {model === "custom" && fileError && <p role="alert">{fileError}</p>}
-        <p id="material-policy">
-          Hasta 12 000 caracteres. Para archivos, usa texto UTF-8 de hasta 32
-          KB. Omite nombres, contactos y datos personales.
-        </p>
-        <label>
-          Pregunta sobre la lectura
-          <input
-            name="question"
-            required
-            maxLength={250}
-            defaultValue={template?.question}
-          />
-        </label>
-        {["a", "b", "c"].map((name, i) => (
-          <label key={name}>
-            Opción {i + 1}
+          )}
+          {model === "custom" && fileError && <p role="alert">{fileError}</p>}
+          <p id="material-policy">
+            Hasta 12 000 caracteres. Para archivos, usa texto UTF-8 de hasta 32
+            KB. Omite nombres, contactos y datos personales.
+          </p>
+          <label>
+            Pregunta sobre la lectura
             <input
-              name={name}
-              maxLength={160}
+              name="question"
               required
-              defaultValue={template?.choices[i]}
+              maxLength={250}
+              defaultValue={template?.question}
             />
           </label>
-        ))}
-        <label>
-          Opción correcta
-          <select name="correct" defaultValue={template?.correct ?? 0}>
-            <option value="0">Opción 1</option>
-            <option value="1">Opción 2</option>
-            <option value="2">Opción 3</option>
-          </select>
-        </label>
-        <label>
-          Pista para volver al texto
-          <input
-            name="hint"
-            maxLength={250}
-            required
-            defaultValue={template?.hint}
-          />
-        </label>
-      </div>
+          {["a", "b", "c"].map((name, i) => (
+            <label key={name}>
+              Opción {i + 1}
+              <input
+                name={name}
+                maxLength={160}
+                required
+                defaultValue={template?.choices[i]}
+              />
+            </label>
+          ))}
+          <label>
+            Opción correcta
+            <select name="correct" defaultValue={template?.correct ?? 0}>
+              <option value="0">Opción 1</option>
+              <option value="1">Opción 2</option>
+              <option value="2">Opción 3</option>
+            </select>
+          </label>
+          <label>
+            Pista para volver al texto
+            <input
+              name="hint"
+              maxLength={250}
+              required
+              defaultValue={template?.hint}
+            />
+          </label>
+        </div>
+      )}
       <label className={styles.check}>
         <input type="checkbox" required name="rights" /> Es material de
         LeeContigo, de mi autoría o tengo permiso para compartirlo con estos

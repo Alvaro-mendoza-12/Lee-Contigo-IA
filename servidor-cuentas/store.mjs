@@ -16,6 +16,7 @@ import {
 } from "./workspaces.mjs";
 import {
   initializeLearning,
+  initializeClassroomBooks,
   createLearning,
   migrateLearningLibrary,
 } from "./learning.mjs";
@@ -104,7 +105,8 @@ function validateOperation(body, authField) {
 }
 
 export function isStudentWorkSave(action, body) {
-  return action === "learning" && (body?.operation === "submit" || body?.operation === "workshop-complete");
+  return action === "learning" &&
+    ["submit", "workshop-complete", "complete-reading"].includes(body?.operation);
 }
 
 function initialize(db) {
@@ -112,10 +114,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 18) return;
+    if (marker === appId && version === 19) return;
+    function upgradeClassroomBooks() {
+      initializeClassroomBooks(db);
+      db.exec("PRAGMA user_version = 19");
+    }
+    if (marker === appId && version === 18) return upgradeClassroomBooks();
     function upgradeFollowUpLocations() {
       initializeFollowUpLocations(db);
-      db.exec("PRAGMA user_version = 18");
+      upgradeClassroomBooks();
     }
     if (marker === appId && version === 17) return upgradeFollowUpLocations();
     function upgradeWorkshopObservations() {
@@ -721,6 +728,7 @@ export function openAccounts(
         "student-work",
         "workshop-open",
         "workshop-complete",
+        "complete-reading",
         "submit",
         "student-logout",
       ];

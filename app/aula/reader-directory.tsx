@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import {
   stages,
+  readingsForReview,
   type LearningProfile,
   type LearningGroup,
 } from "@/lib/learning";
@@ -41,7 +42,7 @@ export function ReaderDirectory({
             (status === "pending"
               ? p.assigned > p.finished
               : status === "review"
-                ? p.finished > p.understood
+                ? readingsForReview(p) > 0
                 : p.assigned === 0))),
   );
   return (

@@ -3,16 +3,58 @@
 import { useEffect, useRef, useState } from "react";
 import type {
   PDFDocumentLoadingTask,
+  PDFDocumentProxy,
   TextContent,
 } from "pdfjs-dist/types/src/display/api";
 
-const maxCharacters = 12000;
+import {
+  classroomBookMaxCharacters as maxCharacters,
+  classroomBookMaxPages,
+} from "@/servidor-cuentas/classroom-book.mjs";
 const maxBytes = 16 * 1024 * 1024;
+
+async function readPdfText(
+  doc: PDFDocumentProxy,
+  first: number,
+  last: number,
+  book: boolean,
+) {
+  let text = "";
+  for (let page = first; page <= last; page++) {
+    const source = await doc.getPage(page);
+    const reader = source
+      .streamTextContent({ includeMarkedContent: false })
+      .getReader();
+    if (text) text += "\n\n";
+    const pageStart = text.length;
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        for (const item of (chunk.value as TextContent).items) {
+          if ("str" in item) text += item.str + (item.hasEOL ? "\n" : " ");
+          if (text.length > maxCharacters) {
+            await reader.cancel();
+            return { text, clipped: true, emptyPage: null };
+          }
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (book && !text.slice(pageStart).trim()) {
+      return { text, clipped: false, emptyPage: page };
+    }
+  }
+  return { text, clipped: false, emptyPage: null };
+}
 
 export function PdfFragment({
   onUse,
+  book = false,
 }: {
   onUse: (fragment: string) => boolean;
+  book?: boolean;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [page, setPage] = useState("1");
@@ -41,8 +83,13 @@ export function PdfFragment({
     setMessage("");
   }
   async function extract() {
-    if (!file || !Number.isInteger(Number(page)) || Number(page) < 1) {
-      setMessage("Selecciona un PDF y una página válida.");
+    if (
+      !file ||
+      (!book && (!Number.isInteger(Number(page)) || Number(page) < 1))
+    ) {
+      setMessage(
+        book ? "Selecciona un PDF." : "Selecciona un PDF y una página válida.",
+      );
       return;
     }
     reset();
@@ -54,7 +101,9 @@ export function PdfFragment({
         stop();
         setBusy(false);
         setMessage(
-          "La página tardó demasiado en abrirse. Puedes pegar un fragmento de texto.",
+          book
+            ? "El PDF tardó demasiado. Prueba con un archivo más corto o pega el texto."
+            : "La página tardó demasiado en abrirse. Puedes pegar un fragmento de texto.",
         );
       }
     }, 15000);
@@ -79,7 +128,13 @@ export function PdfFragment({
         setMessage("Este PDF restringe la copia de su texto.");
         return;
       }
-      if (Number(page) > doc.numPages) {
+      if (book && doc.numPages > classroomBookMaxPages) {
+        setMessage(
+          `El PDF tiene ${doc.numPages} páginas. Elige uno de hasta ${classroomBookMaxPages} o pega solo el cuento.`,
+        );
+        return;
+      }
+      if (!book && Number(page) > doc.numPages) {
         setMessage(
           "El documento tiene " +
             doc.numPages +
@@ -87,29 +142,25 @@ export function PdfFragment({
         );
         return;
       }
-      const source = await doc.getPage(Number(page));
-      const reader = source
-        .streamTextContent({ includeMarkedContent: false })
-        .getReader();
-      let result = "";
-      let clipped = false;
-      try {
-        while (result.length <= maxCharacters) {
-          const chunk = await reader.read();
-          if (chunk.done) break;
-          for (const item of (chunk.value as TextContent).items) {
-            if ("str" in item) result += item.str + (item.hasEOL ? "\n" : " ");
-            if (result.length > maxCharacters) {
-              clipped = true;
-              break;
-            }
-          }
-        }
-        if (clipped) await reader.cancel();
-      } finally {
-        reader.releaseLock();
-      }
+      const {
+        text: result,
+        clipped,
+        emptyPage,
+      } = await readPdfText(
+        doc,
+        book ? 1 : Number(page),
+        book ? doc.numPages : Number(page),
+        book,
+      );
       if (job.current !== number) return;
+      if (book && (clipped || emptyPage)) {
+        setMessage(
+          clipped
+            ? "El cuento supera los 12 000 caracteres. Elige un PDF más corto o pega el texto que quieras compartir."
+            : `La página ${emptyPage} no tiene texto seleccionable. Usa un PDF con texto o transcribe el cuento para importarlo completo.`,
+        );
+        return;
+      }
       const text = result.slice(0, maxCharacters).trim();
       setPreview(text);
       setMessage(
@@ -117,18 +168,22 @@ export function PdfFragment({
           ? "Esta página no contiene texto seleccionable. Puedes transcribir el fragmento."
           : clipped
             ? "Se muestran los primeros 12 000 caracteres de esta página. Elige el fragmento que vas a usar."
-            : "Página " +
-              page +
-              " de " +
-              doc.numPages +
-              ". Revisa el fragmento antes de añadirlo.",
+            : book
+              ? `Documento de ${doc.numPages} ${doc.numPages === 1 ? "página" : "páginas"}. Revisa el texto extraído antes de usarlo.`
+              : "Página " +
+                page +
+                " de " +
+                doc.numPages +
+                ". Revisa el fragmento antes de añadirlo.",
       );
     } catch (error) {
       if (job.current === number)
         setMessage(
           error instanceof Error && error.name === "PasswordException"
             ? "El PDF está protegido por contraseña. Elige un documento autorizado con texto disponible."
-            : "No pudimos extraer esta página. Puedes pegar un fragmento autorizado.",
+            : book
+              ? "No pudimos leer este PDF. Puedes pegar el texto autorizado del cuento."
+              : "No pudimos extraer esta página. Puedes pegar un fragmento autorizado.",
         );
     } finally {
       clearTimeout(timer);
@@ -141,11 +196,15 @@ export function PdfFragment({
   }
   return (
     <details>
-      <summary>Extraer texto de un libro o cuaderno PDF</summary>
+      <summary>
+        {book
+          ? "Importar un cuento en PDF"
+          : "Extraer texto de un libro o cuaderno PDF"}
+      </summary>
       <p>
-        El PDF se abre en este dispositivo. Solo se guarda el fragmento que
-        revises y añadas a la actividad. Elige un documento autorizado de hasta
-        16 MB con texto seleccionable.
+        {book
+          ? "El PDF se abre en este dispositivo. Elige un cuento de hasta 15 páginas y 16 MB con texto seleccionable. Solo se guarda el texto que revises."
+          : "El PDF se abre en este dispositivo. Solo se guarda el fragmento que revises y añadas a la actividad. Elige un documento autorizado de hasta 16 MB con texto seleccionable."}
       </p>
       <label>
         Elegir PDF en este dispositivo
@@ -172,26 +231,34 @@ export function PdfFragment({
       </label>
       {file && (
         <>
-          <label>
-            Página que quieres leer
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={page}
-              onChange={(e) => {
-                reset();
-                setPage(e.target.value);
-              }}
-            />
-          </label>
+          {!book && (
+            <label>
+              Página que quieres leer
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={page}
+                onChange={(e) => {
+                  reset();
+                  setPage(e.target.value);
+                }}
+              />
+            </label>
+          )}
           <button
             type="button"
             className="button button-outline"
             onClick={extract}
             disabled={busy}
           >
-            {busy ? "Leyendo la página…" : "Extraer esta página"}
+            {book
+              ? busy
+                ? "Leyendo el PDF…"
+                : "Extraer el texto del cuento"
+              : busy
+                ? "Leyendo la página…"
+                : "Extraer esta página"}
           </button>
         </>
       )}
@@ -202,7 +269,9 @@ export function PdfFragment({
       {preview !== "" && (
         <>
           <label>
-            Fragmento extraído para revisar
+            {book
+              ? "Texto extraído del cuento"
+              : "Fragmento extraído para revisar"}
             <textarea
               rows={5}
               maxLength={maxCharacters}
@@ -218,7 +287,9 @@ export function PdfFragment({
               if (onUse(preview.trim())) {
                 setPreview("");
                 setMessage(
-                  "Fragmento añadido al texto de lectura. Puedes editarlo antes de guardar.",
+                  book
+                    ? "Texto añadido al libro."
+                    : "Fragmento añadido al texto de lectura. Puedes editarlo antes de guardar.",
                 );
               } else
                 setMessage(
@@ -226,7 +297,7 @@ export function PdfFragment({
                 );
             }}
           >
-            Añadir fragmento al texto
+            {book ? "Usar este texto en el libro" : "Añadir fragmento al texto"}
           </button>
         </>
       )}

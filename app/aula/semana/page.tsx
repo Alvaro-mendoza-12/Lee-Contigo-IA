@@ -62,7 +62,7 @@ export default async function WeekPage({
     weekId: current.id,
   };
   const prefix = "Semana del " + weekLabel(current.id);
-  const count = current.alone + current.hinted + current.review;
+  const count = current.alone + current.hinted + current.review + (current.books ?? 0);
   return (
     <article className={styles.shell}>
       <nav className={styles.nav}>
@@ -94,8 +94,8 @@ export default async function WeekPage({
             : ""}
         </p>
         <p>
-          Esta meta cuenta las lecturas con una pregunta. Las prácticas del
-          taller y tus observaciones aparecen más abajo.
+          La meta cuenta los libros y las actividades de lectura terminados.
+          Las prácticas del taller y tus observaciones aparecen más abajo.
         </p>
         {report.editable && (
           <details className={styles.disclosure}>
@@ -245,8 +245,8 @@ export default async function WeekPage({
       <section className={styles.card}>
         <h2>Últimas cuatro semanas</h2>
         <p>
-          Las semanas empiezan el lunes, según la hora de Perú. Cada resultado
-          corresponde a una pregunta de la actividad.
+          Las semanas empiezan el lunes, según la hora de Perú. Los libros
+          terminados se muestran aparte de las respuestas.
         </p>
         <div className={reportStyles.history}>
           {report.weeks.map((row) => (
@@ -265,6 +265,7 @@ export default async function WeekPage({
                   <dt>Para volver a conversar</dt>
                   <dd>{row.review}</dd>
                 </div>
+                {!!row.books && <div><dt>Libros terminados</dt><dd>{row.books}</dd></div>}
               </dl>
               {row.target && <p>Meta acordada: {row.target}</p>}
               {row.minutes !== undefined && (

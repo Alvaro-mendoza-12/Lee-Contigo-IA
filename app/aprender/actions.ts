@@ -45,17 +45,23 @@ export async function studentAction(
     (await cookies()).set({ ...studentCookie(config), value: "", maxAge: 0 });
     redirect("/aprender");
   }
-  if (action !== "submit" || !form.has("choice")) return "Elige una respuesta.";
+  const completingBook = action === "complete-reading";
+  if (!completingBook && (action !== "submit" || !form.has("choice")))
+    return "Elige una respuesta.";
   const taskId = String(form.get("taskId") ?? "");
-  const r = await learnerRequest("submit", {
-    taskId,
-    choice: Number(form.get("choice")),
-    revision: Number(form.get("revision")),
-  });
+  const r = completingBook
+    ? await learnerRequest("complete-reading", { taskId })
+    : await learnerRequest("submit", {
+        taskId,
+        choice: Number(form.get("choice")),
+        revision: Number(form.get("revision")),
+      });
   if (!r.ok)
     return r.status === 401
       ? "Tu turno de lectura terminó. Pide otro código para continuar."
-      : "No pudimos guardar tu intento. Vuelve a probar.";
+      : completingBook
+        ? "No pudimos marcar el libro como terminado. Vuelve a probar."
+        : "No pudimos guardar tu intento. Vuelve a probar.";
   revalidatePath("/aprender");
   redirect(
     "/aprender?" +

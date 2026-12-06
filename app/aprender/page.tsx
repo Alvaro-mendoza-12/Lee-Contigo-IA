@@ -1,10 +1,13 @@
 import Link from "next/link";
 import Image from "next/image";
 import { ReadingTools } from "./reading-tools";
+import { ClassroomBook } from "./classroom-book";
+import { paginateClassroomBook } from "@/servidor-cuentas/classroom-book.mjs";
 import readerStyles from "./lector.module.css";
 import { learnerRequest } from "./session";
 import {
   StudentAnswerForm,
+  StudentBookForm,
   StudentCodeForm,
   StudentLogoutForm,
 } from "./student-form";
@@ -36,7 +39,8 @@ export default async function LearningRoom({
   const nextReading = current?.completedAt
     ? work?.tasks.find((task) => task.completedAt === null)
     : undefined;
-  const wordKey = current?.reviewedEditorialKey;
+  const wordKey =
+    current?.format === "book" ? undefined : current?.reviewedEditorialKey;
   const unavailable = response.status === 403 || response.status >= 500;
   const missingActivity = response.status === 404;
 
@@ -185,7 +189,7 @@ export default async function LearningRoom({
                 aria-labelledby="titulo-actividad"
               >
                 <h2 id="titulo-actividad">{current.title}</h2>
-                {current.guide && (
+                {current.format !== "book" && current.guide && (
                   <p>
                     {current.guide.genre} · {current.guide.skill}
                   </p>
@@ -199,50 +203,18 @@ export default async function LearningRoom({
                     </strong>
                   </div>
                 )}
-                <ReadingTools
-                  key={current.id}
-                  text={current.passage}
-                  review={
-                    current.completedAt
-                      ? {
-                          question: current.question,
-                          kind:
-                            current.guide?.skill === skillNames.sonidos
-                              ? "sounds"
-                              : "sentences",
-                          example: current.review,
-                        }
-                      : undefined
-                  }
-                />
-                {current.completedAt ? (
+                {current.format === "book" ? (
                   <>
-                    {current.guide && (
-                      <aside className={readerStyles.extension}>
-                        <h3>Ahora te toca crear</h3>
-                        <p>{current.guide.extension}</p>
-                        <details>
-                          <summary>
-                            Una palabra para llevar · {current.guide.word}
-                          </summary>
-                          <p>{current.guide.meaning}</p>
-                        </details>
-                        {isContextWordKey(wordKey) && (
-                          <Link
-                            className="button button-outline"
-                            href={
-                              "/herramientas/palabras?" +
-                              new URLSearchParams({
-                                palabra: wordKey,
-                                desde: current.id,
-                              })
-                            }
-                          >
-                            Practicar «{contextWords[wordKey].word}»
-                          </Link>
-                        )}
-                      </aside>
-                    )}
+                    <ClassroomBook
+                      key={current.id}
+                      title={current.title}
+                      pages={paginateClassroomBook(current.passage)}
+                      resumeKey={`${work.scope}:${current.id}`}
+                    >
+                      {!current.completedAt && (
+                        <StudentBookForm taskId={current.id} />
+                      )}
+                    </ClassroomBook>
                     {nextReading && (
                       <Link
                         className="button button-outline"
@@ -258,28 +230,93 @@ export default async function LearningRoom({
                   </>
                 ) : (
                   <>
-                    {current.isFollowUp && (
-                      <p>
-                        Antes de comprobar tu respuesta, señala qué parte del
-                        texto te ayudó y cuenta por qué.
-                      </p>
-                    )}
-                    {current.hint && (
-                      <div className={styles.notice} role="status">
-                        <p>
-                          <strong>Una pista para ti. </strong>
-                          {current.hint}
-                        </p>
-                        {current.retryPrompt && <p>{current.retryPrompt}</p>}
-                      </div>
-                    )}
-                    <StudentAnswerForm
-                      key={current.id + ":" + current.attempts}
-                      taskId={current.id}
-                      revision={current.attempts}
-                      question={current.question}
-                      choices={current.choices}
+                    <ReadingTools
+                      key={current.id}
+                      text={current.passage}
+                      review={
+                        current.completedAt
+                          ? {
+                              question: current.question,
+                              kind:
+                                current.guide?.skill === skillNames.sonidos
+                                  ? "sounds"
+                                  : "sentences",
+                              example: current.review,
+                            }
+                          : undefined
+                      }
                     />
+                    {current.completedAt ? (
+                      <>
+                        {current.format !== "book" && current.guide && (
+                          <aside className={readerStyles.extension}>
+                            <h3>Ahora te toca crear</h3>
+                            <p>{current.guide.extension}</p>
+                            <details>
+                              <summary>
+                                Una palabra para llevar · {current.guide.word}
+                              </summary>
+                              <p>{current.guide.meaning}</p>
+                            </details>
+                            {isContextWordKey(wordKey) && (
+                              <Link
+                                className="button button-outline"
+                                href={
+                                  "/herramientas/palabras?" +
+                                  new URLSearchParams({
+                                    palabra: wordKey,
+                                    desde: current.id,
+                                  })
+                                }
+                              >
+                                Practicar «{contextWords[wordKey].word}»
+                              </Link>
+                            )}
+                          </aside>
+                        )}
+                        {nextReading && (
+                          <Link
+                            className="button button-outline"
+                            href={
+                              "/aprender?" +
+                              new URLSearchParams({
+                                actividad: nextReading.id,
+                              }) +
+                              "#titulo-actividad"
+                            }
+                          >
+                            Leer «{nextReading.title}»
+                          </Link>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        {current.isFollowUp && (
+                          <p>
+                            Antes de comprobar tu respuesta, señala qué parte
+                            del texto te ayudó y cuenta por qué.
+                          </p>
+                        )}
+                        {current.hint && (
+                          <div className={styles.notice} role="status">
+                            <p>
+                              <strong>Una pista para ti. </strong>
+                              {current.hint}
+                            </p>
+                            {current.retryPrompt && (
+                              <p>{current.retryPrompt}</p>
+                            )}
+                          </div>
+                        )}
+                        <StudentAnswerForm
+                          key={current.id + ":" + current.attempts}
+                          taskId={current.id}
+                          revision={current.attempts}
+                          question={current.question}
+                          choices={current.choices}
+                        />
+                      </>
+                    )}
                   </>
                 )}
               </section>

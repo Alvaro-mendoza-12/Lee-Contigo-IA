@@ -406,6 +406,7 @@ export default async function Classroom({
                       assigned,
                       finished,
                       understood,
+                      booksFinished,
                     }) => ({
                       id,
                       alias,
@@ -415,6 +416,7 @@ export default async function Classroom({
                       assigned,
                       finished,
                       understood,
+                      booksFinished,
                     }),
                   )}
                   groups={data.groups.map(({ id, name, course }) => ({
@@ -694,7 +696,9 @@ export default async function Classroom({
                             <span>{t.title}</span>
                             <small>
                               {t.completedAt
-                                ? t.understood
+                                ? t.format === "book"
+                                  ? "Libro terminado"
+                                  : t.understood
                                   ? "Resolvió la pregunta" +
                                     (t.attempts === 2
                                       ? " con pista"
@@ -848,8 +852,8 @@ export default async function Classroom({
                   <h2>Preparar una actividad</h2>
                 </div>
                 <p>
-                  Elige una lectura preparada o comparte un fragmento propio.
-                  Cada actividad incluye una pregunta y una pista.
+                  Elige una actividad con pregunta o comparte un cuento como un
+                  libro de aula.
                 </p>
                 <AssignmentForm key={space.id} space={space.id} data={data} />
               </section>
