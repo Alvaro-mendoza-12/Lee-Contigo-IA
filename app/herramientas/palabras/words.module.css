@@ -87,6 +87,18 @@
   margin-inline: 0;
   font-size: clamp(1.05rem, 2.5vw, 1.25rem);
 }
+.scene {
+  border-inline-start: 0.25rem solid #6d9982;
+  border-radius: 0.5rem;
+  background: var(--mint);
+  padding: 0.65rem 0.85rem;
+}
+
+.finishActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
 
 .step {
   margin: 0 0 0.45rem;

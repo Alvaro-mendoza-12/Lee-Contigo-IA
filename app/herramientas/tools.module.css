@@ -160,17 +160,19 @@
   outline-offset: 3px;
 }
 
-.question {
+.conversationPrompt {
   display: grid;
-  min-height: 7.5rem;
-  align-items: center;
-  margin: 0;
+  gap: 0.55rem;
   padding: 0.85rem 1rem;
   border-radius: 1rem;
+  background: var(--warm);
+}
+
+.conversationPrompt p {
+  margin: 0;
 }
 
 .question {
-  background: var(--warm);
   font-size: clamp(1.15rem, 2.4vw, 1.6rem);
   font-weight: 800;
   line-height: 1.35;
@@ -186,8 +188,5 @@
   }
   .cardHeading {
     gap: 0.55rem;
-  }
-  .question {
-    min-height: 5.5rem;
   }
 }

@@ -157,7 +157,12 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
     await child.getByRole("textbox", { name: "Tu respuesta" }).fill("tubo");
     await child.getByRole("button", { name: "Comprobar" }).click();
     await expect(child.getByText("¡Bien escrito!")).toBeVisible();
-    await child.getByRole("link", { name: "Volver a mi taller" }).click();
+    await child.getByRole("button", { name: "Siguiente frase" }).click();
+    await child.getByRole("button", { name: "tuvo", exact: true }).click();
+    await child.getByRole("button", { name: "Comprobar" }).click();
+    await child.getByRole("button", { name: "Escribir mi propia frase" }).click();
+    await child.getByRole("region", { name: "Ahora una frase tuya" })
+      .getByRole("link", { name: "Volver a mi taller" }).click();
     await expect(child).toHaveURL(finishedURL);
     await child.getByRole("link", { name: "Volver a mis lecturas" }).click();
     await expect(

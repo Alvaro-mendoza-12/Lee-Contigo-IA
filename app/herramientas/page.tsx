@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireReadingAccess } from "@/lib/reading-access";
+import { getConversationMoment } from "@/lib/reading";
 import art from "@/public/images/portada-lectura-compartida.webp";
 import { ReadingTools } from "./reading-tools";
 import styles from "./tools.module.css";
@@ -20,8 +21,13 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function ReadingToolsPage() {
+export default async function ReadingToolsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ momento?: string }>;
+}) {
   const { scope, kind } = await requireReadingAccess();
+  const { momento } = await searchParams;
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       <div className={styles.page}>
@@ -35,7 +41,7 @@ export default async function ReadingToolsPage() {
           </div>
           <Image src={art} alt="" sizes="(max-width: 640px) 100vw, 390px" />
         </header>
-        <ReadingTools />
+        <ReadingTools initialMoment={getConversationMoment(momento)} />
         <nav className={styles.practiceLinks} aria-label="Prácticas de lectura">
           <Link className={styles.workshop} href="/taller-lectura">
             <PencilLine aria-hidden="true" size={22} />

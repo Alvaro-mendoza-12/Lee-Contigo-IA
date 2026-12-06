@@ -288,7 +288,12 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       child.getByRole("heading", { name: "Palabras con pistas" }),
     ).toBeVisible();
     await expect(child.getByText(/Busca cómo entender «surco»/)).toBeVisible();
-    await child.getByRole("link", { name: "Volver a mi lectura" }).click();
+    await answer(child, "La abertura es larga y estrecha.");
+    await child.getByRole("button", { name: "Probar en otra frase" }).click();
+    await answer(child, "Una línea hundida en la tierra.");
+    await child.getByRole("button", { name: "Terminar práctica" }).click();
+    const summary = child.getByRole("region", { name: "Una palabra para recordar" });
+    await summary.getByRole("link", { name: "Volver a mi lectura" }).click();
     await expect(child).toHaveURL(/\/aprender\?actividad=.*#titulo-actividad$/);
     await expect(
       child.getByRole("heading", { name: "Una línea en la tierra" }),

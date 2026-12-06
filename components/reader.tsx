@@ -19,6 +19,7 @@ import {
   fontSteps,
   paginateStory,
   readingGoals,
+  type ConversationMoment,
   type ReadingGoal,
 } from "@/lib/reading";
 import { StoryArt } from "./art";
@@ -49,12 +50,14 @@ export function Reader({
   accompanied = false,
   goal = "imaginar",
   duration,
+  conversationMoment,
 }: {
   story: Story;
   initialLevel: Level;
   accompanied?: boolean;
   goal?: ReadingGoal;
   duration?: ReadingDuration;
+  conversationMoment?: ConversationMoment;
 }) {
   const level = initialLevel;
   const [size, setSize] = useReadingFont();
@@ -89,6 +92,10 @@ export function Reader({
   const current = pages[index];
   const lastPage = index === pages.length - 1;
   const practiceHref = `/practicar/${story.id}?nivel=${level}`;
+  const returningToConversation = Boolean(conversationMoment && !duration);
+  const backHref = returningToConversation
+    ? `/herramientas?momento=${conversationMoment}#tools-conversation`
+    : `/biblioteca?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`;
   const questionOnPage =
     accompanied && goal === "evidencia"
       ? version.questions.find(
@@ -244,11 +251,11 @@ export function Reader({
     <div className="container reader-page book-reader">
       <Journey current={2} />
       <Link
-        href={`/biblioteca?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`}
+        href={backHref}
         className="back-link"
       >
         <ArrowLeft size={16} aria-hidden="true" />
-        Volver a las historias
+        {returningToConversation ? "Volver a conversar" : "Volver a las historias"}
       </Link>
       <LumaCompanion
         context="reader"

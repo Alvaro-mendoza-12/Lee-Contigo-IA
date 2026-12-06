@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getStory, getLevel, stories } from "@/lib/stories";
 import { Reader } from "@/components/reader";
 import { GuardiaCuento } from "@/components/guardia-cuento";
-import { getReadingGoal } from "@/lib/reading";
+import { getConversationMoment, getReadingGoal } from "@/lib/reading";
 import { requireReadingAccess } from "@/lib/reading-access";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { getReadingDuration } from "@/lib/reading-duration";
@@ -23,9 +23,15 @@ export default async function StoryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ nivel?: string; juntos?: string; objetivo?: string; tiempo?: string }>;
+  searchParams: Promise<{
+    nivel?: string;
+    juntos?: string;
+    objetivo?: string;
+    tiempo?: string;
+    conversar?: string;
+  }>;
 }) {
-  const [{ id }, { nivel, juntos, objetivo, tiempo }] = await Promise.all([
+  const [{ id }, { nivel, juntos, objetivo, tiempo, conversar }] = await Promise.all([
     params,
     searchParams,
   ]);
@@ -43,6 +49,7 @@ export default async function StoryPage({
           accompanied={juntos === "1"}
           goal={getReadingGoal(objetivo)}
           duration={duration}
+          conversationMoment={getConversationMoment(conversar)}
         />
       </GuardiaCuento>
     </ReadingWorkspace>

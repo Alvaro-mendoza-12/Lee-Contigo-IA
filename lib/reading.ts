@@ -92,3 +92,10 @@ export type ReadingGoal = keyof typeof readingGoals;
 export function getReadingGoal(value?: string): ReadingGoal {
   return value === "evidencia" || value === "explicar" ? value : "imaginar";
 }
+
+export const conversationMoments = ["antes", "durante", "despues"] as const;
+export type ConversationMoment = (typeof conversationMoments)[number];
+
+export function getConversationMoment(value: unknown) {
+  return conversationMoments.find((moment) => moment === value);
+}

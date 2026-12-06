@@ -20,6 +20,8 @@ test("las prácticas usan pistas literales y nuevas frases en las tres etapas", 
       key,
     );
     assert.equal(source.passage.includes(lesson.transfer.prompt), false, key);
+    assert.ok(lesson.transfer.scene.length > 0, key);
+    assert.equal(source.passage.includes(lesson.transfer.scene), false, key);
     assert.notEqual(source.question, lesson.meaning.prompt, key);
     for (const question of [lesson.meaning, lesson.transfer]) {
       assert.ok(question.choices[question.correct], key);

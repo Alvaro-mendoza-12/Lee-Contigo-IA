@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowRight, Lightbulb } from "lucide-react";
 import type { ContextWordLesson } from "@/lib/context-words";
 import styles from "./words.module.css";
@@ -8,9 +9,11 @@ import styles from "./words.module.css";
 export function WordPractice({
   lesson,
   passage,
+  next,
 }: {
   lesson: ContextWordLesson;
   passage: string;
+  next: { href: string; label: string };
 }) {
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
@@ -59,36 +62,57 @@ export function WordPractice({
           Cuando otra palabra te detenga, relee la frase y la que viene antes o
           después. Si aún queda duda, pregunta qué significa.
         </p>
-        <button
-          className="button button-outline"
-          type="button"
-          onClick={() => move(0)}
-        >
-          Practicar otra vez
-        </button>
+        <div className={styles.finishActions}>
+          <Link className="button" href={next.href}>
+            {next.label} <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <button
+            className="button button-outline"
+            type="button"
+            onClick={() => move(0)}
+          >
+            Practicar otra vez
+          </button>
+        </div>
       </section>
     );
   }
 
   return (
-    <div className={styles.layout}>
-      <section className={styles.card} aria-labelledby={textId}>
-        <h2 id={textId}>Lee lo que pasó</h2>
-        <blockquote className={styles.passage}>{passage}</blockquote>
-        <details>
-          <summary>¿Cómo busco una pista?</summary>
-          <p>
-            Encuentra «{lesson.word}». Lee su frase y las de al lado. Busca una
-            acción o un detalle que te ayude a entenderla.
-          </p>
-        </details>
-      </section>
+    <div className={step === 0 ? styles.layout : undefined}>
+      {step === 0 && (
+        <section className={styles.card} aria-label="Texto de la práctica">
+          <h2>Lee lo que pasó</h2>
+          <blockquote className={styles.passage} id={textId}>
+            {passage}
+          </blockquote>
+          <details>
+            <summary>¿Cómo busco una pista?</summary>
+            <p>
+              Encuentra «{lesson.word}». Lee su frase y las de al lado. Busca una
+              acción o un detalle que te ayude a entenderla.
+            </p>
+          </details>
+          <a className={styles.back} href="#palabra-practica">
+            Ir a la pregunta
+          </a>
+        </section>
+      )}
       <section className={styles.card} aria-labelledby="palabra-practica">
         <p className={styles.step}>Paso {step + 1} de 2</p>
         <h2 tabIndex={-1} ref={heading} id="palabra-practica">
           {step === 0 ? "Encuentra la pista" : "Pruébala en otra frase"}
         </h2>
-        <fieldset className={styles.options} disabled={outcome !== null}>
+        {step === 1 && (
+          <p className={styles.scene} id={textId}>
+            {lesson.transfer.scene}
+          </p>
+        )}
+        <fieldset
+          className={styles.options}
+          disabled={outcome !== null}
+          aria-describedby={textId}
+        >
           <legend>{question.prompt}</legend>
           {question.choices.map((option, index) => (
             <label key={option}>

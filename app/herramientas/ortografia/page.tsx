@@ -48,6 +48,9 @@ export default async function SpellingPage({
   const examples = (
     Object.keys(spellingContrasts) as SpellingContrastKey[]
   ).filter((example) => spellingContrasts[example].stage === lesson.stage);
+  const nextExample = fromWorkshop
+    ? undefined
+    : examples[examples.indexOf(key) + 1];
 
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
@@ -78,7 +81,23 @@ export default async function SpellingPage({
             ))}
           </nav>
         )}
-        <SpellingPractice key={key} lesson={lesson} />
+        <SpellingPractice
+          key={key}
+          lesson={lesson}
+          next={
+            nextExample
+              ? {
+                  href: href(nextExample),
+                  label: `Siguiente escena · ${spellingContrasts[nextExample].title}`,
+                }
+              : {
+                  href: back,
+                  label: fromWorkshop
+                    ? "Volver a mi taller"
+                    : "Volver a herramientas",
+                }
+          }
+        />
         {!fromWorkshop && (
           <nav className={styles.picks} aria-label="Prácticas de esta etapa">
             {examples.map((example) => (

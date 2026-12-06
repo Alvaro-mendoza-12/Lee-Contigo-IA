@@ -9,12 +9,16 @@ import { finishWorkshop } from "./actions";
 import { ProblemBoard, ProblemCheck } from "./problem-tools";
 import styles from "./workshop.module.css";
 
+type NextPractice = { href: string; label: string };
+
 export function Workshop({
   lesson,
   assignment,
+  next,
 }: {
   lesson: WorkshopLesson;
   assignment?: WorkshopAssignment;
+  next: NextPractice;
 }) {
   const [step, setStep] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
@@ -151,12 +155,16 @@ export function Workshop({
                 >
                   Comprobar mi respuesta
                 </button>
-                {missed !== null && <a href="#texto-taller">Volver al texto</a>}
+                <a href="#texto-taller">Volver al texto</a>
               </div>
             )}
           </>
         ) : (
-          <WorkshopWriting writing={lesson.writing} assignment={assignment} />
+          <WorkshopWriting
+            writing={lesson.writing}
+            assignment={assignment}
+            next={next}
+          />
         )}
       </section>
     </div>
@@ -164,14 +172,16 @@ export function Workshop({
 }
 
 const writingSteps = ["Piensa", "Escribe", "Revisa"] as const;
-type WritingStep = (typeof writingSteps)[number];
+type WritingStep = (typeof writingSteps)[number] | "Terminada";
 
 function WorkshopWriting({
   writing,
   assignment,
+  next,
 }: {
   writing: WorkshopLesson["writing"];
   assignment?: WorkshopAssignment;
+  next: NextPractice;
 }) {
   const [phase, setPhase] = useState<WritingStep>("Piensa");
   const [draft, setDraft] = useState("");
@@ -186,6 +196,19 @@ function WorkshopWriting({
     hasMoved.current = true;
     setPhase(next);
   }
+
+  if (phase === "Terminada")
+    return (
+      <div className={styles.writingPanel}>
+        <h3 ref={heading} tabIndex={-1}>
+          Práctica terminada
+        </h3>
+        <p>Leíste, buscaste pistas y revisaste tu idea.</p>
+        <Link className="button" href={next.href}>
+          {next.label} <ArrowRight aria-hidden="true" size={18} />
+        </Link>
+      </div>
+    );
 
   return (
     <>
@@ -283,13 +306,24 @@ function WorkshopWriting({
               <summary>Ver un ejemplo</summary>
               <p>{writing.example}</p>
             </details>
-            <button
-              type="button"
-              className={styles.textLink}
-              onClick={() => goToPhase("Escribe")}
-            >
-              Volver al borrador
-            </button>
+            <div className={styles.actions}>
+              {!assignment && (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => goToPhase("Terminada")}
+                >
+                  Terminar práctica
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.textLink}
+                onClick={() => goToPhase("Escribe")}
+              >
+                Volver al borrador
+              </button>
+            </div>
             {assignment && <WorkshopFinish assignment={assignment} />}
           </>
         )}

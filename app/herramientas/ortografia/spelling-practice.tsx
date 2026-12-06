@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ArrowRight, Lightbulb } from "lucide-react";
 import {
   normalizeSpelling,
@@ -11,7 +12,13 @@ import spellingStyles from "./spelling.module.css";
 
 type Feedback = "hint" | "correct" | "example";
 
-export function SpellingPractice({ lesson }: { lesson: SpellingContrast }) {
+export function SpellingPractice({
+  lesson,
+  next,
+}: {
+  lesson: SpellingContrast;
+  next: { href: string; label: string };
+}) {
   const [step, setStep] = useState(0);
   const [draft, setDraft] = useState("");
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -61,13 +68,18 @@ export function SpellingPractice({ lesson }: { lesson: SpellingContrast }) {
           </div>
         </details>
         <p>Relee tu texto. ¿Las palabras dicen lo que querías contar?</p>
-        <button
-          type="button"
-          className="button button-outline"
-          onClick={() => move(0)}
-        >
-          Practicar otra vez
-        </button>
+        <div className={styles.finishActions}>
+          <Link className="button" href={next.href}>
+            {next.label} <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+          <button
+            type="button"
+            className="button button-outline"
+            onClick={() => move(0)}
+          >
+            Practicar otra vez
+          </button>
+        </div>
       </section>
     );
   }

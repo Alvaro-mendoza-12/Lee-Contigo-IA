@@ -14,7 +14,7 @@ export type ContextWordLesson = {
   stage: Stage;
   clue: string;
   meaning: WordQuestion;
-  transfer: WordQuestion;
+  transfer: WordQuestion & { scene: string };
 };
 
 export const contextWords = {
@@ -34,7 +34,8 @@ export const contextWords = {
       explanation: "Levantar el sombrero puede ser una manera de decir hola.",
     },
     transfer: {
-      prompt: "Al llegar, Ivo levanta la mano y sonríe a Luz. ¿Qué hizo Ivo?",
+      scene: "Al llegar, Ivo levanta la mano y sonríe a Luz.",
+      prompt: "¿Qué hizo Ivo?",
       choices: ["Escondió la mano.", "Saludó a Luz.", "Le pidió un lápiz."],
       correct: 1,
       hint: "Piensa para qué usa la mano al llegar.",
@@ -59,8 +60,8 @@ export const contextWords = {
         "La segunda oración dice cómo es el surco. Las semillas cuentan para qué lo usa Mara.",
     },
     transfer: {
-      prompt:
-        "Después de la lluvia, el agua dejó un surco junto al camino. ¿Qué verías allí?",
+      scene: "Después de la lluvia, el agua dejó un surco junto al camino.",
+      prompt: "¿Qué verías allí?",
       choices: [
         "Un montón de hojas.",
         "Un charco redondo.",
@@ -89,8 +90,8 @@ export const contextWords = {
         "Las líneas que quedan en el papel muestran que aquí «impresión» es una marca.",
     },
     transfer: {
-      prompt:
-        "«Me dio la impresión de que la sala estaba vacía». ¿Qué quiere decir «impresión» aquí?",
+      scene: "«Me dio la impresión de que la sala estaba vacía».",
+      prompt: "¿Qué quiere decir «impresión» aquí?",
       choices: [
         "Una marca de tinta.",
         "Una idea que me hice al mirar.",
@@ -119,8 +120,8 @@ export const contextWords = {
         "Las letras que sobresalían son partes del relieve. Puedes sentirlas pasando un dedo sobre la moneda.",
     },
     transfer: {
-      prompt:
-        "En el dibujo de plastilina, la nariz quedó en relieve. ¿Qué pasaría al recorrerlo con un dedo?",
+      scene: "En el dibujo de plastilina, la nariz quedó en relieve.",
+      prompt: "¿Qué sentirías al pasar un dedo por el dibujo?",
       choices: [
         "El dedo subiría al pasar por la nariz.",
         "La nariz se sentiría plana.",
@@ -149,8 +150,8 @@ export const contextWords = {
         "La mano se mueve delante de la caja y la luz se enciende. Aquí el sensor detecta ese movimiento.",
     },
     transfer: {
-      prompt:
-        "En un invernadero, un sensor avisa cuando sube mucho la temperatura. ¿Qué reconoce en ese caso?",
+      scene: "En un invernadero, un sensor avisa cuando sube mucho la temperatura.",
+      prompt: "¿Qué reconoce el sensor en ese caso?",
       choices: [
         "El color de las macetas.",
         "Los nombres de las plantas.",
@@ -179,8 +180,8 @@ export const contextWords = {
         "«Repetían» da una pista y los instrumentos orientan hacia una canción. Su estribillo es la parte que vuelve a cantarse.",
     },
     transfer: {
-      prompt:
-        "En una canción, cada estrofa cuenta algo nuevo y después vuelve «Aquí estamos otra vez». ¿Qué parte funciona como estribillo?",
+      scene: "En una canción, cada estrofa cuenta algo nuevo y después vuelve «Aquí estamos otra vez».",
+      prompt: "¿Qué parte funciona como estribillo?",
       choices: [
         "La primera estrofa entera.",
         "La frase que vuelve después de cada estrofa.",

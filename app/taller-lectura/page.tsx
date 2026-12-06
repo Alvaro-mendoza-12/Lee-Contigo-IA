@@ -114,25 +114,22 @@ export default async function WorkshopPage({
   const workshopUrl = (key: Stage, variant: WorkshopVariant) =>
     "/taller-lectura?" +
     new URLSearchParams({ etapa: key, texto: variant, ...weeklyContext });
+  const returnHref = assignment
+    ? "/aprender"
+    : weeklyContext
+      ? weeklyUrl
+      : "/herramientas";
+  const returnLabel = assignment
+    ? "Mis lecturas"
+    : weeklyContext
+      ? "Plan semanal"
+      : "Herramientas de lectura";
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       <div className={styles.page}>
-        <Link
-          className={styles.back}
-          href={
-            assignment
-              ? "/aprender"
-              : weeklyContext
-                ? weeklyUrl
-                : "/herramientas"
-          }
-        >
+        <Link className={styles.back} href={returnHref}>
           <ArrowLeft aria-hidden="true" size={18} />{" "}
-          {assignment
-            ? "Mis lecturas"
-            : weeklyContext
-              ? "Plan semanal"
-              : "Herramientas de lectura"}
+          {returnLabel}
         </Link>
         <header className={styles.hero}>
           <BookOpen aria-hidden="true" />
@@ -174,6 +171,16 @@ export default async function WorkshopPage({
           key={assignment?.id ?? lesson.title}
           lesson={lesson}
           assignment={assignment}
+          next={
+            newText
+              ? {
+                  href: returnHref,
+                  label: weeklyContext
+                    ? "Volver al plan semanal"
+                    : "Volver a herramientas",
+                }
+              : { href: workshopUrl(stage, "nuevo"), label: "Leer el siguiente texto" }
+          }
         />
         {kind === "adult" && (
           <section

@@ -50,12 +50,16 @@ export default async function ContextWordsPage({
   const words = (Object.keys(contextWords) as ContextWordKey[]).filter(
     (word) => contextWords[word].stage === lesson.stage,
   );
+  const nextWord = fromAssignment ? undefined : words[words.indexOf(key) + 1];
+  const returnLabel = fromAssignment
+    ? "Volver a mi lectura"
+    : "Herramientas de lectura";
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       <div className={styles.page}>
         <Link href={returnUrl} className={styles.back}>
           <ArrowLeft size={18} aria-hidden="true" />
-          {fromAssignment ? "Volver a mi lectura" : "Herramientas de lectura"}
+          {returnLabel}
         </Link>
         <header className={styles.hero}>
           <BookOpenText size={27} aria-hidden="true" />
@@ -79,7 +83,22 @@ export default async function ContextWordsPage({
             ))}
           </nav>
         )}
-        <WordPractice key={key} lesson={lesson} passage={text.passage} />
+        <WordPractice
+          key={key}
+          lesson={lesson}
+          passage={text.passage}
+          next={
+            nextWord
+              ? {
+                  href: href(nextWord),
+                  label: `Practicar «${contextWords[nextWord].word}»`,
+                }
+              : {
+                  href: returnUrl,
+                  label: fromAssignment ? returnLabel : "Volver a herramientas",
+                }
+          }
+        />
         {!fromAssignment && words.length > 1 && (
           <nav className={styles.picks} aria-label="Palabras de esta etapa">
             {words.map((word) => (
