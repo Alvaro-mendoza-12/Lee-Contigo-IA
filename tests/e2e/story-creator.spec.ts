@@ -765,7 +765,7 @@ test("un cuento creado mantiene sus seis páginas legibles a 320 px con letra gr
   }
 });
 
-test("el lector sigue disponible si el navegador no permite guardar", async ({
+test("un cuento sin guardar conserva la página hasta que el lector decide salir", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -807,4 +807,37 @@ test("el lector sigue disponible si el navegador no permite guardar", async ({
   ).toBeVisible();
   await page.getByRole("button", { name: "Página siguiente" }).click();
   await expect(page.getByText(/Página 2 de/)).toBeVisible();
+
+  const shelfButton = page.getByRole("button", {
+    name: "Mis libros",
+    exact: true,
+  });
+  const confirmation = page.getByRole("dialog", {
+    name: "¿Salir de este cuento?",
+  });
+  await shelfButton.click();
+  const keepReading = confirmation.getByRole("button", {
+    name: "Seguir leyendo",
+  });
+  await expect(keepReading).toBeFocused();
+  await keepReading.click();
+  await expect(shelfButton).toBeFocused();
+  await expect(page.getByText(/Página 2 de/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Crear otro cuento" }).click();
+  await expect(confirmation).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(confirmation).toBeHidden();
+  await expect(page.getByText(/Página 2 de/)).toBeVisible();
+
+  await page.getByRole("link", { name: "Volver a las historias" }).click();
+  await expect(confirmation).toBeVisible();
+  await keepReading.click();
+  await expect(page).toHaveURL(/\/crear$/);
+  await expect(page.getByText(/Página 2 de/)).toBeVisible();
+
+  await shelfButton.click();
+  await confirmation.getByRole("button", { name: "Salir del cuento" }).click();
+  await expect(page.getByRole("region", { name: "Mis libros" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: story.title })).toHaveCount(0);
 });

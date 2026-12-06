@@ -12,7 +12,7 @@ async function enter(page: Page, code: string) {
     page.getByRole("heading", { name: "Mi camino de lectura" }),
   ).toBeVisible();
 }
-test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de tres escenas y camino de actividades", async ({
+test("cada lector conserva su avatar, borrador, página del cuento y camino de actividades en su propio perfil", async ({
   page,
   browser,
   baseURL,
@@ -101,6 +101,15 @@ test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de 
       .getByRole("button", { name: "Elegir la siguiente escena" })
       .click();
     await child.getByRole("button", { name: "La carta", exact: true }).click();
+    await child.getByRole("link", { name: "Mi espacio de lectura" }).click();
+    await child.goto("/crear");
+    await expect(
+      child.getByRole("button", { name: "Nudo", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      child.getByRole("button", { name: "La carta", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(child.getByText("2 de 3 escenas elegidas.")).toBeVisible();
     await child
       .getByRole("button", { name: "Elegir la siguiente escena" })
       .click();
@@ -115,6 +124,7 @@ test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de 
       await child.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(375);
     await child.getByRole("button", { name: "Página siguiente" }).click();
+    await child.reload();
     await expect(
       child.getByText(/Junto al camino había una carta/),
     ).toBeVisible();
@@ -126,6 +136,43 @@ test("dos lectores en el mismo dispositivo conservan su propio avatar, libro de 
     await expect(
       child.getByRole("heading", { name: "El mapa de la estrella azul" }),
     ).toBeVisible();
+    await expect(
+      child.getByText(/Junto al camino había una carta/),
+    ).toBeVisible();
+    await child.getByRole("button", { name: "Editar mi cuento" }).click();
+    await child.getByRole("button", { name: "El puente", exact: true }).click();
+    await child.reload();
+    await expect(
+      child.getByRole("button", { name: "El puente", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await child.getByRole("button", { name: "Leer mi libro guardado" }).click();
+    await expect(
+      child.getByText(/Junto al camino había una carta/),
+    ).toBeVisible();
+    await child.getByRole("button", { name: "Retomar mi borrador" }).click();
+    await expect(
+      child.getByRole("button", { name: "El puente", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await child.getByText("Descartar borrador", { exact: true }).click();
+    await child.getByRole("button", { name: "Confirmar descarte" }).click();
+    await expect(
+      child.getByText(/Junto al camino había una carta/),
+    ).toBeVisible();
+    const storyKey = await child.evaluate(() =>
+      Object.keys(localStorage).find((name) =>
+        name.startsWith("lee-contigo-mi-historia:"),
+      ),
+    );
+    expect(storyKey).toBeTruthy();
+    await child.evaluate((key) => {
+      const { book } = JSON.parse(localStorage.getItem(key!)!);
+      localStorage.setItem(
+        key!,
+        JSON.stringify({ picks: book.picks, until: book.until }),
+      );
+    }, storyKey);
+    await child.reload();
+    await expect(child.getByText(/Una tortuga encontró/)).toBeVisible();
     await child.evaluate(() => {
       const key = Object.keys(localStorage).find((name) =>
         name.startsWith("lee-contigo-mi-historia:"),

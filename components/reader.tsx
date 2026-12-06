@@ -279,6 +279,7 @@ export function Reader({
           <div className="reading-content">
             {duration && (
               <ReadingSession
+                storyId={story.id}
                 duration={duration}
                 practiceHref={lastPage || fullText ? practiceHref : undefined}
                 onPractice={finishStory}

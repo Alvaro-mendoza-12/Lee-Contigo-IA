@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { openMaterials } from "./helpers/aula";
 import { openAccount, grantPilot } from "./helpers/comercial";
 
-test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirarlo de una pantalla infantil abierta", async ({
+test("abrir el material recién guardado con un filtro activo, asignarlo y retirarlo de una pantalla infantil abierta", async ({
   page,
   browser,
 }) => {
@@ -16,23 +16,43 @@ test("guardar material antes de crear lectores, buscarlo, reutilizarlo y retirar
   await grantPilot(page, 3);
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
   await openMaterials(page);
-  await page.getByLabel("Material de partida").selectOption("fluidez");
-  await page.getByLabel("Título del material").fill(title);
-  await page
+  const editor = page.locator("#preparar");
+  const library = page.locator("#materiales");
+  await editor.getByLabel("Material de partida").selectOption("inicial");
+  await editor.getByLabel("Título del material").fill("La nube del jardín");
+  await editor
     .getByRole("checkbox", { name: /Es material de LeeContigo/ })
     .check();
-  await page.getByRole("button", { name: "Guardar material" }).click();
+  await editor.getByRole("button", { name: "Guardar material" }).click();
+  const firstMaterial = library.getByRole("link", {
+    name: "La nube del jardín",
+  });
+  await expect(firstMaterial).toBeVisible();
+  const firstMaterialHref = (await firstMaterial.getAttribute("href")) ?? "";
+  const savedMaterial = editor.getByRole("link", {
+    name: "Abrir material guardado",
+  });
+  await expect(savedMaterial).toHaveAttribute("href", firstMaterialHref);
+  await library.getByLabel("Buscar por título").fill("arbol");
+  await library.getByLabel("Filtrar por etapa").selectOption("inicial");
+  await editor.getByLabel("Material de partida").selectOption("fluidez");
+  await editor.getByLabel("Título del material").fill(title);
+  await editor
+    .getByRole("checkbox", { name: /Es material de LeeContigo/ })
+    .check();
+  await editor.getByRole("button", { name: "Guardar material" }).click();
   await expect(
-    page.getByText("Material guardado en la biblioteca."),
+    editor.getByText("Material guardado en la biblioteca."),
   ).toBeVisible();
-  await page.getByLabel("Buscar por título").fill("arbol");
-  await page.getByLabel("Filtrar por etapa").selectOption("inicial");
-  await expect(page.getByText("0 materiales disponibles")).toBeVisible();
-  await page.getByLabel("Filtrar por etapa").selectOption("fluidez");
-  await page.getByRole("link", { name: title }).click();
+  await expect(savedMaterial).not.toHaveAttribute("href", firstMaterialHref);
+  await expect(library.getByText("0 materiales disponibles")).toBeVisible();
+  await savedMaterial.click();
   const material = page.locator("#material-elegido");
   await expect(material.getByRole("heading", { name: title })).toBeVisible();
   const materialUrl = page.url();
+  await library.getByLabel("Buscar por título").fill("arbol");
+  await library.getByLabel("Filtrar por etapa").selectOption("fluidez");
+  await expect(library.getByRole("link", { name: title })).toBeVisible();
   await material.getByText("Revisar texto, pregunta y pista").click();
   await expect(
     material.getByText(/Un camino por donde pasar \(respuesta correcta\)/),

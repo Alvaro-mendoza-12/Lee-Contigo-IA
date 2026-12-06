@@ -73,95 +73,227 @@ const scenes: { label: string; question: string; cards: Card[] }[] = [
   },
 ];
 const lifetime = 7 * 86400000;
+type SavedBook = { picks: number[]; until: number; page: number };
+type Draft = {
+  picks: (number | null)[];
+  until: number;
+  step: number;
+  page: number | null;
+};
+type Progress = {
+  book: SavedBook | null;
+  draft: Draft | null;
+  expired: boolean;
+};
+const emptyPicks = [null, null, null];
+const emptyProgress: Progress = { book: null, draft: null, expired: false };
+
+function storyExpiry() {
+  return Date.now() + lifetime;
+}
+
+function isSceneIndex(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value < scenes.length
+  );
+}
+
+function isCurrent(until: unknown, now: number): until is number {
+  return (
+    typeof until === "number" && until > now && until <= now + lifetime + 60000
+  );
+}
+
+function readProgress(key: string): Progress {
+  let progress = emptyProgress;
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return progress;
+    const stored = JSON.parse(raw);
+    if (!stored || typeof stored !== "object") return progress;
+    const now = Date.now();
+    const book = "book" in stored ? stored.book : stored;
+    const draft = stored.draft;
+    progress = {
+      book:
+        isCurrent(book?.until, now) &&
+        Array.isArray(book.picks) &&
+        book.picks.length === scenes.length &&
+        book.picks.every(isSceneIndex)
+          ? {
+              picks: book.picks,
+              until: book.until,
+              page: isSceneIndex(book.page) ? book.page : 0,
+            }
+          : null,
+      draft:
+        isCurrent(draft?.until, now) &&
+        Array.isArray(draft.picks) &&
+        draft.picks.length === scenes.length &&
+        draft.picks.every(
+          (pick: unknown) => pick === null || isSceneIndex(pick),
+        ) &&
+        isSceneIndex(draft.step)
+          ? {
+              picks: draft.picks,
+              until: draft.until,
+              step: draft.step,
+              page:
+                isSceneIndex(draft.page) && draft.picks.every(isSceneIndex)
+                  ? draft.page
+                  : null,
+            }
+          : null,
+      expired:
+        stored.expired === true ||
+        (Number.isFinite(book?.until) && book.until <= now),
+    };
+    if ((book && !progress.book) || (draft && !progress.draft)) {
+      localStorage.setItem(key, JSON.stringify(progress));
+    }
+  } catch {
+    // El taller sigue disponible en memoria cuando el guardado no está disponible.
+  }
+  return progress;
+}
+
 export function StudentStoryStudio({ scope }: { scope: string }) {
-  const [picks, setPicks] = useState<(number | null)[]>([null, null, null]),
-    [step, setStep] = useState(0),
-    [book, setBook] = useState(false),
-    [page, setPage] = useState(0);
-  const [saved, setSaved] = useState(false),
-    [ready, setReady] = useState(false),
-    [message, setMessage] = useState(""),
-    [removing, setRemoving] = useState(false);
-  const [expired, setExpired] = useState(false);
+  const [progress, setProgress] = useState<Progress>(emptyProgress);
+  const [readingSaved, setReadingSaved] = useState(false);
+  const [startStep, setStartStep] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [message, setMessage] = useState("");
   const key = "lee-contigo-mi-historia:" + scope;
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      try {
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          const data = JSON.parse(raw);
-          if (
-            Array.isArray(data.picks) &&
-            data.picks.length === 3 &&
-            data.picks.every(
-              (n: unknown) =>
-                Number.isInteger(n) && Number(n) >= 0 && Number(n) < 3,
-            ) &&
-            Number.isFinite(data.until) &&
-            data.until > Date.now() &&
-            data.until <= Date.now() + lifetime + 60000
-          ) {
-            setPicks(data.picks);
-            setSaved(true);
-            setBook(true);
-          } else if (
-            data.expired === true ||
-            (Number.isFinite(data.until) && data.until <= Date.now())
-          ) {
-            setExpired(true);
-            if (data.expired !== true)
-              localStorage.setItem(key, JSON.stringify({ expired: true }));
-          } else localStorage.removeItem(key);
-        }
-      } catch {
-        /* El taller también funciona en memoria. */
-      }
+      const stored = readProgress(key);
+      setProgress(stored);
+      setReadingSaved(Boolean(stored.book && !stored.draft));
       setReady(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [key]);
-  const complete = picks.every((n) => n !== null);
-  function choose(n: number) {
-    setPicks((current) => current.map((old, i) => (i === step ? n : old)));
+
+  const { book: savedBook, draft, expired } = progress;
+  const saved = readingSaved ? savedBook : null;
+  const picks = saved?.picks ?? draft?.picks ?? emptyPicks;
+  const step = draft?.step ?? startStep;
+  const readingPage = saved?.page ?? draft?.page ?? null;
+  const page = readingPage ?? 0;
+  const book = readingPage !== null;
+  const complete = picks.every(isSceneIndex);
+
+  function persist(next: Progress, failure: string, keepInMemory = false) {
+    try {
+      if (next.book || next.draft || next.expired)
+        localStorage.setItem(key, JSON.stringify(next));
+      else localStorage.removeItem(key);
+    } catch {
+      if (keepInMemory) setProgress(next);
+      setMessage(failure);
+      return false;
+    }
+    setProgress(next);
     setMessage("");
+    return true;
   }
+
+  function updateDraft(next: Draft) {
+    persist(
+      { ...progress, draft: next },
+      "El navegador no pudo guardar tu borrador. Puedes seguir aquí mientras esta página esté abierta.",
+      true,
+    );
+  }
+
+  function choose(n: number) {
+    updateDraft({
+      picks: picks.map((old, i) => (i === step ? n : old)),
+      step,
+      page: null,
+      until: storyExpiry(),
+    });
+  }
+
+  function selectStep(next: number) {
+    if (draft) updateDraft({ ...draft, step: next, page: null });
+    else setStartStep(next);
+  }
+
+  function turnPage(next: number) {
+    if (saved) {
+      persist(
+        { ...progress, book: { ...saved, page: next } },
+        "El navegador no pudo recordar esta página.",
+        true,
+      );
+    } else if (draft) updateDraft({ ...draft, page: next });
+  }
+
+  function editBook() {
+    setReadingSaved(false);
+    if (saved && draft) return;
+    if (saved) {
+      updateDraft({
+        picks: saved.picks,
+        until: storyExpiry(),
+        step: page,
+        page: null,
+      });
+    } else if (draft) selectStep(page);
+  }
+
   function save() {
     if (!complete) return;
-    try {
-      localStorage.setItem(
-        key,
-        JSON.stringify({ picks, until: Date.now() + lifetime }),
-      );
-      setSaved(true);
-      setExpired(false);
+    if (
+      persist(
+        {
+          book: {
+            picks: picks.filter(isSceneIndex),
+            until: storyExpiry(),
+            page,
+          },
+          draft: null,
+          expired: false,
+        },
+        "Puedes leerlo aquí. El dispositivo no ha permitido guardar el libro.",
+      )
+    ) {
+      setReadingSaved(true);
       setMessage(
         "Guardaste tu libro en este perfil y dispositivo durante 7 días.",
       );
-    } catch {
-      setMessage(
-        "Puedes leerlo aquí. El dispositivo no ha permitido guardarlo.",
-      );
     }
   }
-  function remove() {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      setMessage(
+
+  function discardDraft() {
+    if (
+      persist(
+        { ...progress, draft: null },
+        "No se pudo borrar tu borrador. Inténtalo otra vez.",
+      )
+    ) {
+      setStartStep(0);
+      setReadingSaved(Boolean(savedBook));
+      setMessage("Borraste tu borrador.");
+    }
+  }
+
+  function removeBook() {
+    if (
+      persist(
+        { ...progress, book: null, expired: false },
         "No se pudo borrar el libro del dispositivo. Inténtalo otra vez.",
-      );
-      setRemoving(false);
-      return;
+      )
+    ) {
+      setReadingSaved(false);
+      setMessage("Borraste el libro guardado.");
     }
-    setPicks([null, null, null]);
-    setBook(false);
-    setSaved(false);
-    setExpired(false);
-    setRemoving(false);
-    setStep(0);
-    setPage(0);
-    setMessage("Borraste el libro guardado.");
   }
+
   const count = picks.filter((n) => n !== null).length;
   const current = scenes[book ? page : step],
     picked = picks[book ? page : step],
@@ -210,14 +342,14 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
               <button
                 type="button"
                 disabled={page === 0}
-                onClick={() => setPage(page - 1)}
+                onClick={() => turnPage(page - 1)}
               >
                 Página anterior
               </button>
               <button
                 type="button"
                 disabled={page === 2}
-                onClick={() => setPage(page + 1)}
+                onClick={() => turnPage(page + 1)}
               >
                 Página siguiente
               </button>
@@ -233,18 +365,14 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
               </p>
             )}
             <div className={css.tabs}>
-              <button
-                type="button"
-                onClick={() => {
-                  setBook(false);
-                  setStep(page);
-                }}
-              >
-                Editar mi cuento
+              <button type="button" onClick={editBook}>
+                {saved && draft ? "Retomar mi borrador" : "Editar mi cuento"}
               </button>
-              <button type="button" onClick={save}>
-                Guardar mi libro
-              </button>
+              {!saved && (
+                <button type="button" onClick={save}>
+                  {savedBook ? "Guardar nueva versión" : "Guardar mi libro"}
+                </button>
+              )}
             </div>
           </>
         ) : (
@@ -260,7 +388,7 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
                   key={s.label}
                   aria-pressed={step === i}
                   disabled={!ready}
-                  onClick={() => setStep(i)}
+                  onClick={() => selectStep(i)}
                 >
                   {s.label}
                   {picks[i] !== null && <Check size={15} aria-hidden="true" />}
@@ -295,7 +423,7 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
                 <button
                   type="button"
                   disabled={!card}
-                  onClick={() => setStep(step + 1)}
+                  onClick={() => selectStep(step + 1)}
                 >
                   Elegir la siguiente escena
                 </button>
@@ -304,8 +432,7 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
                 disabled={!complete}
                 type="button"
                 onClick={() => {
-                  setPage(0);
-                  setBook(true);
+                  if (draft) updateDraft({ ...draft, page: 0 });
                 }}
               >
                 Leer mi libro
@@ -313,16 +440,34 @@ export function StudentStoryStudio({ scope }: { scope: string }) {
             </div>
           </>
         )}
-        <p role="status">{message}</p>
+        {savedBook && !saved && (
+          <div className={css.tabs}>
+            <button type="button" onClick={() => setReadingSaved(true)}>
+              Leer mi libro guardado
+            </button>
+          </div>
+        )}
+        <p role="status">
+          {message ||
+            (draft && !saved
+              ? "Tu borrador se conserva en este navegador durante 7 días."
+              : "")}
+        </p>
       </section>
-      {saved && (
-        <details
-          open={removing}
-          onToggle={(e) => setRemoving(e.currentTarget.open)}
-        >
+      {draft && (
+        <details>
+          <summary>Descartar borrador</summary>
+          <p>Se borrarán las escenas de tu borrador.</p>
+          <button type="button" className="button" onClick={discardDraft}>
+            Confirmar descarte
+          </button>
+        </details>
+      )}
+      {savedBook && (
+        <details>
           <summary>Borrar mi libro guardado</summary>
           <p>Se borrará el cuento de este perfil en este dispositivo.</p>
-          <button type="button" className="button" onClick={remove}>
+          <button type="button" className="button" onClick={removeBook}>
             Confirmar borrado
           </button>
         </details>

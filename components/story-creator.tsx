@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -62,6 +63,7 @@ import {
   type IllustrationPolicy,
 } from "@/lib/illustration-policy";
 import { BookShelf } from "./book-shelf";
+import styles from "./learning-support.module.css";
 import {
   listSavedBooks,
   makeSavedBook,
@@ -104,6 +106,7 @@ const ideaStarters = [
 ] satisfies { label: string; idea: string; art: StoryArtVariant }[];
 
 export function StoryCreator() {
+  const router = useRouter();
   const [ready, setReady] = useState(false);
   useEffect(() => {
     // Keep SSR controls disabled until React can preserve the child's input.
@@ -173,6 +176,8 @@ export function StoryCreator() {
   const previousScreen = useRef<Screen>("form");
   const currentBook = useRef<SavedBook | null>(null);
   const storageQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const bookExitDialog = useRef<HTMLDialogElement>(null);
+  const pendingBookExit = useRef<(() => void) | null>(null);
 
   const pages = useMemo(
     () => (story ? paginateStory(story.paragraphs, fontSize, compact) : []),
@@ -288,9 +293,9 @@ export function StoryCreator() {
         try {
           const saved = await saveBook(book, scope);
           setBooks(saved);
-          if (currentBook.current?.id === book.id) setSaveState("saved");
+          if (currentBook.current === book) setSaveState("saved");
         } catch {
-          setSaveState("unavailable");
+          if (currentBook.current === book) setSaveState("unavailable");
         }
       });
   }
@@ -361,6 +366,28 @@ export function StoryCreator() {
     void listSavedBooks()
       .then(setBooks)
       .catch(() => setSaveState("unavailable"));
+  }
+
+  function requestBookExit(exit: () => void) {
+    if (saveState === "saved") {
+      exit();
+      return;
+    }
+    pendingBookExit.current = exit;
+    bookExitDialog.current?.showModal();
+  }
+
+  function closeBookExit(confirm: boolean) {
+    const exit = pendingBookExit.current;
+    pendingBookExit.current = null;
+    bookExitDialog.current?.close();
+    if (confirm) exit?.();
+  }
+
+  function guardLibraryExit(event: { preventDefault: () => void }) {
+    if (!currentBook.current || saveState === "saved") return;
+    event.preventDefault();
+    requestBookExit(() => router.push("/biblioteca"));
   }
 
   async function createCover(createdStory: GeneratedStory) {
@@ -639,11 +666,41 @@ export function StoryCreator() {
   return (
     <div className="container creator-page">
       <div className="creator-toolbar">
-        <Link href="/biblioteca" className="back-link">
+        <Link href="/biblioteca" className="back-link" onNavigate={guardLibraryExit}>
           <ArrowLeft size={16} aria-hidden="true" /> Volver a las historias
         </Link>
         <InterruptorAudio compacto />
       </div>
+      <dialog
+        ref={bookExitDialog}
+        className={styles.confirmDialog}
+        aria-labelledby="book-exit-title"
+        aria-describedby="book-exit-message"
+        onCancel={() => {
+          pendingBookExit.current = null;
+        }}
+      >
+        <h2 id="book-exit-title">¿Salir de este cuento?</h2>
+        <p id="book-exit-message">
+          Tu cuento aún no está guardado. Si sales, puedes perderlo.
+        </p>
+        <div className={styles.confirmActions}>
+          <button
+            className="button button-outline"
+            type="button"
+            onClick={() => closeBookExit(false)}
+          >
+            Seguir leyendo
+          </button>
+          <button
+            className="button"
+            type="button"
+            onClick={() => closeBookExit(true)}
+          >
+            Salir del cuento
+          </button>
+        </div>
+      </dialog>
 
       {screen === "form" ? (
         <>
@@ -968,13 +1025,18 @@ export function StoryCreator() {
               </h1>
             </div>
             <div className="creator-book-links">
-              <button className="text-button" type="button" onClick={showShelf}>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => requestBookExit(showShelf)}
+              >
                 <BookOpen size={17} aria-hidden="true" />
                 Mis libros
               </button>
               <button
                 className="text-button creator-new-button"
-                onClick={resetCreator}
+                type="button"
+                onClick={() => requestBookExit(resetCreator)}
               >
                 <RotateCcw size={16} aria-hidden="true" /> Crear otro cuento
               </button>
@@ -1393,12 +1455,16 @@ export function StoryCreator() {
             >
               <BookOpen size={17} /> Leer otra vez
             </button>
-            <button className="button" type="button" onClick={resetCreator}>
+            <button
+              className="button"
+              type="button"
+              onClick={() => requestBookExit(resetCreator)}
+            >
               <Sparkles size={17} /> Crear otro cuento
             </button>
           </div>
           <ReadingReflection level={level} />
-          <Link className="inline-link" href="/biblioteca">
+          <Link className="inline-link" href="/biblioteca" onNavigate={guardLibraryExit}>
             Explorar los cuentos de la biblioteca <ArrowRight size={16} />
           </Link>
         </section>

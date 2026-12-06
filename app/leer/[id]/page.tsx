@@ -43,7 +43,7 @@ export default async function StoryPage({
     <ReadingWorkspace scope={scope} kind={kind}>
       <GuardiaCuento storyId={story.id} level={getLevel(nivel)} duration={duration}>
         <Reader
-          key={id + getLevel(nivel) + (juntos ?? "") + (objetivo ?? "") + (duration ?? "")}
+          key={scope + id + getLevel(nivel) + (juntos ?? "") + (objetivo ?? "") + (duration ?? "")}
           story={story}
           initialLevel={getLevel(nivel)}
           accompanied={juntos === "1"}

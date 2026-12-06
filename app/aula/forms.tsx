@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useActionState, useRef, useState, type ReactNode } from "react";
 import { updateLearning, type FormResult } from "./actions";
 import {
@@ -67,6 +68,18 @@ export function SchoolForm({
       </button>
       <div aria-live="polite">
         {result.message && <p>{result.message}</p>}
+        {result.savedMaterialId && (
+          <Link
+            href={{
+              pathname: "/aula",
+              query: { espacio: space, material: result.savedMaterialId },
+              hash: "material-elegido",
+            }}
+            prefetch={false}
+          >
+            Abrir material guardado
+          </Link>
+        )}
         {result.code && (
           <strong className={styles.code}>
             {result.code.match(/.{1,4}/g)?.join(" ")}

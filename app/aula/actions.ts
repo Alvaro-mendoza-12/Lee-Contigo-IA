@@ -12,7 +12,12 @@ import {
   sameWorkspaceOrigin,
 } from "@/lib/workspace-client";
 
-export type FormResult = { message: string; code?: string; ok?: boolean };
+export type FormResult = {
+  message: string;
+  code?: string;
+  ok?: boolean;
+  savedMaterialId?: string;
+};
 export async function updateLearning(
   _previous: FormResult,
   form: FormData,
@@ -263,21 +268,26 @@ export async function updateLearning(
       message: "Código de acceso por 15 minutos. Entrégalo solo a este lector.",
       code: result.code,
     };
+  if (operation === "save-material")
+    return {
+      ok: true,
+      message: isBook
+        ? "Libro guardado en la biblioteca."
+        : "Material guardado en la biblioteca.",
+      savedMaterialId:
+        typeof result?.materialId === "string" ? result.materialId : undefined,
+    };
   return {
     ok: true,
     message:
-      operation === "save-material"
-        ? isBook
-          ? "Libro guardado en la biblioteca."
-          : "Material guardado en la biblioteca."
-        : operation === "withdraw-material"
-          ? "Material retirado de las lecturas de estudiantes."
-          : operation === "assign" || operation === "reuse-material"
-            ? result.assigned
-              ? isBook
-                ? "Libro asignado. Ya aparece en las lecturas de los destinatarios."
-                : "Lectura asignada."
-              : "Los lectores elegidos ya tenían esta actividad."
-            : "Cambio guardado.",
+      operation === "withdraw-material"
+        ? "Material retirado de las lecturas de estudiantes."
+        : operation === "assign" || operation === "reuse-material"
+          ? result.assigned
+            ? isBook
+              ? "Libro asignado. Ya aparece en las lecturas de los destinatarios."
+              : "Lectura asignada."
+            : "Los lectores elegidos ya tenían esta actividad."
+          : "Cambio guardado.",
   };
 }

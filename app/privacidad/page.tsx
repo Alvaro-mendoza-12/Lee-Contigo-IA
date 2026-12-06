@@ -328,10 +328,12 @@ export default function Privacy() {
             leyendo mientras la página esté abierta.
           </p>
           <p>
-            En el taller de historias de estudiantes, «Guardar mi libro»
-            recuerda las tres escenas elegidas durante siete días. Al vencer,
-            se quitan las escenas y queda un aviso en ese navegador hasta que
-            guardes un cuento nuevo o borres los datos del sitio.
+            En el taller de historias de estudiantes, el navegador conserva el
+            borrador durante siete días desde la última elección de una escena.
+            «Guardar mi libro» conserva una versión por separado durante siete
+            días. Se recuerdan las escenas y la página en ese perfil y
+            navegador. Puedes descartar el borrador o borrar el libro desde el
+            taller.
           </p>
           <p>
             El cuento incluye tres tipos de preguntas —buscar información,

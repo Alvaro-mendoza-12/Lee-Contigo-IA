@@ -3,71 +3,96 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, Timer } from "lucide-react";
+import {
+  readReadingClock,
+  saveReadingClock,
+  type ReadingClock,
+} from "@/lib/reading-clock";
 import type { ReadingDuration } from "@/lib/reading-duration";
 import styles from "./reading-session.module.css";
 
-type Clock = {
-  deadline?: number | null;
-  remaining: number;
-};
-
 export function ReadingSession({
+  storyId,
   duration,
   practiceHref,
   onPractice,
   onContinue,
 }: {
+  storyId: string;
   duration: ReadingDuration;
   practiceHref?: string;
   onPractice: () => void;
   onContinue: () => void;
 }) {
-  const [clock, setClock] = useState<Clock>({
-    remaining: duration * 60_000,
-  });
-  const [dismissed, setDismissed] = useState(false);
-  const done = clock.remaining === 0;
+  const [clock, setClock] = useState<ReadingClock>();
+  const [now, setNow] = useState(0);
+  const total = duration * 60_000;
+  const deadline = clock?.status === "running" ? clock.deadline : undefined;
+  const done = clock?.status === "done";
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
-    const start = window.setTimeout(() => {
-      const remaining = duration * 60_000;
-      setClock({ remaining, deadline: Date.now() + remaining });
+    const pending = window.setTimeout(() => {
+      const startedAt = Date.now();
+      const saved = readReadingClock(storyId, duration);
+      let initial: ReadingClock = saved ?? {
+        status: "running",
+        deadline: startedAt + total,
+      };
+      if (initial.status === "running" && initial.deadline <= startedAt) {
+        initial = { status: "done" };
+      }
+      saveReadingClock(storyId, duration, initial);
+      setNow(startedAt);
+      setClock(initial);
     }, 0);
-    return () => window.clearTimeout(start);
-  }, [duration]);
+    return () => window.clearTimeout(pending);
+  }, [duration, storyId, total]);
 
   useEffect(() => {
-    const deadline = clock.deadline;
-    if (deadline == null) return;
+    if (deadline === undefined) return;
     const interval = window.setInterval(() => {
-      const remaining = Math.max(0, deadline - Date.now());
-      setClock((current) =>
-        current.deadline === deadline
-          ? { remaining, deadline: remaining ? deadline : null }
-          : current,
-      );
+      const currentTime = Date.now();
+      if (currentTime < deadline) {
+        setNow(currentTime);
+        return;
+      }
+      window.clearInterval(interval);
+      const finished: ReadingClock = { status: "done" };
+      saveReadingClock(storyId, duration, finished);
+      setClock(finished);
     }, 250);
     return () => window.clearInterval(interval);
-  }, [clock.deadline]);
+  }, [deadline, duration, storyId]);
 
   useEffect(() => {
     if (done) heading.current?.focus();
   }, [done]);
 
-  function toggle() {
-    if (clock.deadline === undefined) return;
-    if (clock.deadline === null) {
-      setClock({ ...clock, deadline: Date.now() + clock.remaining });
-      return;
-    }
-    setClock({
-      deadline: null,
-      remaining: Math.max(0, clock.deadline - Date.now()),
-    });
+  function updateClock(next: ReadingClock) {
+    saveReadingClock(storyId, duration, next);
+    setClock(next);
   }
 
-  if (dismissed) return null;
+  function toggle() {
+    const currentTime = Date.now();
+    if (clock?.status === "paused") {
+      setNow(currentTime);
+      updateClock({
+        status: "running",
+        deadline: currentTime + clock.remaining,
+      });
+      return;
+    }
+    if (clock?.status === "running") {
+      const remaining = clock.deadline - currentTime;
+      updateClock(
+        remaining > 0 ? { status: "paused", remaining } : { status: "done" },
+      );
+    }
+  }
+
+  if (clock?.status === "dismissed") return null;
 
   if (done) {
     return (
@@ -82,7 +107,12 @@ export function ReadingSession({
         </p>
         <div className={styles.nextActions}>
           {practiceHref && (
-            <Link className="button" href={practiceHref} onClick={onPractice}>
+            <Link
+              className="button"
+              href={practiceHref}
+              onClick={onPractice}
+              onNavigate={() => updateClock({ status: "dismissed" })}
+            >
               Practicar este cuento
             </Link>
           )}
@@ -90,7 +120,7 @@ export function ReadingSession({
             className={practiceHref ? "button button-outline" : "button"}
             type="button"
             onClick={() => {
-              setDismissed(true);
+              updateClock({ status: "dismissed" });
               onContinue();
             }}
           >
@@ -101,10 +131,16 @@ export function ReadingSession({
     );
   }
 
-  const seconds = Math.ceil(clock.remaining / 1000);
+  const remaining =
+    clock?.status === "paused"
+      ? clock.remaining
+      : deadline === undefined
+        ? total
+        : Math.min(total, Math.max(0, deadline - now));
+  const seconds = Math.ceil(remaining / 1000);
   const minutes = Math.floor(seconds / 60);
   const secondsInMinute = seconds % 60;
-  const running = clock.deadline !== null;
+  const paused = clock?.status === "paused";
   return (
     <div className={styles.bar}>
       <div
@@ -121,10 +157,14 @@ export function ReadingSession({
         type="button"
         className="button button-outline"
         onClick={toggle}
-        disabled={clock.deadline === undefined}
+        disabled={!clock}
       >
-        {running ? <Pause size={17} aria-hidden="true" /> : <Play size={17} aria-hidden="true" />}
-        {running ? "Pausar" : "Continuar"}
+        {paused ? (
+          <Play size={17} aria-hidden="true" />
+        ) : (
+          <Pause size={17} aria-hidden="true" />
+        )}
+        {paused ? "Continuar" : "Pausar"}
       </button>
     </div>
   );

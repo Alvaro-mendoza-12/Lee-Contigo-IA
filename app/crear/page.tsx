@@ -16,7 +16,7 @@ export default async function CreateStoryPage() {
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
       {kind === "student" ? (
-        <StudentStoryStudio scope={scope} />
+        <StudentStoryStudio key={scope} scope={scope} />
       ) : (
         <StoryCreator />
       )}
