@@ -140,12 +140,13 @@
     display: flex;
     justify-content: flex-end;
     max-width: none;
-    min-height: 2rem;
+    min-height: 44px;
     padding-inline: 0.3rem;
   }
 }
 .motionControls button {
-  min-height: 2rem;
+  min-height: 44px;
+  min-width: 44px;
   border: 0;
   padding: 0.25rem 0.55rem;
   background: transparent;

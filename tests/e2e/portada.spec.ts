@@ -114,6 +114,9 @@ test("se puede pausar fuera del carrusel y la pesta√±a oculta detiene la rotaci√
   const caption = carousel.locator("figcaption");
   const pause = page.getByRole("button", { name: "Pausar ilustraciones" });
   await expect(pause).toBeVisible();
+  const touchTarget = await pause.boundingBox();
+  expect(touchTarget?.height ?? 0).toBeGreaterThanOrEqual(44);
+  expect(touchTarget?.width ?? 0).toBeGreaterThanOrEqual(44);
   await expect(pause).toHaveAttribute("aria-controls", "ilustraciones-portada");
   await expect(carousel.getByRole("button")).toHaveCount(0);
   if (isMobile) await pause.tap();

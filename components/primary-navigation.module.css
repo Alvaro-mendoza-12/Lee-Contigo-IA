@@ -103,6 +103,7 @@
     grid-column: 1 / -1;
     width: 100%;
     justify-content: start;
+    gap: clamp(0.1875rem, 1vw, 0.45rem);
   }
 
   :global(.site-header .header-inner):has(> .workspaceNav)
@@ -111,7 +112,8 @@
     flex: 1 0 auto;
     width: auto;
     gap: 0.2rem;
-    padding: 0.3rem 0.375rem;
+    padding-block: 0.3rem;
+    padding-inline: clamp(0.125rem, calc(5vw - 0.875rem), 0.375rem);
     font-size: clamp(0.75rem, 2vw, 0.875rem);
     line-height: 1.2;
   }
