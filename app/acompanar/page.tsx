@@ -17,7 +17,8 @@ import {
   recentPractice,
   type WeeklyReport,
 } from "@/lib/weekly-plan";
-import { stories } from "@/lib/stories";
+import { getLevel, stories } from "@/lib/stories";
+import { getConversationMoment, getReadingGoal } from "@/lib/reading";
 import { storyCatalogue } from "@/lib/story-catalogue";
 import art from "@/public/images/portada-lectura-compartida.webp";
 import s from "./guide.module.css";
@@ -28,7 +29,14 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 type Space = { id: string; name: string; kind: "family" | "school" };
-type Query = { espacio?: string; perfil?: string };
+type Query = {
+  espacio?: string;
+  perfil?: string;
+  cuento?: string;
+  nivel?: string;
+  objetivo?: string;
+  momento?: string;
+};
 
 export default async function Guide({
   searchParams,
@@ -97,6 +105,10 @@ export default async function Guide({
     space?.kind === "family" && data?.active
       ? aula + "&accion=lector#alias-del-lector"
       : aula + "#lectores";
+  const planStory = stories.find((story) => story.id === query.cuento)?.id;
+  const planLevel = getLevel(query.nivel);
+  const planGoal = getReadingGoal(query.objetivo);
+  const planMoment = getConversationMoment(query.momento);
   return (
     <article className={s.page}>
       <header className={s.hero}>
@@ -307,7 +319,16 @@ export default async function Guide({
       </section>
       <div id="leer-juntos" className={s.planner}>
         <ReadingWorkspace scope={scope}>
-          <CompanionPlanner stories={storyCatalogue(stories)} />
+          <CompanionPlanner
+            key={`${space?.id}:${reader?.id}:${planStory}:${planLevel}:${planGoal}:${planMoment}`}
+            stories={storyCatalogue(stories)}
+            space={space?.id}
+            reader={reader?.id}
+            initialStory={planStory}
+            initialLevel={planLevel}
+            initialGoal={planGoal}
+            initialMoment={planMoment}
+          />
         </ReadingWorkspace>
       </div>
       <details className={s.notes}>

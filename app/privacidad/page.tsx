@@ -222,6 +222,7 @@ export default function Privacy() {
           <p>
             En las herramientas de lectura, este navegador puede guardar el
             paso alcanzado para que retomes la práctica con el mismo perfil.
+            Esto incluye las prácticas del taller que te asignaron.
             El guardado contiene el identificador de la práctica y un número de
             avance. Puedes eliminarlo con «Borrar mi progreso». El texto que
             escribas, las opciones elegidas y el orden de las frases se usan en

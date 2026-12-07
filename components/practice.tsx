@@ -17,6 +17,12 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import type { Story, Level, StoryId } from "@/lib/stories";
+import { readingGoals } from "@/lib/reading";
+import {
+  activityReturn,
+  storyActivityHref,
+  type ReadingActivity,
+} from "@/lib/reading-activity";
 import { Journey } from "./journey";
 import { ReadFeedback } from "./answer-audio";
 import { reproducir, reproducirRespuesta } from "@/lib/sonidos";
@@ -35,8 +41,18 @@ type Hint = {
   reason?: string;
   support?: "explore" | "retry";
 };
-export function Practice({ story, level }: { story: Story; level: Level }) {
+export function Practice({
+  story,
+  level,
+  activity,
+}: {
+  story: Story;
+  level: Level;
+  activity?: ReadingActivity;
+}) {
   const version = story.versions[level];
+  const reread = storyActivityHref("leer", story.id, level, activity);
+  const finish = activityReturn(activity, story.id, level, true);
   const [index, setIndex] = useState(0),
     [selected, setSelected] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<
@@ -162,8 +178,15 @@ export function Practice({ story, level }: { story: Story; level: Level }) {
             <HeartMessage />
           </div>
           <ReadingReflection level={level} />
-          <Link className="button" href="/biblioteca">
-            Elegir otra historia <ArrowRight size={18} />
+          {activity?.kind === "companion" && (
+            <p>
+              <strong>{readingGoals[activity.goal].title}</strong>
+              <br />
+              {readingGoals[activity.goal].prompts[3]}
+            </p>
+          )}
+          <Link className="button" href={finish?.href ?? "/biblioteca"}>
+            {finish?.label ?? "Elegir otra historia"} <ArrowRight size={18} />
           </Link>
           <button
             className="text-button"
@@ -185,10 +208,7 @@ export function Practice({ story, level }: { story: Story; level: Level }) {
     <div className="container practice-page">
       <Journey current={3} />
       <div className="practice-top">
-        <Link
-          className="back-link"
-          href={"/leer/" + story.id + "?nivel=" + level}
-        >
+        <Link className="back-link" href={reread}>
           <ArrowLeft size={16} />
           Volver a leer
         </Link>
@@ -328,7 +348,7 @@ export function Practice({ story, level }: { story: Story; level: Level }) {
               {feedback === "revealed" && level === "reto" ? (
                 <Link
                   className="text-button answer-level-link"
-                  href={`/leer/${story.id}?nivel=paso`}
+                  href={storyActivityHref("leer", story.id, "paso", activity)}
                 >
                   ¿Te ayudaría leerlo con frases más cortas? Prueba Paso a paso
                 </Link>

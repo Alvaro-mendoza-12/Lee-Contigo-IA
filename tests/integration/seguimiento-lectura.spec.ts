@@ -482,7 +482,11 @@ test("el docente filtra el apoyo observado y envía una lectura a su selección"
     await expect(
       focus.getByText(/Esta parte apoya mi respuesta porque/),
     ).toBeVisible();
-    await focus.getByRole("link", { name: /Una línea en la tierra/ }).click();
+    const suggested = focus.getByRole("link", {
+      name: /Una línea en la tierra/,
+    });
+    await expect(suggested).toHaveAttribute("aria-current", "true");
+    await expect(page).toHaveURL(/[?&]lectura=surco-huerto(?:[&#]|$)/);
     await expect(explanation).toHaveAttribute("aria-current", "true");
     await focus.getByText("Revisar «Una línea en la tierra»").click();
     const recipient = focus.getByRole("checkbox", { name: /Brisa ejemplo/ });
@@ -496,6 +500,14 @@ test("el docente filtra el apoyo observado y envía una lectura a su selección"
     await expect(focus.getByRole("status")).toHaveText(
       "Ejercicio asignado a un lector.",
     );
+    await expect(suggested).toHaveAttribute("aria-current", "true");
+    await expect(
+      focus.getByText(
+        "Todos los lectores de esta selección ya tienen «Una línea en la tierra».",
+      ),
+    ).toBeVisible();
+    await page.reload();
+    await expect(suggested).toHaveAttribute("aria-current", "true");
     await child.reload();
     await expect(
       child.getByRole("link", { name: "Leer «Una línea en la tierra»" }),

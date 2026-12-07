@@ -292,7 +292,9 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
     await child.getByRole("button", { name: "Probar en otra frase" }).click();
     await answer(child, "Una línea hundida en la tierra.");
     await child.getByRole("button", { name: "Terminar práctica" }).click();
-    const summary = child.getByRole("region", { name: "Una palabra para recordar" });
+    const summary = child.getByRole("region", {
+      name: "Una palabra para recordar",
+    });
     await summary.getByRole("link", { name: "Volver a mi lectura" }).click();
     await expect(child).toHaveURL(/\/aprender\?actividad=.*#titulo-actividad$/);
     await expect(
@@ -420,6 +422,57 @@ test("el grupo muestra la necesidad de refuerzo y recibe ejercicios según la et
       await expect(
         noWorkshop.getByRole("link", { name: /Agua para el huerto/ }),
       ).toHaveCount(0);
+
+      await workshopFocus
+        .getByRole("checkbox", { name: /Viento ejemplo/ })
+        .check();
+      await workshopFocus
+        .getByRole("checkbox", { name: /Revisé el ejercicio/ })
+        .check();
+      const assignFinal = workshopFocus.getByRole("button", {
+        name: "Asignar a la selección",
+      });
+      await assignFinal.click();
+      await expect(assignFinal).toHaveCount(0);
+      await expect(workshopFocus.getByRole("status")).toHaveText(
+        "Ejercicio asignado a un lector.",
+      );
+      const completed = workshopFocus.getByText(
+        "Todos los lectores de esta etapa ya tienen «Agua para el huerto».",
+      );
+      await expect(completed).toBeVisible();
+      await noWorkshop.reload();
+      await expect(
+        noWorkshop.getByRole("link", { name: /Agua para el huerto/ }),
+      ).toBeVisible();
+
+      await page.reload();
+      await expect(completed).toBeVisible();
+      await workshopFocus
+        .getByText("Consultar la evidencia de cada lector")
+        .click();
+      for (const alias of ["Nube ejemplo", "Viento ejemplo"]) {
+        await expect(
+          workshopFocus
+            .getByRole("listitem")
+            .filter({ hasText: `Plan de ${alias}` }),
+        ).toContainText("Ya tiene «Agua para el huerto»");
+      }
+      await workshopFocus
+        .getByRole("link", { name: "Plan de Viento ejemplo" })
+        .click();
+      await expect(page).toHaveURL(/\/aula\/semana\?[^#]+#practicas-taller$/);
+      await expect(
+        page.getByRole("heading", { name: "Prácticas del taller" }),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole("region", { name: "Prácticas del taller" })
+          .getByRole("listitem")
+          .filter({ hasText: "Agua para el huerto" }),
+      ).toContainText("Pendiente");
+      await page.goBack();
+      await expect(completed).toBeVisible();
     } finally {
       await noWorkshop.close();
     }

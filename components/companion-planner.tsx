@@ -3,7 +3,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, HeartHandshake } from "lucide-react";
 import { levels, type Level } from "@/lib/story-metadata";
-import { readingGoals, type ReadingGoal } from "@/lib/reading";
+import {
+  conversationMoments,
+  readingGoals,
+  type ReadingGoal,
+  type ConversationMoment,
+} from "@/lib/reading";
+import { storyActivityHref } from "@/lib/reading-activity";
 import {
   cuentosBloqueados,
   EVENTO_XP,
@@ -59,7 +65,23 @@ function browserPlan(stories: CatalogueStory[]) {
   return { locked, challenge, recommendation };
 }
 
-export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
+export function CompanionPlanner({
+  stories,
+  space,
+  reader,
+  initialStory,
+  initialLevel,
+  initialGoal,
+  initialMoment = "antes",
+}: {
+  stories: CatalogueStory[];
+  space?: string;
+  reader?: string;
+  initialStory?: string;
+  initialLevel: Level;
+  initialGoal: ReadingGoal;
+  initialMoment?: ConversationMoment;
+}) {
   const [activity, setActivity] = useState<ReturnType<typeof browserPlan>>(
     () => ({
       locked: cuentosBloqueados(1),
@@ -81,13 +103,13 @@ export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
   }, [stories]);
   const { recommendation } = activity;
   const available = stories.filter((story) => !activity.locked[story.id]);
-  const [storyId, setStoryId] = useState(stories[0].id);
+  const [storyId, setStoryId] = useState(initialStory ?? stories[0].id);
   const selectedStory =
     available.find((story) => story.id === storyId) ?? available[0];
-  const [chosenLevel, setLevel] = useState<Level>("paso");
+  const [chosenLevel, setLevel] = useState(initialLevel);
   const level = activity.challenge ? chosenLevel : "paso";
-  const [goal, setGoal] = useState<ReadingGoal>("imaginar");
-  const [step, setStep] = useState(0);
+  const [goal, setGoal] = useState(initialGoal);
+  const [step, setStep] = useState(conversationMoments.indexOf(initialMoment));
   const steps = ["Antes de leer", "Durante la lectura", "Al terminar"];
   const prompts = [
     readingGoals[goal].prompts[0],
@@ -121,7 +143,17 @@ export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
           </p>
           <Link
             className="inline-link"
-            href={`/leer/${recommendation.id}?nivel=${recommendation.level}&juntos=1&objetivo=${recommendation.resume ? "evidencia" : "explicar"}`}
+            href={storyActivityHref(
+              "leer",
+              recommendation.id,
+              recommendation.level,
+              {
+                kind: "companion",
+                goal: recommendation.resume ? "evidencia" : "explicar",
+                space,
+                reader,
+              },
+            )}
           >
             {recommendation.resume
               ? "Retomar el cuento juntos"
@@ -238,7 +270,13 @@ export function CompanionPlanner({ stories }: { stories: CatalogueStory[] }) {
           </p>
           <Link
             className="button full-width"
-            href={`/leer/${selectedStory.id}?nivel=${level}&juntos=1&objetivo=${goal}`}
+            href={storyActivityHref("leer", selectedStory.id, level, {
+              kind: "companion",
+              goal,
+              space,
+              reader,
+              moment: step ? conversationMoments[step] : undefined,
+            })}
           >
             Empezar lectura acompañada{" "}
             <ArrowRight size={18} aria-hidden="true" />

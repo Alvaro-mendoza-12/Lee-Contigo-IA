@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { stages } from "@/lib/learning";
 import type { GroupReadingFocus } from "@/lib/group-pathway";
 import { readingDate, skillTitle, teaching } from "@/lib/reader-path";
@@ -104,6 +105,9 @@ export function FocusedPractice({
       ...query,
     }) +
     "#refuerzo";
+  if (selectedReaders.length && item && choice !== item.key) {
+    redirect(focusUrl({ lectura: item.key, ...(filter && { apoyo: filter }) }));
+  }
   return (
     <section
       id="refuerzo"
@@ -261,10 +265,14 @@ export function FocusedPractice({
                     kind="reading"
                     choice={item.key}
                     remaining={recipients.length}
+                    completeMessage={`Todos los lectores de esta selección ya tienen «${item.title}».`}
                     recipients={recipients}
                   />
                 )}
               </ActivityPreview>
+              {recipients.length === 0 && available.length > 1 && (
+                <p>Elige otra lectura o vuelve al resumen del grupo.</p>
+              )}
               <p>{teaching[skill].check}</p>
             </>
           ) : (

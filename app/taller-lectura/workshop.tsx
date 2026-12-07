@@ -39,7 +39,9 @@ export function Workshop({
     () => 0,
   );
   const [activeStep, setActiveStep] = useState<number>();
-  const step = activeStep ?? Math.min(saved, finalStep);
+  // An assignment only reaches the result page after the server confirms completion.
+  const lastLocalStep = assignmentId ? finalStep - 1 : finalStep;
+  const step = activeStep ?? Math.min(saved, lastLocalStep);
   const [saveFailed, setSaveFailed] = useState(false);
   const [choice, setChoice] = useState<number | null>(null);
   const [missed, setMissed] = useState<number | null>(null);

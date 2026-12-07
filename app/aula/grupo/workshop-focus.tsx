@@ -22,6 +22,7 @@ export function WorkshopFocus({
   const source = workshopLesson(stage, variant);
   const nextVariant = variant === "primera" ? "nuevo" : "primera";
   const next = workshopLesson(stage, nextVariant);
+  const completeMessage = `Todos los lectores de esta etapa ya tienen «${next.title}».`;
   const supportOrder = { en_proceso: 0, juntos: 1, independiente: 2 };
   const eligible = readers
     .filter(({ receivedNext }) => !receivedNext)
@@ -67,19 +68,23 @@ export function WorkshopFocus({
           <p key={paragraph}>{paragraph}</p>
         ))}
       </details>
-      {eligible.length > 0 && editable ? (
+      {readers.length > 0 && editable ? (
         <>
-          <p>
-            Elige a quién enviar el próximo texto. La práctica incluye las
-            cuatro habilidades.
-          </p>
+          {eligible.length > 0 && (
+            <p>
+              Elige a quién enviar el próximo texto. La práctica incluye las
+              cuatro habilidades.
+            </p>
+          )}
           <GroupAssignmentForm
+            key={`${workspaceId}:${groupId}:${stage}:${variant}:${skill}`}
             workspaceId={workspaceId}
             groupId={groupId}
             stage={stage}
             kind="workshop"
             choice={nextVariant}
             remaining={eligible.length}
+            completeMessage={completeMessage}
             recipients={eligible.map((reader) => ({
               id: reader.id,
               alias: reader.alias,
@@ -93,7 +98,7 @@ export function WorkshopFocus({
             ? "Ya no hay lectores habilitados en esta etapa."
             : eligible.length
               ? "Puedes consultar las observaciones de cada lector."
-              : "Los lectores de esta etapa ya tienen el otro texto."}
+              : completeMessage}
         </p>
       )}
       {!!readers.length && (
@@ -117,7 +122,7 @@ export function WorkshopFocus({
                 </Link>
                 <span>
                   {description(reader)}
-                  {reader.receivedNext ? " · Ya tiene el otro texto" : ""}
+                  {reader.receivedNext && ` · Ya tiene «${next.title}»`}
                 </span>
               </li>
             ))}

@@ -9,8 +9,9 @@ import {
 import { addReader, getEntry } from "./helpers/aula";
 import { grantPilot, openAccount } from "./helpers/comercial";
 
-async function answerWorkshop(page: Page, lesson: WorkshopLesson) {
-  for (const [index, question] of lesson.questions.entries()) {
+async function answerWorkshop(page: Page, lesson: WorkshopLesson, start = 0) {
+  const remaining = lesson.questions.slice(start);
+  for (const [index, question] of remaining.entries()) {
     await page
       .getByRole("radio", {
         name: question.choices[question.correct],
@@ -21,7 +22,7 @@ async function answerWorkshop(page: Page, lesson: WorkshopLesson) {
     await page
       .getByRole("button", {
         name:
-          index === lesson.questions.length - 1
+          index === remaining.length - 1
             ? "Ir a escribir"
             : "Siguiente actividad",
       })
@@ -41,6 +42,8 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
   await page.getByRole("button", { name: "Crear espacio" }).click();
   await grantPilot(page, 3);
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
+  await expect(page).toHaveURL(/\/aula\?espacio=/);
+  const classroom = page.url();
   await addReader(page, "Sauce ejemplo", "fluidez");
   const code = await getEntry(page, "Sauce ejemplo");
   await page.getByRole("link", { name: "Plan y avance semanal" }).click();
@@ -99,7 +102,7 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
       child.getByRole("region", { name: "Qué observar al acompañar" }),
     ).toHaveCount(0);
     await expect(
-      child.getByText(/Si sales antes, volverás a la primera actividad/),
+      child.getByText(/Puedes retomar esta práctica en el mismo navegador/),
     ).toBeVisible();
     const firstQuestion = lesson.questions[0];
     await child
@@ -111,13 +114,34 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
     await child.getByRole("button", { name: "Comprobar mi respuesta" }).click();
     await child.getByRole("button", { name: "Siguiente actividad" }).click();
     await child.reload();
+    const secondActivity = child.getByText(
+      `Actividad 2 de ${lesson.questions.length + 1}`,
+    );
+    await expect(secondActivity).toBeVisible();
+    await page.reload();
     await expect(
-      child.getByText(`Actividad 1 de ${lesson.questions.length + 1}`),
+      assignments.getByText("Pendiente", { exact: true }),
     ).toBeVisible();
-    await answerWorkshop(child, lesson);
+
+    const access = await page.context().newPage();
+    let freshCode: string;
+    try {
+      await access.goto(classroom);
+      freshCode = await getEntry(access, "Sauce ejemplo");
+    } finally {
+      await access.close();
+    }
+    await childContext.clearCookies();
+    await child.goto("/aprender");
+    await child.getByLabel("Código de estudiante").fill(freshCode);
+    await child.getByRole("button", { name: "Abrir mis lecturas" }).click();
+    await child.getByRole("link", { name: new RegExp(lesson.title) }).click();
+    await expect(secondActivity).toBeVisible();
+    await answerWorkshop(child, lesson, 1);
     await expect(
       child.getByText(lesson.writing.plan, { exact: true }),
     ).toBeVisible();
+    await child.reload();
     await child.getByRole("button", { name: "Empezar a escribir" }).click();
     await expect(
       child.getByRole("heading", { name: "Escribe tu idea" }),
@@ -131,6 +155,9 @@ test("el taller enlaza dos prácticas con las observaciones adultas y mantiene p
     const draft = "Borrador temporal para comprobar privacidad";
     await child.getByRole("textbox", { name: "Mi borrador" }).fill(draft);
     await child.getByRole("button", { name: "Revisar mi texto" }).click();
+    expect(
+      await child.evaluate(() => JSON.stringify(localStorage)),
+    ).not.toContain(draft);
     expect(
       await child.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(320);

@@ -15,13 +15,12 @@ import {
   Volume2,
 } from "lucide-react";
 import { levels, type Story, type Level } from "@/lib/story-metadata";
+import { fontSteps, paginateStory, readingGoals } from "@/lib/reading";
 import {
-  fontSteps,
-  paginateStory,
-  readingGoals,
-  type ConversationMoment,
-  type ReadingGoal,
-} from "@/lib/reading";
+  activityReturn,
+  storyActivityHref,
+  type ReadingActivity,
+} from "@/lib/reading-activity";
 import { StoryArt } from "./art";
 import { BookSpread } from "./book-spread";
 import { Journey } from "./journey";
@@ -47,17 +46,13 @@ import { ReadingSession } from "./reading-session";
 export function Reader({
   story,
   initialLevel,
-  accompanied = false,
-  goal = "imaginar",
+  activity,
   duration,
-  conversationMoment,
 }: {
   story: Story;
   initialLevel: Level;
-  accompanied?: boolean;
-  goal?: ReadingGoal;
+  activity?: ReadingActivity;
   duration?: ReadingDuration;
-  conversationMoment?: ConversationMoment;
 }) {
   const level = initialLevel;
   const [size, setSize] = useReadingFont();
@@ -91,11 +86,20 @@ export function Reader({
   const index = matchedIndex < 0 ? 0 : matchedIndex;
   const current = pages[index];
   const lastPage = index === pages.length - 1;
-  const practiceHref = `/practicar/${story.id}?nivel=${level}`;
-  const returningToConversation = Boolean(conversationMoment && !duration);
-  const backHref = returningToConversation
-    ? `/herramientas?momento=${conversationMoment}#tools-conversation`
-    : `/biblioteca?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`;
+  const practiceHref = storyActivityHref(
+    "practicar",
+    story.id,
+    level,
+    activity,
+  );
+  const back = !duration
+    ? activityReturn(activity, story.id, level)
+    : undefined;
+  const backHref =
+    back?.href ??
+    `/biblioteca?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`;
+  const accompanied = activity?.kind === "companion";
+  const goal = accompanied ? activity.goal : "imaginar";
   const questionOnPage =
     accompanied && goal === "evidencia"
       ? version.questions.find(
@@ -250,12 +254,9 @@ export function Reader({
   return (
     <div className="container reader-page book-reader">
       <Journey current={2} />
-      <Link
-        href={backHref}
-        className="back-link"
-      >
+      <Link href={backHref} className="back-link">
         <ArrowLeft size={16} aria-hidden="true" />
-        {returningToConversation ? "Volver a conversar" : "Volver a las historias"}
+        {back?.label ?? "Volver a las historias"}
       </Link>
       <LumaCompanion
         context="reader"
@@ -288,7 +289,11 @@ export function Reader({
             )}
             <div className="reader-book-heading">
               <div>
-                <h1 id="reader-title" ref={titleRef} tabIndex={duration ? -1 : undefined}>
+                <h1
+                  id="reader-title"
+                  ref={titleRef}
+                  tabIndex={duration ? -1 : undefined}
+                >
                   {story.title}
                 </h1>
               </div>
@@ -508,7 +513,7 @@ export function Reader({
                 <Link
                   className="button"
                   href={practiceHref}
-                  onClick={finishStory}
+                  onNavigate={finishStory}
                 >
                   Vamos a pensar
                   <ArrowRight size={19} aria-hidden="true" />

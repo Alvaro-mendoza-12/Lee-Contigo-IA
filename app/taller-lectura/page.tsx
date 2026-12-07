@@ -161,7 +161,7 @@ export default async function WorkshopPage({
               {completed
                 ? "Estás repasando una práctica que ya terminaste. Tu avance anterior sigue guardado."
                 : assignment
-                  ? "Trabaja en esta página hasta terminar para guardar tu avance. Si sales antes, volverás a la primera actividad."
+                  ? "Puedes retomar esta práctica en el mismo navegador. Tu acompañante verá el resultado cuando pulses «Terminar práctica»."
                   : "Al volver en este navegador, puedes continuar desde la siguiente actividad que te falta."}
             </p>
           </div>
@@ -200,7 +200,14 @@ export default async function WorkshopPage({
           lesson={lesson}
           assignmentId={completed ? undefined : assignment?.id}
           progress={
-            assignment ? undefined : { scope, id: `taller:${stage}:${variant}` }
+            completed
+              ? undefined
+              : {
+                  scope,
+                  id: assignment
+                    ? `taller-asignado:${assignment.id}`
+                    : `taller:${stage}:${variant}`,
+                }
           }
           next={
             completed

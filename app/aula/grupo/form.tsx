@@ -14,6 +14,7 @@ export function GroupAssignmentForm({
   choice,
   remaining,
   recipients,
+  completeMessage,
 }: {
   workspaceId: string;
   groupId: string;
@@ -22,6 +23,7 @@ export function GroupAssignmentForm({
   choice: string;
   remaining: number;
   recipients?: { id: string; alias: string; description: string }[];
+  completeMessage?: string;
 }) {
   const [message, action, pending] = useActionState(assignToGroup, "");
   return (
@@ -78,9 +80,10 @@ export function GroupAssignmentForm({
         </>
       ) : (
         <p>
-          {recipients
-            ? "Los lectores de esta selección ya tienen el ejercicio."
-            : "Todos los lectores de esta etapa ya tienen el ejercicio."}
+          {completeMessage ??
+            (recipients
+              ? "Los lectores de esta selección ya tienen el ejercicio."
+              : "Todos los lectores de esta etapa ya tienen el ejercicio.")}
         </p>
       )}
       <span role="status">{message}</span>

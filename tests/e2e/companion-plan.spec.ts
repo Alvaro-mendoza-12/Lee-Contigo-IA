@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { CLAVE } from "../../lib/progreso";
 import { readingPlaceKey } from "../../lib/reading-place";
+import { getStory } from "../../lib/stories";
 
 test("la guía retoma la página real, conversa sobre ella y reconoce el cuento terminado", async ({
   page,
@@ -47,6 +48,49 @@ test("la guía retoma la página real, conversa sobre ella y reconoce el cuento 
     "/leer/puente-de-ardillas?nivel=paso&juntos=1&objetivo=explicar",
   );
   expect(posts).toEqual([]);
+});
+
+test("terminar las preguntas del cuento de ejemplo devuelve a la conversación que empezó en Herramientas", async ({
+  page,
+}) => {
+  const story = getStory("semilla-viajera")!;
+  const { paragraphs, questions } = story.versions.paso;
+  await page.goto("/herramientas");
+  const after = page.getByRole("button", { name: "Después", exact: true });
+  await after.click();
+  await page.getByRole("link", { name: "Leer el cuento del ejemplo" }).click();
+  const nextPage = page.getByRole("button", { name: "Página siguiente" });
+  for (let pageNumber = 1; pageNumber < paragraphs.length; pageNumber++)
+    await nextPage.click();
+  await page.getByRole("link", { name: "Vamos a pensar" }).click();
+  await expect(page).toHaveURL(
+    /\/practicar\/semilla-viajera\?nivel=paso&conversar=despues$/,
+  );
+  for (const [index, question] of questions.entries()) {
+    await page
+      .getByRole("radio", {
+        name: question.options[question.correct],
+        exact: true,
+      })
+      .check();
+    await page.getByRole("button", { name: "Comprobar respuesta" }).click();
+    await page
+      .getByRole("button", {
+        name:
+          index === questions.length - 1
+            ? "Ver mis descubrimientos"
+            : "Siguiente pregunta",
+      })
+      .click();
+  }
+  await page.getByRole("link", { name: "Volver a conversar" }).click();
+  await expect(page).toHaveURL(
+    /\/herramientas\?momento=despues#tools-conversation$/,
+  );
+  await expect(after).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("link", { name: "Elegir otro cuento" }),
+  ).toBeVisible();
 });
 
 test("la primera visita ofrece cuentos accesibles aunque haya marcas inválidas o de otros libros", async ({

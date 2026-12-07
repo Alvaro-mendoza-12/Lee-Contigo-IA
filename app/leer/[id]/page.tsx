@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getStory, getLevel, stories } from "@/lib/stories";
 import { Reader } from "@/components/reader";
 import { GuardiaCuento } from "@/components/guardia-cuento";
-import { getConversationMoment, getReadingGoal } from "@/lib/reading";
+import { getReadingActivity } from "@/lib/reading-activity";
 import { requireReadingAccess } from "@/lib/reading-access";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { getReadingDuration } from "@/lib/reading-duration";
@@ -23,33 +23,24 @@ export default async function StoryPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{
-    nivel?: string;
-    juntos?: string;
-    objetivo?: string;
-    tiempo?: string;
-    conversar?: string;
-  }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, { nivel, juntos, objetivo, tiempo, conversar }] = await Promise.all([
-    params,
-    searchParams,
-  ]);
+  const [{ id }, query] = await Promise.all([params, searchParams]);
   const { scope, kind } = await requireReadingAccess();
   const story = getStory(id);
   if (!story) notFound();
-  const duration = getReadingDuration(tiempo);
+  const level = getLevel(query.nivel);
+  const activity = getReadingActivity(query, kind === "adult");
+  const duration = getReadingDuration(query.tiempo);
   return (
     <ReadingWorkspace scope={scope} kind={kind}>
-      <GuardiaCuento storyId={story.id} level={getLevel(nivel)} duration={duration}>
+      <GuardiaCuento storyId={story.id} level={level} duration={duration}>
         <Reader
-          key={scope + id + getLevel(nivel) + (juntos ?? "") + (objetivo ?? "") + (duration ?? "")}
+          key={`${scope}:${id}:${level}:${duration ?? ""}`}
           story={story}
-          initialLevel={getLevel(nivel)}
-          accompanied={juntos === "1"}
-          goal={getReadingGoal(objetivo)}
+          initialLevel={level}
+          activity={activity}
           duration={duration}
-          conversationMoment={getConversationMoment(conversar)}
         />
       </GuardiaCuento>
     </ReadingWorkspace>
