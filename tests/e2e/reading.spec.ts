@@ -39,15 +39,54 @@ test("recorrido completo, reintento y pista de respaldo", async ({ page }) => {
   await page.getByRole("radio", { name: /Porque no veía las piedras/ }).check();
   await page.getByRole("button", { name: "Comprobar respuesta" }).click();
   await page.getByRole("button", { name: "Siguiente pregunta" }).click();
+  const secondQuestion = page.getByText("PREGUNTA 2 DE 3", { exact: true });
+  await page.reload();
+  await expect(secondQuestion).toBeVisible();
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+  await page.getByRole("link", { name: "Volver a leer", exact: true }).click();
+  await page.getByRole("link", { name: "Retomar las preguntas" }).click();
+  await expect(secondQuestion).toBeVisible();
   await page.getByRole("radio", { name: /Para que Tomás siguiera/ }).check();
   await page.getByRole("button", { name: "Comprobar respuesta" }).click();
   await page.getByRole("button", { name: "Siguiente pregunta" }).click();
   await page.getByRole("radio", { name: /Que una pequeña ayuda/ }).check();
   await page.getByRole("button", { name: "Comprobar respuesta" }).click();
   await page.getByRole("button", { name: "Ver mis descubrimientos" }).click();
-  await expect(
-    page.getByRole("heading", { name: "¡Mira todo lo que exploraste!" }),
-  ).toBeVisible();
+  const result = page.getByRole("heading", {
+    name: "¡Mira todo lo que exploraste!",
+  });
+  await expect(result).toBeVisible();
+  const resultUrl = page.url();
+  await page.reload();
+  await expect(result).toBeVisible();
+  await page.goto("/practicar/luz-del-bosque?nivel=reto");
+  await expect(page.getByText("PREGUNTA 1 DE 3", { exact: true })).toBeVisible();
+  await page.goto(resultUrl);
+  await expect(result).toBeVisible();
+  const experience = await page.evaluate(
+    (scope) => localStorage.getItem("lee-contigo-progreso:" + scope),
+    process.env.LEECONTIGO_E2E_SCOPE,
+  );
+  await page
+    .getByRole("link", { name: "Volver al cuento", exact: true })
+    .click();
+  await page
+    .getByRole("link", { name: "Ver mis descubrimientos", exact: true })
+    .click();
+  await expect(result).toBeVisible();
+  expect(
+    await page.evaluate(
+      (scope) => localStorage.getItem("lee-contigo-progreso:" + scope),
+      process.env.LEECONTIGO_E2E_SCOPE,
+    ),
+  ).toBe(experience);
+  const checkpoint =
+    "lee-contigo-practicas-v1:" +
+    process.env.LEECONTIGO_E2E_SCOPE +
+    ":cuento:luz-del-bosque:paso";
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), checkpoint),
+  ).toBe("3");
   expect(
     await page.evaluate(() => ({
       local: Object.keys(localStorage).sort(),
@@ -57,10 +96,24 @@ test("recorrido completo, reintento y pista de respaldo", async ({ page }) => {
     local: [
       fontPreferenceKey,
       "lee-contigo-progreso:" + process.env.LEECONTIGO_E2E_SCOPE,
+      checkpoint,
       "tutorial-visto",
     ].sort(),
     session: [],
   });
+  await page
+    .getByRole("button", { name: "Volver a explorar esta historia" })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByText("PREGUNTA 1 DE 3", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      (scope) => localStorage.getItem("lee-contigo-progreso:" + scope),
+      process.env.LEECONTIGO_E2E_SCOPE,
+    ),
+  ).toBe(experience);
   expect(errors).toEqual([]);
 });
 test("nuevo reto y otra historia preservan el nivel en las rutas", async ({

@@ -37,10 +37,12 @@ export default async function StoryPage({
       <GuardiaCuento storyId={story.id} level={level} duration={duration}>
         <Reader
           key={`${scope}:${id}:${level}:${duration ?? ""}`}
+          scope={scope}
           story={story}
           initialLevel={level}
           activity={activity}
           duration={duration}
+          fromPractice={query.desde === "practica"}
         />
       </GuardiaCuento>
     </ReadingWorkspace>

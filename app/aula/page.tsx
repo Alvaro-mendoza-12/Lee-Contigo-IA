@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
-import { ReaderDirectory } from "./reader-directory";
+import { BackToReaderDirectory, ReaderDirectory } from "./reader-directory";
 import { ReaderAliasInput } from "./reader-alias-input";
 import { ClassroomOverview } from "./classroom-overview";
 import { randomUUID } from "node:crypto";
@@ -89,7 +89,6 @@ export default async function Classroom({
     perfil?: string;
     material?: string;
     accion?: string;
-    grupo?: string;
   }>;
 }) {
   const query = await searchParams;
@@ -154,7 +153,6 @@ export default async function Classroom({
     (!personal || active.length === 0);
   const schoolSetup =
     data?.kind === "school" && data.active && data.role === "owner";
-  const selectedGroup = data?.groups.find((group) => group.id === query.grupo);
   const openingGroup = schoolSetup && query.accion === "grupo";
   const openingReader = schoolSetup && query.accion === "lector";
   const finished = data?.profiles.reduce((sum, p) => sum + p.finished, 0) ?? 0;
@@ -395,7 +393,7 @@ export default async function Classroom({
               )}
               {!family && data.profiles.length > 0 && (
                 <ReaderDirectory
-                  key={space.id + ":" + (selectedGroup?.id ?? "")}
+                  key={space.id}
                   profiles={data.profiles.map(
                     ({
                       id,
@@ -425,7 +423,6 @@ export default async function Classroom({
                     course,
                   }))}
                   space={space.id}
-                  initialGroup={selectedGroup?.id}
                 />
               )}
               {data.active && !family && (
@@ -562,11 +559,24 @@ export default async function Classroom({
             </section>
           )}
           {profile && (
-            <section key={profile.id} id="perfil" className={styles.card}>
+            <section
+              key={profile.id}
+              id="perfil"
+              className={styles.card}
+              tabIndex={-1}
+            >
               <h2>
                 {restrictedRealReader ? "Ficha de" : "Progreso de"}{" "}
                 {profile.alias}
               </h2>
+              {!family && (
+                <p>
+                  <BackToReaderDirectory
+                    groups={data.groups.map(({ id }) => ({ id }))}
+                    space={space.id}
+                  />
+                </p>
+              )}
               {profile.parentConsent && data.role === "owner" && (
                 <ParentConsentStatus
                   space={space.id}

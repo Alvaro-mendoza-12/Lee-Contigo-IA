@@ -65,10 +65,42 @@ test("la dirección consulta plazas y grupos; el aula encuentra perfiles por act
     .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
     .analyze();
   expect(groupAudit.violations).toEqual([]);
+  const groupFilter = page.getByLabel("Filtrar por grupo");
+  const activityFilter = page.getByLabel("Actividad del lector");
+  const aliasSearch = page.getByLabel("Buscar por alias");
+  const [bosque] = await groupFilter.selectOption({ label: "Bosque · Lectura" });
+  await activityFilter.selectOption("pending");
+  await aliasSearch.fill("ambar");
   await page.getByRole("link", { name: "Ver progreso de Ámbar" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Progreso de Ámbar" }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.hash === "#perfil" &&
+      url.searchParams.get("grupo") === bosque &&
+      url.searchParams.get("actividad") === "pending" &&
+      !url.href.includes("ambar"),
+  );
   await expect(
     page.getByRole("link", { name: "Ruta individual y próxima lectura" }),
   ).toHaveAttribute("href", /\/aula\/ruta\?espacio=.+&perfil=.+/);
+  await page
+    .getByRole("link", { name: "Volver al directorio de lectores" })
+    .click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.hash === "#directorio-lectores" && !url.searchParams.has("perfil"),
+  );
+  await expect(groupFilter).toHaveValue(bosque);
+  await expect(activityFilter).toHaveValue("pending");
+  await expect(aliasSearch).toHaveValue("ambar");
+  await page.reload();
+  await expect(groupFilter).toHaveValue(bosque);
+  await expect(activityFilter).toHaveValue("pending");
+  await expect(
+    page.getByRole("link", { name: "Ver progreso de Ámbar" }),
+  ).toBeVisible();
   await page.goto(panel);
   await expect(page.getByRole("row", { name: /Bosque Lectura/ })).toContainText(
     "0 / 1",

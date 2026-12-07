@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -27,6 +27,12 @@ import { Journey } from "./journey";
 import { ReadFeedback } from "./answer-audio";
 import { reproducir, reproducirRespuesta } from "@/lib/sonidos";
 import { sumarXP } from "@/lib/progreso";
+import {
+  cataloguePracticeId,
+  readPracticeProgress,
+  subscribeToPracticeProgress,
+  writePracticeProgress,
+} from "@/lib/practice-progress";
 import { BarraXP } from "./barra-xp";
 import { EscucharParrafo } from "./escuchar-parrafo";
 import { EstallidoEstrellas, lanzarXP } from "./efecto-respuesta";
@@ -45,16 +51,29 @@ export function Practice({
   story,
   level,
   activity,
+  scope,
 }: {
   story: Story;
   level: Level;
   activity?: ReadingActivity;
+  scope: string;
 }) {
   const version = story.versions[level];
-  const reread = storyActivityHref("leer", story.id, level, activity);
+  const reread =
+    storyActivityHref("leer", story.id, level, activity) + "&desde=practica";
   const finish = activityReturn(activity, story.id, level, true);
-  const [index, setIndex] = useState(0),
-    [selected, setSelected] = useState<number | null>(null);
+  const practiceId = cataloguePracticeId(story.id, level);
+  const total = version.questions.length;
+  const saved = useSyncExternalStore(
+    subscribeToPracticeProgress,
+    () => readPracticeProgress(scope, practiceId),
+    () => 0,
+  );
+  const [activeStep, setActiveStep] = useState<number>();
+  const [saveFailed, setSaveFailed] = useState(false);
+  const step = activeStep ?? Math.min(saved, total);
+  const complete = step === total;
+  const [selected, setSelected] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<
     "correct" | "retry" | "revealed" | null
   >(null);
@@ -63,15 +82,19 @@ export function Practice({
     [hintCount, setHintCount] = useState(0);
   const [loading, setLoading] = useState(false),
     [showStory, setShowStory] = useState(false);
-  const [complete, setComplete] = useState(false),
-    [reported, setReported] = useState(false);
+  const [reported, setReported] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [needsSupport, setNeedsSupport] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const hintPanel = useRef<HTMLElement>(null);
   const abort = useRef<AbortController | null>(null);
   const hintRequest = useRef(0);
-  const question = version.questions[index];
+  const question = version.questions[step];
+  const progressNotice = saveFailed && (
+    <p role="status" className="small muted">
+      Tu navegador no pudo guardar este paso. Puedes seguir aquí.
+    </p>
+  );
   useEffect(
     () => () => {
       hintRequest.current++;
@@ -91,20 +114,21 @@ export function Practice({
     setReportOpen(false);
     setNeedsSupport(false);
   }
-  function next() {
+  function moveTo(nextStep: number) {
     hintRequest.current++;
     abort.current?.abort();
-    if (index === version.questions.length - 1) {
-      sumarXP("preguntas-completas", story.id, level);
-      setComplete(true);
-    } else {
-      setIndex((i) => i + 1);
-      resetQuestion();
-    }
+    resetQuestion();
+    setActiveStep(nextStep);
+    setSaveFailed(!writePracticeProgress(scope, practiceId, nextStep));
     requestAnimationFrame(() => heading.current?.focus());
+  }
+  function next() {
+    if (step + 1 === total) sumarXP("preguntas-completas", story.id, level);
+    moveTo(step + 1);
   }
   async function askHint() {
     if (loading || hintCount >= 2) return;
+    setActiveStep(step);
     reproducir("pista");
     const requestId = ++hintRequest.current;
     setLoading(true);
@@ -163,6 +187,7 @@ export function Practice({
           <h1 ref={heading} tabIndex={-1}>
             ¡Mira todo lo que exploraste!
           </h1>
+          {progressNotice}
           <p>
             Leíste <strong>{story.title}</strong>.
           </p>
@@ -188,13 +213,13 @@ export function Practice({
           <Link className="button" href={finish?.href ?? "/biblioteca"}>
             {finish?.label ?? "Elegir otra historia"} <ArrowRight size={18} />
           </Link>
+          <Link className="text-button" href={reread}>
+            <BookOpen size={16} aria-hidden="true" /> Volver al cuento
+          </Link>
           <button
             className="text-button"
-            onClick={() => {
-              setIndex(0);
-              setComplete(false);
-              resetQuestion();
-            }}
+            type="button"
+            onClick={() => moveTo(0)}
           >
             <RotateCcw size={16} /> Volver a explorar esta historia
           </button>
@@ -225,11 +250,12 @@ export function Practice({
                   ? "pensar"
                   : undefined
             }
-            cue={index + incorrectAttempts}
+            cue={step + incorrectAttempts}
           />
+          {progressNotice}
           <div className="question-progress">
             <span className="small-label">
-              PREGUNTA {index + 1} DE {version.questions.length}
+              PREGUNTA {step + 1} DE {total}
             </span>
           </div>
           <div
@@ -237,11 +263,11 @@ export function Practice({
             role="progressbar"
             aria-label="Preguntas exploradas"
             aria-valuemin={0}
-            aria-valuemax={3}
-            aria-valuenow={index}
+            aria-valuemax={total}
+            aria-valuenow={step}
           >
             {version.questions.map((q, i) => (
-              <span className={i <= index ? "filled" : ""} key={q.id} />
+              <span className={i <= step ? "filled" : ""} key={q.id} />
             ))}
           </div>
           <h1 ref={heading} tabIndex={-1}>
@@ -270,6 +296,7 @@ export function Practice({
                   checked={selected === i}
                   disabled={feedback === "correct" || feedback === "revealed"}
                   onChange={() => {
+                    setActiveStep(step);
                     setSelected(i);
                     setFeedback(null);
                   }}
@@ -348,7 +375,10 @@ export function Practice({
               {feedback === "revealed" && level === "reto" ? (
                 <Link
                   className="text-button answer-level-link"
-                  href={storyActivityHref("leer", story.id, "paso", activity)}
+                  href={
+                    storyActivityHref("leer", story.id, "paso", activity) +
+                    "&desde=practica"
+                  }
                 >
                   ¿Te ayudaría leerlo con frases más cortas? Prueba Paso a paso
                 </Link>
@@ -358,7 +388,9 @@ export function Practice({
           <div className="question-actions">
             {feedback === "correct" || feedback === "revealed" ? (
               <button className="button" onClick={next}>
-                {index === 2 ? "Ver mis descubrimientos" : "Siguiente pregunta"}
+                {step + 1 === total
+                  ? "Ver mis descubrimientos"
+                  : "Siguiente pregunta"}
                 <ArrowRight size={18} />
               </button>
             ) : (

@@ -39,6 +39,40 @@ test("Herramientas vuelve a la práctica con avance y Ajustes lo puede borrar", 
   ).toBeVisible();
 });
 
+test("al terminar una práctica, Herramientas abre la siguiente pendiente", async ({
+  page,
+}) => {
+  await page.goto("/herramientas");
+  const card = page.getByRole("link", {
+    name: "Palabras con pistas",
+    exact: true,
+  });
+  await card.click();
+  const check = page.getByRole("button", { name: "Comprobar mi respuesta" });
+  await page.getByRole("radio", { name: "Dice hola con un gesto." }).check();
+  await check.click();
+  await page.getByRole("button", { name: "Probar en otra frase" }).click();
+  await page.getByRole("radio", { name: "Saludó a Luz." }).check();
+  await check.click();
+  await page.getByRole("button", { name: "Terminar práctica" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Una palabra para recordar" }),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Volver a herramientas" }).click();
+  await expect(card).toContainText("prácticas terminadas · Sigue con «surco»");
+  await page.reload();
+  await expect(card).toHaveAttribute(
+    "href",
+    "/herramientas/palabras?palabra=surco-huerto",
+  );
+  await card.click();
+  await expect(
+    page.getByRole("group", {
+      name: "¿Qué detalle te ayuda a imaginar el surco?",
+    }),
+  ).toBeVisible();
+});
+
 test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la misma página", async ({
   page,
 }) => {

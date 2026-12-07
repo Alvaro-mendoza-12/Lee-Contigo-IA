@@ -187,8 +187,10 @@ export default function Privacy() {
           <p>
             Las respuestas seleccionadas y los intentos de las preguntas se usan
             en memoria. No se guardan en una base de datos ni en el
-            almacenamiento del navegador. Al recargar o salir se reinicia ese
-            recorrido de preguntas. Los puntos, las últimas páginas y los libros
+            almacenamiento del navegador. Este navegador recuerda el paso de
+            las preguntas del catálogo para que puedas retomarlas con el mismo
+            perfil. Puedes borrarlo desde «Borrar mi progreso». Los puntos,
+            las últimas páginas y los libros
             creados tienen guardados locales distintos, descritos a
             continuación. Los resultados de las actividades asignadas en el aula
             se guardan por separado en el perfil de lector.

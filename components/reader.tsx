@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -34,6 +40,11 @@ import { reproducir } from "@/lib/sonidos";
 import { LumaCompanion } from "./luma-companion";
 import { terminarCuento } from "@/lib/progreso";
 import {
+  cataloguePracticeId,
+  readPracticeProgress,
+  subscribeToPracticeProgress,
+} from "@/lib/practice-progress";
+import {
   catalogueReadingBook,
   readReadingPlace,
   removeReadingPlace,
@@ -44,15 +55,19 @@ import type { ReadingDuration } from "@/lib/reading-duration";
 import { ReadingSession } from "./reading-session";
 
 export function Reader({
+  scope,
   story,
   initialLevel,
   activity,
   duration,
+  fromPractice,
 }: {
+  scope: string;
   story: Story;
   initialLevel: Level;
   activity?: ReadingActivity;
   duration?: ReadingDuration;
+  fromPractice: boolean;
 }) {
   const level = initialLevel;
   const [size, setSize] = useReadingFont();
@@ -86,6 +101,22 @@ export function Reader({
   const index = matchedIndex < 0 ? 0 : matchedIndex;
   const current = pages[index];
   const lastPage = index === pages.length - 1;
+  const canFinishReading = lastPage || fullText;
+  const practiceId = cataloguePracticeId(story.id, level);
+  const practiceStep = useSyncExternalStore(
+    subscribeToPracticeProgress,
+    () => readPracticeProgress(scope, practiceId),
+    () => 0,
+  );
+  const canReturnToPractice = !duration && (fromPractice || practiceStep > 0);
+  const practiceLabel =
+    practiceStep >= version.questions.length
+      ? "Ver mis descubrimientos"
+      : practiceStep > 0
+        ? "Retomar las preguntas"
+        : canReturnToPractice
+          ? "Volver a las preguntas"
+          : "Vamos a pensar";
   const practiceHref = storyActivityHref(
     "practicar",
     story.id,
@@ -282,7 +313,7 @@ export function Reader({
               <ReadingSession
                 storyId={story.id}
                 duration={duration}
-                practiceHref={lastPage || fullText ? practiceHref : undefined}
+                practiceHref={canFinishReading ? practiceHref : undefined}
                 onPractice={finishStory}
                 onContinue={() => titleRef.current?.focus()}
               />
@@ -509,13 +540,13 @@ export function Reader({
               </>
             )}
             <div className="reader-next-step">
-              {lastPage || fullText ? (
+              {canFinishReading || canReturnToPractice ? (
                 <Link
                   className="button"
                   href={practiceHref}
-                  onNavigate={finishStory}
+                  onNavigate={canFinishReading ? finishStory : undefined}
                 >
-                  Vamos a pensar
+                  {practiceLabel}
                   <ArrowRight size={19} aria-hidden="true" />
                 </Link>
               ) : null}

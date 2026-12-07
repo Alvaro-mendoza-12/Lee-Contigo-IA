@@ -25,6 +25,7 @@ export default async function PracticePage({
       <GuardiaCuento storyId={story.id} level={level}>
         <Practice
           key={`${scope}:${id}:${level}`}
+          scope={scope}
           story={story}
           level={level}
           activity={activity}

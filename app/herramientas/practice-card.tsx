@@ -45,16 +45,20 @@ export function PracticeCard({
   );
   const steps = snapshot.split(",").map(Number);
   const completed =
-    lessons?.filter((lesson, index) => steps[index] === lesson.finish).length ??
+    lessons?.filter((lesson, index) => steps[index] >= lesson.finish).length ??
     0;
   const resume = lessons?.find(
     (lesson, index) => steps[index] > 0 && steps[index] < lesson.finish,
   );
+  const next =
+    completed > 0 && !resume
+      ? lessons?.find((_, index) => steps[index] === 0)
+      : undefined;
 
   return (
     <Link
       className={styles.workshop}
-      href={resume?.href ?? href}
+      href={resume?.href ?? next?.href ?? href}
       aria-labelledby={`practica-${id}`}
       aria-describedby={`descripcion-${id}`}
     >
@@ -70,6 +74,7 @@ export function PracticeCard({
               : completed > 0
                 ? `${completed} de ${lessons?.length} prácticas terminadas`
                 : null}
+            {next && ` · Sigue con «${next.title}»`}
           </span>
         </span>
       </span>

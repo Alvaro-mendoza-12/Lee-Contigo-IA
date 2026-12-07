@@ -1,9 +1,14 @@
 import { readingStorageKey, readingStorageScope } from "./reading-storage";
+import type { Level } from "./story-metadata";
 
 const progressKey = "lee-contigo-practicas-v1";
 const progressEvent = "leecontigo:practice-progress";
 const validScope = /^[a-f0-9]{64}$/;
 const validId = /^[a-z0-9][a-z0-9:_-]{0,159}$/;
+
+export function cataloguePracticeId(storyId: string, level: Level) {
+  return `cuento:${storyId}:${level}`;
+}
 
 function keyFor(scope: string, id: string) {
   return validScope.test(scope) && validId.test(id)
