@@ -39,6 +39,14 @@ type Order = {
   receiptRef: string | null;
 };
 type Limit = { used: number; limit: number; resetAt?: number };
+type PlanAllowances = {
+  plan: string;
+  resetAt: number;
+  voice: Limit;
+  illustrations: Limit;
+  historyWeeks: number;
+  printableSummary: boolean;
+};
 type Summary = {
   usage: { label: string; assignments: Limit; materials: Limit } | null;
   workspace: Workspace;
@@ -352,7 +360,7 @@ export default async function Panel({
     data?.workspace.role === "owner" && data.license.active
       ? adultAuthConfig()
       : null;
-  const [storyReply, report, account, delivery] = await Promise.all([
+  const [storyReply, report, account, delivery, allowanceReply] = await Promise.all([
     workspaceRequest("story-usage"),
     institutional && data && (data.license.active || data.license.endsAt)
       ? adultServiceRequest("learning", {
@@ -364,8 +372,12 @@ export default async function Panel({
     deliveryConfig
       ? callIdentity(deliveryConfig, "enroll", { operation: "delivery-mode" })
       : null,
+    workspaceRequest("plan-allowances"),
   ]);
   const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
+  const allowances: PlanAllowances | null = allowanceReply.ok
+    ? await allowanceReply.json().catch(() => null)
+    : null;
   const dashboard: Dashboard | null = report?.ok ? await report.json() : null;
   const mailboxPending =
     account.ok &&
@@ -580,7 +592,37 @@ export default async function Panel({
                 value={stories}
               />
             )}
+            {allowances && (
+              <>
+                <Allowance
+                  name="Voz natural de mi cuenta esta semana (caracteres)"
+                  value={allowances.voice}
+                />
+                <Allowance
+                  name="Cuentos ilustrados con IA esta semana"
+                  value={allowances.illustrations}
+                />
+              </>
+            )}
           </dl>
+          {allowances && (
+            <p data-testid="plan-features">
+              Tu cuenta usa el plan {allowances.plan}: historial de{" "}
+              {allowances.historyWeeks} semanas
+              {allowances.printableSummary
+                ? " y resumen semanal para imprimir."
+                : ". El resumen imprimible se incluye desde el plan Individual."}{" "}
+              Las cuotas se renuevan el{" "}
+              {new Intl.DateTimeFormat("es-PE", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                timeZone: "America/Lima",
+              }).format(allowances.resetAt)}
+              . Al agotarlas, la lectura sigue con la voz del dispositivo y
+              las escenas dibujadas.
+            </p>
+          )}
           <p>
             Las lecturas asignadas siguen disponibles cuando alcanzas una cuota.
             Puedes reutilizar materiales propios o elegir una actividad

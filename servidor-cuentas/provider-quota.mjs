@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { IdentityError } from "./store.mjs";
+import { allowanceBuckets } from "./plan-usage.mjs";
 
 const windowMs = 10 * 60_000;
 const callLimits = new Map([
@@ -25,7 +26,9 @@ export function createProviderQuota(db, now, transaction) {
   `);
   const remove = db.prepare("DELETE FROM rate_limits WHERE bucket=?");
 
-  function reserve(input, activeSubject) {
+  // `allowance` is the weekly plan allowance for paid features. It is checked
+  // first and shares the transaction, so a refused window leaves no usage behind.
+  function reserve(input, activeSubject, allowance) {
     if (!input || typeof input !== "object" || Array.isArray(input))
       throw new IdentityError(400, "invalid_input");
     const { feature, characters } = input;
@@ -45,6 +48,17 @@ export function createProviderQuota(db, now, transaction) {
     return transaction(() => {
       const subject = activeSubject();
       const time = now();
+      if (narration && allowance) {
+        const weekly = allowance(subject, "voice", characters);
+        if (!weekly.allowed)
+          return {
+            allowed: false,
+            reason: weekly.platformLimit ? "platform_limit" : "plan_allowance",
+            used: weekly.used,
+            limit: weekly.limit,
+            resetAt: weekly.resetAt,
+          };
+      }
       const limits = [["calls", 1, callLimits.get(feature)]];
       if (narration)
         limits.push(["characters", characters, narrationCharacters]);
@@ -71,6 +85,7 @@ export function createProviderQuota(db, now, transaction) {
     for (const feature of callLimits.keys())
       remove.run(bucket(subject, feature, "calls"));
     remove.run(bucket(subject, "narration", "characters"));
+    for (const weekly of allowanceBuckets(subject)) remove.run(weekly);
   }
 
   return { reserve, forget };

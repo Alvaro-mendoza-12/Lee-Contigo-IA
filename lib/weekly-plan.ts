@@ -86,6 +86,8 @@ export type WeeklyReport = {
   level: Stage;
   editable: boolean;
   weeks: ReadingWeek[];
+  /** What the workspace plan includes: history depth and the printable summary. */
+  summary?: { weeks: number; printable: boolean };
   workshopAssignments?: WorkshopAssignment[];
   workshopEvidence?: WorkshopEvidence[];
   workshopGroup?: {
@@ -100,9 +102,15 @@ const stageSkill: Record<Stage, Skill> = {
   interpretacion: "evidencia",
 };
 
+// Recommendations look at the latest four weeks whatever the plan's history
+// depth: a longer history is for reviewing, not for choosing today's practice.
+export const recommendationWeeks = 4;
+const recent = (report: WeeklyReport) =>
+  report.weeks.slice(0, recommendationWeeks);
+
 export function recentPractice(report: WeeklyReport) {
-  // The service returns this week's results first, followed by the previous three weeks.
-  const week = report.weeks.find((w) => w.alone + w.hinted + w.review > 0);
+  // The service returns this week's results first, followed by earlier weeks.
+  const week = recent(report).find((w) => w.alone + w.hinted + w.review > 0);
   const skill = weeklySkills[stageSkill[report.level]];
   const total = week ? week.alone + week.hinted + week.review : 0;
   const base = { label: skill.label, question: skill.question };
@@ -111,7 +119,7 @@ export function recentPractice(report: WeeklyReport) {
       ...base,
       evidence: week
         ? "Solo hay una actividad terminada en la última semana con práctica. Hace falta otra lectura para comparar."
-        : report.weeks.some((row) => row.books)
+        : recent(report).some((row) => row.books)
           ? "Hay libros terminados. Las actividades con pregunta aportarán más información sobre la comprensión."
           : "Todavía no hay actividades terminadas en las últimas cuatro semanas.",
       activity:
@@ -154,7 +162,7 @@ export function recentPractice(report: WeeklyReport) {
 }
 
 export function observedConversation(report: WeeklyReport) {
-  const latest = report.weeks
+  const latest = recent(report)
     .map(({ id, observations }) => ({
       id,
       observations: observations.filter(({ skill }) =>
@@ -182,7 +190,7 @@ export function observedConversation(report: WeeklyReport) {
 export function workshopObservations(report: WeeklyReport) {
   return workshopSkills.map((skill) => {
     const definition = weeklySkills[skill];
-    const [latest, previous] = report.weeks
+    const [latest, previous] = recent(report)
       .flatMap(({ id, observations }) =>
         observations
           .filter((entry) => entry.skill === skill)

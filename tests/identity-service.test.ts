@@ -11,6 +11,7 @@ import { test, type TestContext } from "node:test";
 import { identityServer } from "../servidor-cuentas/server.mjs";
 import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
+import { allowanceBucket } from "../servidor-cuentas/plan-usage.mjs";
 
 const email = "adulto@example.test";
 const password = "Una clave ficticia para el test";
@@ -160,19 +161,41 @@ test("la cuota de voz reserva llamadas y caracteres juntas y se elimina con la c
     });
   assert.equal((await narration(0)).status, 400);
   assert.equal((await narration(8001)).status, 400);
-  assert.equal((await narration(7976)).status, 200);
+  // A school pilot gives this adult a weekly allowance larger than one window.
+  const created = await f.post("workspace", {
+    operation: "create",
+    sessionToken: owner.sessionToken,
+    input: { kind: "school", name: "Aula con voz" },
+  });
+  const { workspaceId } = await created.json();
+  f.store.grantPilot({
+    workspaceId,
+    seats: 25,
+    days: 30,
+    operator: "OPS",
+    reference: "VOZ-1",
+  });
+  const granted = async (characters: number) => {
+    const response = await narration(characters);
+    return response.status === 200 ? (await response.json()).allowed : response.status;
+  };
+  assert.equal(await granted(7976), true);
   assert.equal((await narration(25)).status, 429);
   const remaining = await Promise.all(
-    Array.from({ length: 23 }, () => narration(1)),
+    Array.from({ length: 23 }, () => granted(1)),
   );
-  assert.ok(remaining.every(({ status }) => status === 200));
+  assert.ok(remaining.every((allowed) => allowed === true));
   assert.equal((await narration(1)).status, 429);
   f.advance(600_000);
-  assert.equal((await narration(8000)).status, 200);
-  assert.equal((await narration(1)).status, 429);
-  assert.equal(buckets().filter((key) => !existingBuckets.has(key)).length, 2);
+  assert.equal(await granted(3000), true);
+  const platform = allowanceBucket("platform", "voice");
+  const created_ = buckets().filter((key) => !existingBuckets.has(key));
+  // Calls, characters, weekly allowance and the anonymous platform pool.
+  assert.equal(created_.length, 4);
   f.store.erase(email);
-  assert.ok(buckets().every((key) => existingBuckets.has(key)));
+  assert.ok(
+    buckets().every((key) => existingBuckets.has(key) || key === platform),
+  );
 });
 
 test("la persona adulta exporta su cuenta y la rectificación conserva sus espacios y cierra sus sesiones", async (t) => {

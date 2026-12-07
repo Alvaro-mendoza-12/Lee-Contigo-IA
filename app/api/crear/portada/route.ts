@@ -12,6 +12,7 @@ import {
 import { generateCloudflareScenes } from "@/lib/cloudflare-images";
 import { hasTextAi } from "@/lib/structured-ai";
 import { planRasterScenes } from "@/lib/raster-scene-plan";
+import { reserveIllustratedBook } from "@/lib/provider-quota";
 
 export const runtime = "nodejs";
 export const maxDuration = 90;
@@ -96,11 +97,15 @@ export async function POST(request: Request) {
     const source = "composed";
     const token = process.env.CLOUDFLARE_API_TOKEN;
     const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-    const canGenerate =
+    const configured =
       policy &&
       token &&
       accountId &&
       illustrationLimiter.reserve(adult.subject).allowed;
+    // Generated images draw from the adult's weekly allowance. Without it the
+    // book keeps its drawn scenes, which are always available.
+    const allowance = configured ? await reserveIllustratedBook() : null;
+    const canGenerate = configured && allowance === "allowed";
     let imageReference = input.artDescription;
     let imageScenes = input.scenes;
     if (canGenerate && hasTextAi()) {
@@ -134,6 +139,9 @@ export async function POST(request: Request) {
       illustrationPlan: plan,
       pageImages,
       imageSource: pageImages?.some(Boolean) ? "cloudflare" : "composed",
+      ...(allowance === "plan_allowance"
+        ? { illustrationAllowance: "used" }
+        : {}),
     });
   }
   const parsed = coverInput.safeParse(raw);

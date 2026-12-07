@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { IdentityError } from "./store.mjs";
 import { readingWeek } from "./weekly-reading.mjs";
 import plans from "./plan-limits.json" with { type: "json" };
@@ -25,8 +26,37 @@ export function initializePlanUsage(db) {
   `);
 }
 
+// Per-adult weekly allowances for the features that cost money per use. Each
+// maps to a field of plan-limits.json and to a platform-wide safety pool.
+// Counters live in the existing `rate_limits` windows, which end on Monday at
+// 00:00 in Lima, so no schema version (and no backup tooling) changes.
+const allowanceFeatures = {
+  voice: {
+    field: "voiceCharacters",
+    pool: ["LEECONTIGO_MAX_VOICE_CHARACTERS_PER_WEEK", 1_000_000],
+  },
+  illustration: {
+    field: "illustratedBooks",
+    pool: ["LEECONTIGO_MAX_ILLUSTRATED_BOOKS_PER_WEEK", 180],
+  },
+};
+
+function platformPool(feature) {
+  const [name, fallback] = allowanceFeatures[feature].pool;
+  // An empty variable (as copied from .env.example) means "use the default",
+  // never "zero": a zero pool would silently switch the feature off.
+  const raw = process.env[name]?.trim();
+  const value = raw ? Number(raw) : fallback;
+  return Number.isSafeInteger(value) && value >= 0 ? value : fallback;
+}
+
 export function starterPlan(kind) {
   return kind === "school" ? plans.schoolTrial : plans.free;
+}
+
+// The plan that applies to one workspace (its readers' history, its quotas).
+export function workspacePlan(license, kind) {
+  return limitsFor(license, kind);
 }
 
 function limitsFor(license, kind) {
@@ -161,5 +191,124 @@ export function personalUsage(
     used: used + Number(reserve && allowed),
     limit,
     resetAt: start + 7 * day,
+  };
+}
+
+const maxFields = ["weeklyStories", "voiceCharacters", "illustratedBooks", "historyWeeks"];
+// Catalogue order is the plan ladder: free, school trial, individual, family, school.
+const ladder = Object.values(plans).map((plan) => plan.label);
+
+// What one adult account can do this week. Several workspaces never add up:
+// the most generous active plan wins, as it already does for story drafts.
+export function accountCapabilities(db, subject, lookupLicense) {
+  const spaces = db
+    .prepare(
+      `SELECT w.id,w.kind FROM workspaces w JOIN workspace_members m
+    ON m.workspace_id=w.id WHERE m.subject=?`,
+    )
+    .all(subject);
+  const result = { ...plans.free };
+  for (const { id, kind } of spaces) {
+    const license = lookupLicense(id);
+    if (!license.active) continue;
+    const plan = limitsFor(license, kind);
+    if (ladder.indexOf(plan.label) > ladder.indexOf(result.label))
+      result.label = plan.label;
+    for (const key of maxFields) result[key] = Math.max(result[key], plan[key]);
+    result.printableSummary ||= plan.printableSummary;
+  }
+  return result;
+}
+
+// Counter bucket for one adult (or the whole platform) and feature.
+export function allowanceBucket(scope, feature) {
+  return createHash("sha256").update(`allowance:${feature}:${scope}`).digest("hex");
+}
+
+export function allowanceBuckets(subject) {
+  return Object.keys(allowanceFeatures).map((feature) =>
+    allowanceBucket(subject, feature),
+  );
+}
+
+function windowUsed(db, bucket, time) {
+  const row = db
+    .prepare("SELECT attempts,until_ms FROM rate_limits WHERE bucket=?")
+    .get(bucket);
+  return row && row.until_ms > time ? row.attempts : 0;
+}
+
+function addToWindow(db, bucket, amount, until, time) {
+  db.prepare(
+    `INSERT INTO rate_limits (bucket,attempts,until_ms) VALUES (?,?,?)
+    ON CONFLICT(bucket) DO UPDATE SET
+      attempts=CASE WHEN until_ms<=? THEN excluded.attempts ELSE attempts+excluded.attempts END,
+      until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END`,
+  ).run(bucket, amount, until, time, time);
+}
+
+// Reserves `amount` units of a paid feature (voice characters, illustrated
+// books) for the adult. All-or-nothing: a request that does not fit is refused
+// whole, and the caller falls back to the free alternative (device voice,
+// drawn scenes). Call inside a transaction.
+export function reserveFeature(
+  db,
+  subject,
+  now,
+  lookupLicense,
+  feature,
+  amount = 1,
+  reserve = true,
+) {
+  const config = allowanceFeatures[feature];
+  if (!config || !Number.isSafeInteger(amount) || amount < 1)
+    throw new IdentityError(400, "invalid_input");
+  const { start } = readingWeek(now);
+  const resetAt = start + 7 * day;
+  const limit = accountCapabilities(db, subject, lookupLicense)[config.field];
+  const mine = allowanceBucket(subject, feature);
+  const shared = allowanceBucket("platform", feature);
+  const used = windowUsed(db, mine, now);
+  const fits = used + amount <= limit;
+  const platformLimit =
+    fits &&
+    reserve &&
+    windowUsed(db, shared, now) + amount > platformPool(feature);
+  const allowed = fits && !platformLimit;
+  if (reserve && allowed) {
+    addToWindow(db, mine, amount, resetAt, now);
+    addToWindow(db, shared, amount, resetAt, now);
+  }
+  return {
+    allowed,
+    platformLimit,
+    used: used + (reserve && allowed ? amount : 0),
+    limit,
+    resetAt,
+  };
+}
+
+// Read-only summary for the adult's panel: nothing here consumes an allowance.
+export function allowanceSummary(db, subject, now, lookupLicense) {
+  const capabilities = accountCapabilities(db, subject, lookupLicense);
+  const stories = personalUsage(db, subject, now, lookupLicense);
+  const voice = reserveFeature(db, subject, now, lookupLicense, "voice", 1, false);
+  const illustrations = reserveFeature(
+    db,
+    subject,
+    now,
+    lookupLicense,
+    "illustration",
+    1,
+    false,
+  );
+  return {
+    plan: capabilities.label,
+    resetAt: stories.resetAt,
+    stories: { used: stories.used, limit: stories.limit },
+    voice: { used: voice.used, limit: voice.limit },
+    illustrations: { used: illustrations.used, limit: illustrations.limit },
+    historyWeeks: capabilities.historyWeeks,
+    printableSummary: Boolean(capabilities.printableSummary),
   };
 }

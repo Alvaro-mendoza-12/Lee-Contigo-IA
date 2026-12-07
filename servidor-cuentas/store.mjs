@@ -740,7 +740,11 @@ export function openAccounts(
         return learning.student(body.studentToken, body.operation, body.input);
       if (action === "workspace" && body.operation === "reserve-provider") {
         const hash = sessionDigest(body.sessionToken);
-        return providerQuota.reserve(body.input, () => sessionSubject(hash));
+        return providerQuota.reserve(
+          body.input,
+          () => sessionSubject(hash),
+          commercial.reserveAllowance,
+        );
       }
       const { subject } = await execute("session", {
         sessionToken: body.sessionToken,

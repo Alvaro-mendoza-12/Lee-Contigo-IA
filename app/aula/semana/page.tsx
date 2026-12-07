@@ -17,6 +17,7 @@ import { stages } from "@/lib/learning";
 import { workshopGuideUrl } from "@/lib/literacy-workshop";
 import { WeeklyForm } from "./forms";
 import { WorkshopPractices } from "./workshop-practices";
+import { PrintSummary } from "./print-summary";
 import styles from "../learning.module.css";
 import reportStyles from "./semana.module.css";
 
@@ -63,8 +64,13 @@ export default async function WeekPage({
   };
   const prefix = "Semana del " + weekLabel(current.id);
   const count = current.alone + current.hinted + current.review + (current.books ?? 0);
+  const printable = Boolean(report.summary?.printable);
+  const span = report.weeks.length;
   return (
-    <article className={styles.shell}>
+    <article
+      className={styles.shell + " " + reportStyles.summarySheet}
+      data-printable={printable || undefined}
+    >
       <nav className={styles.nav}>
         <Link href={"/aula?" + new URLSearchParams({ espacio, perfil })}>
           ← Volver al perfil
@@ -78,6 +84,7 @@ export default async function WeekPage({
         <p>
           {prefix} · {stages[report.level].name}
         </p>
+        {printable && <PrintSummary />}
       </header>
       <section className={styles.card}>
         <h2>Lo que practicó</h2>
@@ -243,11 +250,21 @@ export default async function WeekPage({
         </div>
       </section>
       <section className={styles.card}>
-        <h2>Últimas cuatro semanas</h2>
+        <h2>
+          {span === 4 ? "Últimas cuatro semanas" : "Últimas " + span + " semanas"}
+        </h2>
         <p>
           Las semanas empiezan el lunes, según la hora de Perú. Los libros
           terminados se muestran aparte de las respuestas.
         </p>
+        {report.summary && !printable && (
+          <p className={reportStyles.planNote} data-testid="history-plan-note">
+            Este espacio conserva las últimas {span} semanas. Individual,
+            Familia y Colegio conservan 12 e incluyen este resumen para
+            imprimir o guardar en PDF y llevarlo a una reunión.{" "}
+            <Link href="/planes#funciones">Comparar planes</Link>
+          </p>
+        )}
         <div className={reportStyles.history}>
           {report.weeks.map((row) => (
             <section key={row.id} className={reportStyles.week}>

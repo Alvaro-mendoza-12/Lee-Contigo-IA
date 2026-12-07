@@ -4,7 +4,11 @@
     "seats": 1,
     "weeklyAssignments": 5,
     "materials": 3,
-    "weeklyStories": 2
+    "weeklyStories": 2,
+    "voiceCharacters": 1500,
+    "illustratedBooks": 1,
+    "historyWeeks": 4,
+    "printableSummary": false
   },
   "schoolTrial": {
     "label": "Prueba institucional",
@@ -12,6 +16,10 @@
     "weeklyAssignments": 25,
     "materials": 15,
     "weeklyStories": 2,
+    "voiceCharacters": 6000,
+    "illustratedBooks": 2,
+    "historyWeeks": 4,
+    "printableSummary": true,
     "days": 14
   },
   "individual": {
@@ -20,6 +28,10 @@
     "weeklyAssignments": 15,
     "materials": 15,
     "weeklyStories": 5,
+    "voiceCharacters": 4000,
+    "illustratedBooks": 3,
+    "historyWeeks": 12,
+    "printableSummary": true,
     "priceMinor": 1290
   },
   "family": {
@@ -27,13 +39,21 @@
     "seats": 3,
     "weeklyAssignments": 35,
     "materials": 40,
-    "weeklyStories": 10
+    "weeklyStories": 10,
+    "voiceCharacters": 6000,
+    "illustratedBooks": 6,
+    "historyWeeks": 12,
+    "printableSummary": true
   },
   "school": {
     "label": "Colegio",
     "seats": 25,
     "weeklyAssignments": 150,
     "materials": 100,
-    "weeklyStories": 15
+    "weeklyStories": 15,
+    "voiceCharacters": 12000,
+    "illustratedBooks": 10,
+    "historyWeeks": 12,
+    "printableSummary": true
   }
 }

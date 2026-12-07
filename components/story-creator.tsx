@@ -86,7 +86,7 @@ import {
 } from "@/lib/filtro-palabras";
 
 type Screen = "form" | "preparing" | "book" | "questions" | "complete";
-type CoverState = "idle" | "loading" | "ready" | "unavailable";
+type CoverState = "idle" | "loading" | "ready" | "unavailable" | "allowance";
 const ideaStarters = [
   {
     label: "Una tortuga",
@@ -434,6 +434,7 @@ export function StoryCreator() {
         error?: string;
         illustrationPlan?: ScenePlan;
         pageImages?: (string | null)[];
+        illustrationAllowance?: "used";
       };
       if (!response.ok || (!data.cover && !data.illustrationPlan))
         throw new Error(data.error ?? "cover");
@@ -450,7 +451,11 @@ export function StoryCreator() {
       setCoverIsAtlas(data.layout === "atlas");
       setCoverFromCollection(data.source === "collection");
       setCoverState(
-        images?.length === 6 && images.every(Boolean) ? "ready" : "unavailable",
+        images?.length === 6 && images.every(Boolean)
+          ? "ready"
+          : data.illustrationAllowance === "used"
+            ? "allowance"
+            : "unavailable",
       );
       if (currentBook.current?.story === createdStory) {
         const updated = {
@@ -1149,7 +1154,11 @@ export function StoryCreator() {
                   paragraph={currentPage?.paragraph ?? 0}
                   frame={currentPageIndex}
                   showFallback={true}
-                  status={coverState === "idle" ? "unavailable" : coverState}
+                  status={
+                    coverState === "idle" || coverState === "allowance"
+                      ? "unavailable"
+                      : coverState
+                  }
                 />
               ) : cover ? (
                 <div
@@ -1247,6 +1256,11 @@ export function StoryCreator() {
                   aria-hidden="true"
                 />
                 Preparando las ilustraciones…
+              </p>
+            ) : coverState === "allowance" ? (
+              <p role="status" data-testid="illustration-allowance">
+                Este libro usa los dibujos de cada página. Las ilustraciones
+                nuevas de esta semana ya se usaron y vuelven el lunes.
               </p>
             ) : coverState === "unavailable" ? (
               <p role="status">

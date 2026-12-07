@@ -75,7 +75,12 @@ export async function POST(request: Request) {
     feature: "narration",
     characters: text.length,
   });
-  if (quota !== "allowed") return failure(quota === "rate_limited" ? 429 : 503);
+  // A spent weekly allowance answers like a rate limit: the reader switches to
+  // the device voice, which is always free and unlimited.
+  if (quota !== "allowed")
+    return failure(
+      quota === "rate_limited" || quota === "plan_allowance" ? 429 : 503,
+    );
   try {
     const generate = async () => {
       const response = await fetch(

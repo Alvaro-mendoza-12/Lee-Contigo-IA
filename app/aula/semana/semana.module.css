@@ -142,9 +142,56 @@
   border-radius: 0.75rem;
 }
 
+.printButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  margin-top: 0.75rem;
+  padding: 0.55rem 1rem;
+  border: 2px solid currentColor;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.printButton:focus-visible {
+  outline: 3px solid var(--focus, #1d4ed8);
+  outline-offset: 3px;
+}
+
+.planNote {
+  padding: 0.75rem 0.9rem;
+  border-left: 4px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--mint, #e8f6ef);
+}
+
 @media print {
   .week,
   .observation {
     break-inside: avoid;
+  }
+
+  /* Only workspaces whose plan includes the summary get a clean sheet. */
+  :global(body):has(.summarySheet[data-printable]) > :not(:global(main)),
+  .summarySheet[data-printable] nav,
+  .summarySheet[data-printable] details,
+  .summarySheet[data-printable] form,
+  .summarySheet[data-printable] button,
+  .summarySheet[data-printable] .planNote {
+    display: none !important;
+  }
+
+  .summarySheet[data-printable] {
+    color: #000;
+    background: #fff;
+  }
+
+  /* The decorative circles of kids.css waste ink and clutter the sheet. */
+  :global(body):has(.summarySheet[data-printable]) {
+    background: #fff;
   }
 }

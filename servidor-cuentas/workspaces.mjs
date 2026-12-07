@@ -1,6 +1,8 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
+  allowanceSummary,
   personalUsage,
+  reserveFeature,
   startPlan,
   starterPlan,
   workspaceUsage,
@@ -385,6 +387,8 @@ export function createWorkspaces(db, now, write) {
       "activate-starter": ["workspaceId"],
       "story-usage": [],
       "reserve-story": [],
+      "plan-allowances": [],
+      "reserve-illustration": [],
       create: ["name", "kind"],
       summary: ["workspaceId"],
       invite: ["workspaceId", "email", "role"],
@@ -419,6 +423,10 @@ export function createWorkspaces(db, now, write) {
           license,
           op === "reserve-story",
         );
+      if (op === "plan-allowances")
+        return allowanceSummary(db, subject, now(), license);
+      if (op === "reserve-illustration")
+        return reserveFeature(db, subject, now(), license, "illustration");
       if (op === "activate-starter") {
         const space = requireMember(subject, input.workspaceId, true);
         if (space.suspended) fail(409, "workspace_suspended");
@@ -622,6 +630,10 @@ export function createWorkspaces(db, now, write) {
   }
   return {
     execute,
+    // Caller owns the transaction: used by the provider quota so the weekly
+    // allowance and the short rate window commit or roll back together.
+    reserveAllowance: (subject, feature, amount) =>
+      reserveFeature(db, subject, now(), license, feature, amount),
     license,
     licenseTerm,
     access,

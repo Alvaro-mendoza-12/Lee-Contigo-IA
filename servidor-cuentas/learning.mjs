@@ -1,4 +1,8 @@
-import { reserveAssignments, workspaceUsage } from "./plan-usage.mjs";
+import {
+  reserveAssignments,
+  workspacePlan,
+  workspaceUsage,
+} from "./plan-usage.mjs";
 import {
   classroomBookMaxCharacters,
   classroomBookMaxPages,
@@ -631,6 +635,7 @@ export function createLearning(
           operation === "weekly-save"
         )
           requireProcessing(profile);
+        const plan = workspacePlan(access, access.kind);
         const report = weeklyReading(
           db,
           now(),
@@ -638,6 +643,7 @@ export function createLearning(
           profile,
           access.active,
           input,
+          plan.historyWeeks,
         );
         if (operation === "weekly-save") return report;
         const group = groups.find(({ id }) => id === profile.groupId);
@@ -645,6 +651,10 @@ export function createLearning(
         const canReviewWorkshop = allowsProcessing(profile);
         return {
           ...report,
+          summary: {
+            weeks: plan.historyWeeks,
+            printable: Boolean(plan.printableSummary),
+          },
           workshopAssignments: canReviewWorkshop
             ? assignedWorkshops.all(profile.id)
             : [],

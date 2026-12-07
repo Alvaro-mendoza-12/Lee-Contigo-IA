@@ -82,8 +82,11 @@ export function weeklyReading(
   profile,
   active,
   input,
+  span = 4,
 ) {
   const current = readingWeek(timestamp);
+  // History depth comes from the workspace plan (4 weeks free, 12 paid).
+  const count = Math.max(1, Math.min(52, Math.trunc(span) || 4));
   if (operation === "weekly-save") {
     if (!active || profile.archived) throw new IdentityError(403, "read_only");
     if (input.weekId !== current.id)
@@ -126,7 +129,7 @@ export function weeklyReading(
     }
     return { ok: true };
   }
-  const weeks = Array.from({ length: 4 }, (_, i) => ({
+  const weeks = Array.from({ length: count }, (_, i) => ({
     id: readingWeek(current.start - i * week).id,
     target: null,
     alone: 0,
@@ -139,11 +142,11 @@ export function weeklyReading(
     .prepare(
       "SELECT week_id,minutes FROM reading_path_minutes WHERE profile_id=? AND week_id BETWEEN ? AND ?",
     )
-    .all(profile.id, weeks[3].id, current.id)) {
+    .all(profile.id, weeks[count - 1].id, current.id)) {
     const record = byWeek.get(row.week_id);
     if (record) record.minutes = row.minutes;
   }
-  const earliest = current.start - 3 * week;
+  const earliest = current.start - (count - 1) * week;
   const results = db
     .prepare(
       `SELECT t.completed_at,t.attempts,t.understood,m.format FROM learning_tasks t
@@ -162,14 +165,14 @@ export function weeklyReading(
     .prepare(
       "SELECT week_id,target FROM reading_week_targets WHERE profile_id=? AND week_id BETWEEN ? AND ?",
     )
-    .all(profile.id, weeks[3].id, current.id)) {
+    .all(profile.id, weeks[count - 1].id, current.id)) {
     byWeek.get(record.week_id).target = record.target;
   }
   for (const record of db
     .prepare(
       "SELECT week_id,skill,support FROM reading_week_observations WHERE profile_id=? AND week_id BETWEEN ? AND ? ORDER BY skill",
     )
-    .all(profile.id, weeks[3].id, current.id)) {
+    .all(profile.id, weeks[count - 1].id, current.id)) {
     byWeek
       .get(record.week_id)
       .observations.push({ skill: record.skill, support: record.support });

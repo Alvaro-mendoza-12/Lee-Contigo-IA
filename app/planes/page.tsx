@@ -22,6 +22,17 @@ const school = offers.find((o) => o.id === "school-month")!;
 const annualSavings = monthly.unitPriceMinor * 12 - annual.unitPriceMinor;
 const firstReaderOverCapacity = school.unitSeats + 1;
 const doubleBlockPrice = school.unitPriceMinor * 2;
+// A narrated page of the catalogue or of a created book is about 300 characters.
+const charactersPerPage = 300;
+const narratedPages = (characters: number) =>
+  Math.floor(characters / charactersPerPage);
+const featurePlans = [
+  limits.free,
+  limits.schoolTrial,
+  limits.individual,
+  limits.family,
+  limits.school,
+];
 const personalSignup = "/cuenta?accion=alta&tipo=personal";
 const familySignup = "/cuenta?accion=alta&tipo=familia";
 const schoolSignup = "/cuenta?accion=alta&tipo=institucion";
@@ -40,7 +51,7 @@ const options = [
     price: money(individual.unitPriceMinor),
     period: "Ampliación mensual de muestra",
     benefit:
-      "Personal empieza gratis con un lector. Individual propone más asignaciones, materiales y borradores para ese mismo perfil.",
+      "Personal empieza gratis con un lector. Individual suma más voz natural, cuentos ilustrados, 12 semanas de historial y un resumen semanal para imprimir.",
     href: personalSignup,
     action: "Empezar en Personal gratis",
   },
@@ -50,7 +61,7 @@ const options = [
     period:
       "Total propuesto por mes · " + money(annual.unitPriceMinor) + " por año",
     benefit:
-      "Cada lector tiene su nivel, sus actividades y una ruta individual. Los acompañantes autorizados revisan cada historial.",
+      "Cada lector tiene su nivel, sus actividades y una ruta individual con 12 semanas de historial. Incluye el resumen imprimible y más voz natural para leer juntos.",
     href: familySignup,
     action: "Crear cuenta familiar",
   },
@@ -160,6 +171,70 @@ export default function Plans() {
           disponibles al alcanzar una cuota.
         </p>
         <Link href="/panel#uso">Ver el uso de mi cuenta y mis espacios</Link>
+      </section>
+      <section className={p.allowances} id="funciones" aria-labelledby="features-title">
+        <h2 id="features-title">Funciones de cada plan</h2>
+        <p>
+          Leer, practicar con pistas, crear cuentos con escenas dibujadas y
+          escuchar con la voz del dispositivo es gratuito y no tiene límite.
+          Los planes amplían lo que tiene un coste por uso y añaden
+          herramientas para el adulto. El lector nunca ve precios ni avisos
+          de compra: si se agota una cuota, la lectura sigue con la alternativa
+          gratuita.
+        </p>
+        <div className={p.tableWrap}>
+          <table>
+            <caption>Qué incluye cada modalidad por persona adulta y semana</caption>
+            <thead>
+              <tr>
+                <th scope="col">Función</th>
+                {featurePlans.map((plan) => (
+                  <th scope="col" key={plan.label}>
+                    {plan.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Voz natural para leer juntos</th>
+                {featurePlans.map((plan) => (
+                  <td key={plan.label}>≈ {narratedPages(plan.voiceCharacters)} páginas</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">Cuentos con ilustraciones creadas por IA</th>
+                {featurePlans.map((plan) => (
+                  <td key={plan.label}>{plan.illustratedBooks}</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">Historial del plan semanal</th>
+                {featurePlans.map((plan) => (
+                  <td key={plan.label}>{plan.historyWeeks} semanas</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">Resumen semanal para imprimir o guardar en PDF</th>
+                {featurePlans.map((plan) => (
+                  <td key={plan.label}>{plan.printableSummary ? "Incluido" : "—"}</td>
+                ))}
+              </tr>
+              <tr>
+                <th scope="row">Voz del dispositivo y escenas dibujadas</th>
+                {featurePlans.map((plan) => (
+                  <td key={plan.label}>Sin límite</td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Una página narrada equivale a unos {charactersPerPage} caracteres.
+          Las cuotas de voz e ilustraciones son de cada persona adulta y no se
+          multiplican por bloque. Con varios espacios se aplica el plan más
+          amplio, sin sumar cuotas.
+        </p>
       </section>
       <section className={p.capacity} aria-labelledby="school-capacity">
         <div>

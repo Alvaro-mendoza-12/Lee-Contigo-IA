@@ -37,3 +37,28 @@ Una actividad dirigida a cinco lectores consume cinco asignaciones nuevas. El cu
 Las cuotas son decisiones de producto configurables. Cinco asignaciones gratuitas a un lector permiten comprobar una rutina de cinco sesiones; 150 por 25 plazas escolares equivalen a seis por lector y semana a plena ocupación. El plan Individual tiene un solo lector con más preparación y almacenamiento. El familiar permite acompañar historiales independientes y compartir materiales autorizados. El institucional incorpora organización de grupos, asignaciones colectivas y permisos. La cuota de IA limita la exposición a costes variables de borradores; una lectura realizada o una asignación nueva no necesariamente llama a un proveedor.
 
 Comparar por cohorte cuántos adultos alcanzan cada límite, uso mediano y percentil 95, reintentos fallidos, coste efectivo de texto/voz/imágenes y cuántas prácticas continúan después. Mantener solo consumo agregado, sin almacenar texto, prompt o datos del menor para la medición comercial. Calcular margen real con gasto variable, soporte y revisión. Por ejemplo, S/ 12,90 finales con el supuesto prudente de 18 % dentro darían S/ 10,93 netos antes de costes. Para aspirar a un margen bruto del 65 %, los costes directos mensuales tendrían que quedar aproximadamente en S/ 3,83 o menos. Esa cifra es un umbral, no un coste observado. El plan individual todavía no forma parte de la mezcla del modelo de ingresos histórico. [Modelo financiero](negocio-empresarial.md) · [Análisis por 25, 50 y 100 plazas](valor-y-demostracion.md)
+
+## Funciones por plan y reglas de negocio
+
+**Decisión del 7 de diciembre de 2026.** Los planes dejan de diferenciarse solo por cantidad y añaden funciones para la persona adulta. Leer, practicar con pistas, crear cuentos con escenas dibujadas y escuchar con la voz del dispositivo siguen siendo gratuitos y sin límite. El pago sigue deshabilitado: las funciones de pago se activan con las licencias de piloto que concede el operador. [Catálogo](../servidor-cuentas/plan-limits.json) · [Comparación pública](../app/planes/page.tsx) · [Pruebas de las reglas](../tests/plan-allowances.test.ts)
+
+| Función por persona adulta y semana | Gratuito | Prueba institucional | Individual | Familia | Colegio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Voz natural (caracteres; ≈ páginas de 300) | 1.500 (≈ 5) | 6.000 (≈ 20) | 4.000 (≈ 13) | 6.000 (≈ 20) | 12.000 (≈ 40) |
+| Cuentos con ilustraciones creadas por IA | 1 | 2 | 3 | 6 | 10 |
+| Historial del plan semanal | 4 semanas | 4 semanas | 12 semanas | 12 semanas | 12 semanas |
+| Resumen semanal para imprimir o guardar en PDF | — | Incluido | Incluido | Incluido | Incluido |
+
+Reglas que aplica el servidor de cuentas:
+
+1. **Sin muro para el niño.** Al agotar la voz natural, `/api/narrar` responde como un límite y el lector usa la voz del dispositivo. Al agotar las ilustraciones, el libro conserva sus escenas dibujadas y el creador explica que vuelven el lunes. Ninguna pantalla del lector muestra precios, planes ni avisos de compra.
+2. **Todo o nada.** Una petición que no cabe en lo que queda de la semana se rechaza entera; nunca se narra a medias ni se cobra una parte.
+3. **La cuota semanal se comprueba antes que la ventana de diez minutos** y comparte su transacción: un rechazo por plan no gasta la ventana y un rechazo por ventana no gasta la cuota semanal.
+4. **Por persona adulta, sin sumar.** Con varios espacios se aplica el plan más amplio vigente. Las cuotas de voz e ilustraciones no se multiplican por bloque escolar, igual que los borradores.
+5. **Un plan más caro nunca ofrece menos** que el anterior en ninguna función, y ningún plan ilustra más libros de los que puede crear.
+6. **Margen protegido.** Con Eleven Flash v2.5 a USD 0,04 por mil caracteres, S/ 3,70 por USD e IGV incluido, la voz de un plan de pago no supera el 25 % de su ingreso neto (Colegio supone tres adultos activos por bloque). La voz gratuita cuesta como máximo S/ 1 al mes por cuenta y la de la prueba institucional S/ 2 en total. Las pruebas fallan si una cuota nueva rompe estos topes.
+7. **Tope de plataforma.** `LEECONTIGO_MAX_VOICE_CHARACTERS_PER_WEEK` (1.000.000) y `LEECONTIGO_MAX_ILLUSTRATED_BOOKS_PER_WEEK` (180) limitan el gasto total semanal aunque cada adulto tenga cupo. Una variable vacía usa el valor por defecto.
+8. **El historial depende del espacio** del lector; las recomendaciones siguen mirando las cuatro semanas recientes, también con doce semanas de historial.
+9. **Una ilustración se descuenta al pedirla**, aunque el proveedor falle después, como ya ocurre con los borradores. Las cachés editoriales de voz no consumen cuota.
+
+Los contadores usan las ventanas de `rate_limits` que terminan el lunes a las 00:00 de Lima, por lo que no cambia la versión de la base ni las herramientas de respaldo. La baja de una cuenta borra sus contadores; el contador agregado de plataforma no contiene datos personales.
