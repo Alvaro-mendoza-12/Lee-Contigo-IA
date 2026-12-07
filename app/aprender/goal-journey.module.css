@@ -1,0 +1,200 @@
+.journey {
+  --star: #f5b72b;
+  --star-glow: rgb(245 183 43 / 0.45);
+  --trail: #ddd6f3;
+  --ink: #352560;
+  position: relative;
+  margin: 1rem 0;
+  padding: 1rem 1rem 0.75rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(160deg, #fffaf0, #f3efff);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.journey > p {
+  margin: 0 0 0.5rem;
+}
+
+.path {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: end;
+  margin: 0;
+  /* Room for Luma above the stones: rests at 2.4rem, 4.25rem tall (5rem from
+     640px), so the sprite never covers the sentence above. */
+  padding: 4.25rem 0 0.25rem;
+  list-style: none;
+}
+
+/* The trail behind the stars, filled up to the latest lit star. */
+.path::before,
+.path::after {
+  content: "";
+  position: absolute;
+  bottom: 1.35rem;
+  left: calc(50% / var(--count, 6));
+  right: calc(50% / var(--count, 6));
+  height: 0.35rem;
+  border-radius: 999px;
+  background: var(--trail);
+}
+
+.path::after {
+  right: auto;
+  width: calc(var(--fill) * (100% - 100% / var(--count, 6)));
+  background: linear-gradient(90deg, #ffd66b, var(--star));
+  transform-origin: left center;
+}
+
+.start,
+.stone {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-self: center;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--trail);
+}
+
+.start svg,
+.stone svg {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: #9c92c4;
+}
+
+.stone[data-lit] {
+  background: #fff7dc;
+  box-shadow:
+    0 0 0 3px var(--star),
+    0 0 18px var(--star-glow);
+}
+
+.stone[data-lit] svg {
+  color: var(--star);
+  fill: var(--star);
+}
+
+.luma {
+  position: absolute;
+  bottom: 2.4rem;
+  left: 50%;
+  width: 4.25rem;
+  translate: -50% 0;
+}
+
+.journey[data-done] .stone:last-child {
+  scale: 1.12;
+}
+
+.sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sparkles i {
+  position: absolute;
+  top: 55%;
+  right: calc(50% / var(--count, 6));
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--star);
+  opacity: 0;
+}
+
+.sparkles i:nth-child(3n) {
+  background: #7c5cff;
+}
+
+.sparkles i:nth-child(3n + 1) {
+  background: #36b37e;
+}
+
+/* Motion only when the reader's device and choice allow it. */
+.journey[data-animate] .path::after {
+  animation: fill-trail 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.journey[data-animate] .stone[data-lit] {
+  animation: light-star 520ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  animation-delay: calc(var(--i) * 140ms + 200ms);
+}
+
+.journey[data-animate] .luma {
+  animation: luma-arrives 1100ms cubic-bezier(0.25, 1.2, 0.4, 1) both;
+  animation-delay: 300ms;
+}
+
+.journey[data-animate] .sparkles i {
+  animation: sparkle 1300ms ease-out both;
+  animation-delay: calc(900ms + var(--i) * 45ms);
+}
+
+@keyframes fill-trail {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes light-star {
+  0% {
+    scale: 0.55;
+    box-shadow: 0 0 0 3px var(--trail);
+  }
+  70% {
+    scale: 1.18;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes luma-arrives {
+  0% {
+    opacity: 0;
+    transform: translate(-7rem, -1.5rem) rotate(-14deg) scale(0.7);
+  }
+  65% {
+    opacity: 1;
+    transform: translate(0.35rem, -0.4rem) rotate(4deg) scale(1.05);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes sparkle {
+  0% {
+    opacity: 1;
+    transform: rotate(calc(var(--i) * 36deg)) translateY(0) scale(0.4);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(calc(var(--i) * 36deg)) translateY(-3.5rem) scale(1);
+  }
+}
+
+@media (min-width: 640px) {
+  .path {
+    padding-top: 5rem;
+  }
+
+  .luma {
+    width: 5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey:not([data-animate]) * {
+    animation: none !important;
+  }
+}

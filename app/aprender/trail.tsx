@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { ChildTask, Stage } from "@/lib/learning";
 import styles from "./trail.module.css";
+import { GoalJourney } from "./goal-journey";
 
 const avatars = {
   brote: { name: "Brote", Icon: Sprout },
@@ -172,20 +173,7 @@ export function ReaderTrail({
             </p>
           )}
           {goal && (
-            <p>
-              <strong>Mi meta semanal.</strong>{" "}
-              {goal.finished >= goal.target
-                ? "¡Cumpliste tu meta! Completaste " +
-                  goal.finished +
-                  (goal.finished === 1 ? " actividad." : " actividades.")
-                : "Completaste " +
-                  goal.finished +
-                  " de " +
-                  goal.target +
-                  (goal.target === 1
-                    ? " actividad acordada."
-                    : " actividades acordadas.")}
-            </p>
+            <GoalJourney target={goal.target} finished={goal.finished} />
           )}
           {skills.size > 0 && (
             <details className={styles.choose}>

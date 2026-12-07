@@ -62,3 +62,5 @@ Reglas que aplica el servidor de cuentas:
 9. **Una ilustración se descuenta al pedirla**, aunque el proveedor falle después, como ya ocurre con los borradores. Las cachés editoriales de voz no consumen cuota.
 
 Los contadores usan las ventanas de `rate_limits` que terminan el lunes a las 00:00 de Lima, por lo que no cambia la versión de la base ni las herramientas de respaldo. La baja de una cuenta borra sus contadores; el contador agregado de plataforma no contiene datos personales.
+
+**Meta semanal visible para el lector.** Cuando el adulto fija una meta, `/aprender` la dibuja como un camino de estrellas: cada actividad terminada enciende una y Luma vuela hasta la última. Al cumplirla, Luma celebra. Respeta la preferencia de movimiento del dispositivo y la elección de Ajustes, y conserva el mismo texto para lectores de pantalla. No hay rachas, cuentas atrás ni recompensas por conectarse.
