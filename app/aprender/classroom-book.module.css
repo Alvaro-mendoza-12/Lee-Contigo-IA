@@ -146,3 +146,18 @@
     animation: none;
   }
 }
+
+:global(html[data-reading-spacing="amplio"]) .book .text {
+  letter-spacing: 0.12em;
+  word-spacing: 0.16em;
+  line-height: 1.9;
+}
+
+.toolbar button[aria-pressed="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.toolbar {
+  flex-wrap: wrap;
+}

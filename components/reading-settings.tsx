@@ -13,6 +13,7 @@ import { VoicePicker } from "./voice-picker";
 import { InterruptorAudio } from "./interruptor-audio";
 import { abrirTutorial } from "./tutorial";
 import { BorrarProgreso, SelectorNivel } from "./ajustes-xp";
+import { useReadingSpacing } from "./use-reading-spacing";
 
 export function ReadingSettings({
   voice,
@@ -39,6 +40,7 @@ export function ReadingSettings({
   pageJump?: { index: number; total: number; onJump: (page: number) => void };
 }) {
   const [open, setOpen] = useState(false);
+  const [wideSpacing, changeSpacing] = useReadingSpacing();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -133,6 +135,14 @@ export function ReadingSettings({
               onChange={(event) => onAnimateChange(event.target.checked)}
             />
             Animar páginas
+          </label>
+          <label className="book-animation-control">
+            <input
+              type="checkbox"
+              checked={wideSpacing}
+              onChange={(event) => changeSpacing(event.target.checked)}
+            />
+            Letras más separadas
           </label>
           {onExpandedChange ? (
             <button

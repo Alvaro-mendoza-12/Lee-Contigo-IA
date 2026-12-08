@@ -11,6 +11,7 @@ import {
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { usePageAnimation } from "@/components/use-page-animation";
 import { useReadingFont } from "@/components/use-reading-font";
+import { useReadingSpacing } from "@/components/use-reading-spacing";
 import { fontSteps } from "@/lib/reading";
 import { readingStorageKey } from "@/lib/reading-storage";
 import styles from "./classroom-book.module.css";
@@ -34,6 +35,7 @@ export function ClassroomBook({
   const [index, setIndex] = useState<number>();
   const [direction, setDirection] = useState<"next" | "previous">();
   const [size, changeSize] = useReadingFont();
+  const [wideSpacing, changeSpacing] = useReadingSpacing();
   const [animate] = usePageAnimation();
   const sheet = useRef<HTMLDivElement>(null);
   const storageKey =
@@ -82,7 +84,7 @@ export function ClassroomBook({
       <div
         className={styles.toolbar}
         role="group"
-        aria-label="Tamaño de la letra"
+        aria-label="Letra"
       >
         <button
           type="button"
@@ -99,6 +101,13 @@ export function ClassroomBook({
           onClick={() => changeSize(size + 1)}
         >
           A+
+        </button>
+        <button
+          type="button"
+          aria-pressed={wideSpacing}
+          onClick={() => changeSpacing(!wideSpacing)}
+        >
+          Letras más separadas
         </button>
       </div>
 
