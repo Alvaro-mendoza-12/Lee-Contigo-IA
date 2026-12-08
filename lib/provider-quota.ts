@@ -30,6 +30,12 @@ export async function reserveProviderUsage(usage: ProviderUsage) {
 }
 
 /** One AI-illustrated book (six generated images) from the weekly allowance. */
-export async function reserveIllustratedBook() {
-  return decision(await workspaceRequest("reserve-illustration"));
+export async function reserveIllustratedBook(): Promise<ProviderDecision> {
+  const response = await workspaceRequest("reserve-illustration");
+  // The web app and the accounts service are released separately. A service
+  // released before this operation answers 400 to an operation it does not
+  // know (it takes no input), so keep the earlier behaviour, without a weekly
+  // allowance, until the service is updated.
+  if (response.status === 400) return "allowed";
+  return decision(response);
 }
