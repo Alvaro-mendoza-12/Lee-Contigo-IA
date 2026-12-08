@@ -1,0 +1,203 @@
+.trend {
+  --plot-height: 9rem;
+  --surface: #fff;
+  --grid: #e9e6f2;
+  --text-secondary: #5b5670;
+  /* Ordinal ramp, one hue: steps 650 / 450 / 250 of the reference blue. */
+  --step-strong: #0f4a96;
+  --step-mid: #257de0;
+  --step-light: #84b9f3;
+  margin: 1rem 0 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--grid);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.trend figcaption {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 3px;
+}
+
+.alone {
+  background: var(--step-strong);
+}
+
+.hinted {
+  background: var(--step-mid);
+}
+
+.review {
+  background: var(--step-light);
+}
+
+.plot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.5rem;
+}
+
+.axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: var(--plot-height);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.columns {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  /* Equal columns: a long label must not widen its week. */
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.25rem;
+  /* Recessive gridlines at 0, half and the top of the axis. */
+  background:
+    linear-gradient(var(--grid), var(--grid)) top / 100% 1px no-repeat,
+    linear-gradient(var(--grid), var(--grid)) 0 calc(var(--plot-height) / 2) / 100% 1px no-repeat,
+    linear-gradient(var(--grid), var(--grid)) 0 var(--plot-height) / 100% 1px no-repeat;
+}
+
+.column {
+  position: relative;
+  display: grid;
+  grid-template-rows: var(--plot-height) auto;
+  justify-items: center;
+  border-radius: 0.4rem;
+  outline: none;
+}
+
+.column:focus-visible {
+  box-shadow: 0 0 0 3px var(--focus, #1d4ed8);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px; /* surface gap between stacked segments */
+  width: min(100%, 1.75rem);
+  height: 100%;
+}
+
+.stack > span {
+  height: calc(var(--value) / var(--top) * var(--plot-height) - 2px);
+  min-height: 3px;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+/* Rounded data end at the top, flat on the baseline. */
+.stack > span:last-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.label {
+  margin-top: 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.tip {
+  position: absolute;
+  bottom: calc(100% - 1rem);
+  left: 50%;
+  z-index: 2;
+  display: none;
+  gap: 0.2rem;
+  min-width: 12rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.5rem;
+  background: #1f1b2e;
+  color: #fff;
+  font-size: 0.8rem;
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.tip span {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.column:hover .tip,
+.column:focus-visible .tip {
+  display: grid;
+}
+
+/* Keep the first and last tooltips inside the card. */
+.column:first-child .tip {
+  left: 0;
+  translate: 0 0;
+}
+
+.column:last-child .tip {
+  right: 0;
+  left: auto;
+  translate: 0 0;
+}
+
+.empty {
+  color: var(--text-secondary, #5b5670);
+}
+
+.sparseLabel {
+  display: none;
+  margin-top: 0.35rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .columns[data-dense] .label {
+    display: none;
+  }
+
+  .columns[data-dense] .sparseLabel {
+    display: block;
+    min-height: 1em;
+  }
+}
+
+@media print {
+  .trend {
+    break-inside: avoid;
+  }
+
+  .tip {
+    display: none !important;
+  }
+}

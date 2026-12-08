@@ -18,6 +18,7 @@ import { workshopGuideUrl } from "@/lib/literacy-workshop";
 import { WeeklyForm } from "./forms";
 import { WorkshopPractices } from "./workshop-practices";
 import { PrintSummary } from "./print-summary";
+import { WeeklyTrend } from "./weekly-trend";
 import styles from "../learning.module.css";
 import reportStyles from "./semana.module.css";
 
@@ -265,6 +266,7 @@ export default async function WeekPage({
             <Link href="/planes#funciones">Comparar planes</Link>
           </p>
         )}
+        <WeeklyTrend weeks={report.weeks} />
         <div className={reportStyles.history}>
           {report.weeks.map((row) => (
             <section key={row.id} className={reportStyles.week}>
