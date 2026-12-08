@@ -96,12 +96,13 @@ const date = (value: number) =>
     dateStyle: "medium",
     timeZone: "America/Lima",
   }).format(value);
+const count = new Intl.NumberFormat("es-PE");
 function Allowance({ name, value }: { name: string; value: Limit }) {
   return (
     <div>
       <dt>{name}</dt>
       <dd>
-        {value.used} de {value.limit} usados
+        {count.format(value.used)} de {count.format(value.limit)} usados
       </dd>
       <dd>
         <meter

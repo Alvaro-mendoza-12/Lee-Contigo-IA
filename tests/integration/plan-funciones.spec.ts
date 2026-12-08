@@ -44,6 +44,9 @@ test("el plan familiar amplía historial y resumen imprimible, y el lector sigue
     page.getByRole("button", { name: "Imprimir o guardar en PDF" }),
   ).toBeVisible();
   await expect(page.getByTestId("history-plan-note")).toHaveCount(0);
+  await expect(
+    page.getByText("La tendencia aparecerá cuando termine actividades con pregunta."),
+  ).toBeVisible();
   await page.getByText("Elegir una meta semanal").click();
   await page.getByLabel("Actividades para esta semana").selectOption("2");
   await page.getByRole("button", { name: "Guardar meta" }).click();
@@ -80,6 +83,11 @@ test("el plan familiar amplía historial y resumen imprimible, y el lector sigue
         .getByRole("main")
         .getByText(/\b(plan|planes|precio|precios)\b|S\/\s?\d/i),
     ).toHaveCount(0);
+    // Nor does the footer lead to prices; help and legal links stay.
+    const footer = reader.getByRole("contentinfo");
+    await expect(footer.getByRole("link", { name: "Planes" })).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "Presentación" })).toHaveCount(0);
+    await expect(footer.getByRole("link", { name: "Ayuda" })).toBeVisible();
   } finally {
     await student.close();
   }

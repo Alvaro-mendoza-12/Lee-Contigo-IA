@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookOpen, Leaf } from "lucide-react";
 import { PrimaryNavigation } from "./primary-navigation";
+import { FooterLinks } from "./footer-links";
 export function Logo() {
   return (
     <span className="brand">
@@ -31,14 +32,7 @@ export function Footer() {
     <footer className="site-footer">
       <div className="container footer-inner">
         <Logo />
-        <div>
-          <Link href="/planes">Planes</Link>
-          <Link href="/acceso">Mi espacio</Link>
-          <Link href="/presentacion">Presentación</Link>
-          <Link href="/ayuda">Ayuda</Link>
-          <Link href="/privacidad">Privacidad</Link>
-          <Link href="/condiciones">Condiciones</Link>
-        </div>
+        <FooterLinks />
       </div>
       <p className="footer-note">LeeContigo · Beta de lectura acompañada</p>
     </footer>

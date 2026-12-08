@@ -49,9 +49,11 @@ Comparar por cohorte cuántos adultos alcanzan cada límite, uso mediano y perce
 | Historial del plan semanal | 4 semanas | 4 semanas | 12 semanas | 12 semanas | 12 semanas |
 | Resumen semanal para imprimir o guardar en PDF | — | Incluido | Incluido | Incluido | Incluido |
 
+El resumen semanal incluye un gráfico de columnas apiladas con cómo resolvió el lector sus actividades con pregunta en cada semana del historial: al primer intento, después de una pista o para volver a conversar. Usa una rampa ordinal de un solo tono validada sobre fondo claro, se imprime con sus colores y cada semana se puede leer con teclado y lector de pantalla; las tarjetas semanales sirven de tabla. Los libros terminados se cuentan aparte, como en las tarjetas.
+
 Reglas que aplica el servidor de cuentas:
 
-1. **Sin muro para el niño.** Al agotar la voz natural, `/api/narrar` responde como un límite y el lector usa la voz del dispositivo. Al agotar las ilustraciones, el libro conserva sus escenas dibujadas y el creador explica que vuelven el lunes. Ninguna pantalla del lector muestra precios, planes ni avisos de compra.
+1. **Sin muro para el niño.** Al agotar la voz natural, `/api/narrar` responde como un límite y el lector usa la voz del dispositivo. Al agotar las ilustraciones, el libro conserva sus escenas dibujadas y el creador explica que vuelven el lunes. Ninguna pantalla del lector muestra precios, planes ni avisos de compra: en las rutas de lectura y en las sesiones con código, el pie de página omite los enlaces a Planes y a la Presentación comercial y conserva Ayuda, Privacidad y Condiciones.
 2. **Todo o nada.** Una petición que no cabe en lo que queda de la semana se rechaza entera; nunca se narra a medias ni se cobra una parte.
 3. **La cuota semanal se comprueba antes que la ventana de diez minutos** y comparte su transacción: un rechazo por plan no gasta la ventana y un rechazo por ventana no gasta la cuota semanal.
 4. **Por persona adulta, sin sumar.** Con varios espacios se aplica el plan más amplio vigente. Las cuotas de voz e ilustraciones no se multiplican por bloque escolar, igual que los borradores.

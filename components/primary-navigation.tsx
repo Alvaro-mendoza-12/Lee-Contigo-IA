@@ -29,6 +29,11 @@ function accountContext() {
   return document.querySelector("[data-adult-account]") ? "adult" : null;
 }
 
+/** Who the current page is rendered for: a reader with a code, an adult, or unknown. */
+export function useAccountContext() {
+  return useSyncExternalStore(subscribe, accountContext, () => null);
+}
+
 function ProfileLink({
   current,
   workspace,
@@ -58,7 +63,7 @@ export function PrimaryNavigation() {
     path === route || path.startsWith(route + "/");
   const stories = ["/biblioteca", "/leer", "/practicar"].some(within);
   const tools = ["/herramientas", "/taller-lectura"].some(within);
-  const account = useSyncExternalStore(subscribe, accountContext, () => null);
+  const account = useAccountContext();
   const student = account === "student";
   const inPanel = ["/aula", "/panel"].some(within);
   const inProfile = within("/perfil");
