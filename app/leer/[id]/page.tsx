@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { shareMetadata } from "@/lib/site";
 import { getStory, getLevel, stories } from "@/lib/stories";
 import { Reader } from "@/components/reader";
 import { GuardiaCuento } from "@/components/guardia-cuento";
@@ -16,7 +17,14 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return { title: getStory(id)?.title ?? "Historia no encontrada" };
+  const story = getStory(id);
+  if (!story) return { title: "Historia no encontrada" };
+  // A shared story link previews its own title, line and illustration.
+  return shareMetadata({
+    title: story.title,
+    description: story.subtitle + " " + story.description,
+    path: "/leer/" + story.id,
+  });
 }
 export default async function StoryPage({
   params,

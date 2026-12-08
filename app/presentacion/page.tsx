@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/site";
 import Link from "next/link";
 import { ArrowRight, BookOpen, School } from "lucide-react";
 import { Demo } from "./demo";
 import { PresentationHero } from "./carousel";
 import s from "./presentacion.module.css";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = shareMetadata({
   title: "Presentación para familias y colegios",
   description:
     "Prueba una lectura, sigue un aula de ejemplo y compara la propuesta de LeeContigo para familias y colegios.",
-};
+  path: "/presentacion",
+});
 
 export default async function Presentacion({
   searchParams,

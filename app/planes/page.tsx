@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shareMetadata } from "@/lib/site";
 import offers from "@/servidor-cuentas/offers.json";
 import limits from "@/servidor-cuentas/plan-limits.json";
 import { PaymentPreview } from "@/components/payment-preview";
@@ -6,11 +7,12 @@ import { supportEmail, supportLink } from "@/lib/support";
 import styles from "@/app/panel/panel.module.css";
 import p from "./planes.module.css";
 
-export const metadata = {
+export const metadata = shareMetadata({
   title: "Planes de lectura para familias y colegios",
   description:
     "Compara perfiles, seguimiento, materiales y límites de las modalidades de LeeContigo en Perú.",
-};
+  path: "/planes",
+});
 const money = (minor: number) =>
   new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" }).format(
     minor / 100,

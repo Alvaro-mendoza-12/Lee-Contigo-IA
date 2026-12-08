@@ -2,13 +2,20 @@
 
 import { SiteRecovery } from "@/components/site-recovery";
 
-export default function GlobalError({ retry }: { retry: () => void }) {
+// Replaces the root layout when it fails, so it brings its own document.
+export default function GlobalError({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
   return (
     <html lang="es">
-      <body>
+      <body style={{ margin: 0, background: "#fff8e7" }}>
         <title>Página temporalmente indisponible · LeeContigo</title>
         <main>
-          <SiteRecovery retry={retry} />
+          <SiteRecovery retry={retry} digest={error.digest} />
         </main>
       </body>
     </html>

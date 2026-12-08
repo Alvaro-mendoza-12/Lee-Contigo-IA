@@ -19,6 +19,7 @@ Una familia o un colegio compara los precios propuestos en `/planes`. El simulad
 - [Registro local del piloto y de futuras cohortes comerciales](docs/registro-cohortes.html) · [Cómo interpretar las métricas](docs/validacion-comercial.md)
 - [Privacidad infantil y condiciones por país](docs/privacidad-empresarial.md)
 - [Operación de pedidos y licencias](docs/operacion-licencias.md)
+- [App instalable, enlaces para compartir y páginas de error](docs/app-instalable-y-compartir.md): PWA sin guardar datos privados, tarjeta propia por página y por cuento, 404 y página sin conexión con Luma
 - [Funciones por plan y reglas de negocio](docs/acompanar-y-limites.md#funciones-por-plan-y-reglas-de-negocio): voz natural, cuentos ilustrados, historial de 12 semanas y resumen imprimible, con caída a la alternativa gratuita y sin avisos de compra para el niño
 
 ## Qué incluye

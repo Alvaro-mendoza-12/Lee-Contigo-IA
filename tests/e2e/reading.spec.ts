@@ -287,7 +287,9 @@ test("API rechaza instrucciones arbitrarias y origen ajeno", async ({
   expect(foreign.status()).toBe(403);
   const unknown = await request.get("/leer/no-existe");
   // Next.js streams notFound UI with 200 after a loading boundary has started.
-  expect(await unknown.text()).toContain("Esta página se nos perdió");
+  expect(await unknown.text()).toContain(
+    "Luma buscó por todo el bosque y no encontró esta página.",
+  );
   const sameOrigin = await request.post("/api/tutor", {
     data: valid,
     headers: { origin: process.env.TEST_BASE_URL || "http://127.0.0.1:4173" },

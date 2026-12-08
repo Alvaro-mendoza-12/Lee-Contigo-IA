@@ -1,15 +1,34 @@
+/* eslint-disable @next/next/no-img-element -- A light static poster; the 404 must stay simple. */
 import Link from "next/link";
-import { BookOpen, ArrowLeft } from "lucide-react";
+import styles from "@/components/site-recovery.module.css";
+
+export const metadata = { title: "Página no encontrada" };
+
 export default function NotFound() {
   return (
-    <div className="container empty-page">
-      <BookOpen size={44} />
-      <h1>Esta página se nos perdió entre los libros.</h1>
-      <p>Puedes elegir otra lectura en la biblioteca.</p>
-      <Link href="/biblioteca" className="button">
-        <ArrowLeft size={18} />
-        Ir a la biblioteca
-      </Link>
-    </div>
+    <section className={styles.card} aria-labelledby="not-found-title">
+      <img
+        className={styles.luma}
+        src="/characters/luma/poster-v3.webp"
+        width={150}
+        height={150}
+        alt=""
+      />
+      <p className={styles.code}>Error 404 · Página no encontrada</p>
+      <h1 id="not-found-title">
+        Luma buscó por todo el bosque y no encontró esta página.
+      </h1>
+      <p>
+        Puede que el enlace esté incompleto o que la página haya cambiado de
+        lugar. Elige por dónde seguir:
+      </p>
+      <div className={styles.actions}>
+        <Link className={styles.primaryLink} href="/biblioteca">
+          Ir a los cuentos
+        </Link>
+        <Link href="/">Volver al inicio</Link>
+        <Link href="/ayuda">Buscar ayuda</Link>
+      </div>
+    </section>
   );
 }

@@ -42,6 +42,9 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
     baseURL: appUrl,
+    // The offline worker answers requests itself, which page.route cannot
+    // intercept. Specs that test the installable app allow it explicitly.
+    serviceWorkers: "block",
     // Most flows represent a returning reader who already opened every story
     // (500 XP, nivel 5). tutorial.spec.ts and xp.spec.ts override this state
     // to verify a real first visit.

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shareMetadata } from "@/lib/site";
 import type { Metadata } from "next";
 import { ReadingSample } from "./reading-sample";
 import styles from "./muestra.module.css";
@@ -6,11 +7,12 @@ import { requireReadingAccess } from "@/lib/reading-access";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = shareMetadata({
   title: "Prueba el acompañamiento lector",
   description:
     "Lee un fragmento, prueba una pista y descubre qué puede observar un adulto en tres etapas lectoras.",
-};
+  path: "/muestra",
+});
 
 export default async function SamplePage({
   searchParams,

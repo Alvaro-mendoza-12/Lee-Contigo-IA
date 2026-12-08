@@ -54,3 +54,51 @@
   outline: 2px solid #305e49;
   outline-offset: 3px;
 }
+
+.luma {
+  display: block;
+  width: clamp(7rem, 28vw, 9.5rem);
+  height: auto;
+  margin: 0 auto 0.5rem;
+}
+
+.code {
+  margin: 0 0 0.35rem !important;
+  color: #8a5a12;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.actions a.primaryLink {
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.8rem;
+  background: #183b31;
+  color: white;
+  text-decoration: none;
+}
+
+.reference {
+  margin-top: 1.25rem !important;
+  font-size: 0.9rem;
+  color: #3d5a50;
+}
+
+.reference code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.35rem;
+  background: #e4ebd9;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .luma {
+    animation: luma-float 3.2s ease-in-out infinite;
+  }
+}
+
+@keyframes luma-float {
+  50% {
+    transform: translateY(-8px) rotate(-2deg);
+  }
+}

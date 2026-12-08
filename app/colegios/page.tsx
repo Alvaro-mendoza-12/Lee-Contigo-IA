@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { shareMetadata } from "@/lib/site";
 import { BookOpen, ChartNoAxesColumn, UsersRound } from "lucide-react";
 import limits from "@/servidor-cuentas/plan-limits.json";
 import { SchoolProposal } from "./proposal";
 import styles from "./school.module.css";
-export const metadata = {
+export const metadata = shareMetadata({
   title: "Lectura para colegios",
   description:
     "Organiza grupos, reutiliza lecturas autorizadas y compara la capacidad que necesita tu institución.",
-};
+  path: "/colegios",
+});
 export default function SchoolsPage() {
   return (
     <article className={styles.page}>
