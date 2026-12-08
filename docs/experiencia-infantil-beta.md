@@ -30,3 +30,13 @@ ScratchJr propone crear con personajes y escenarios que pueden elegirse visualme
 ## Letras más separadas
 
 En **Ajustes de lectura** (cuentos de la biblioteca y libros creados) y en la barra de letra de los libros del aula, «Letras más separadas» amplía la separación entre letras (0,12 em) y entre palabras, y el interlineado. Ayuda a muchos lectores que empiezan y a niños con dificultades de lectura: con mayor espaciado, niños con dislexia leyeron más rápido y con menos errores sin entrenamiento previo. La elección se guarda solo en el dispositivo, se aplica a todas las superficies de lectura y la altura de las páginas se ajusta sola, sin cortar el texto. [Zorzi et al., PNAS 2012](https://doi.org/10.1073/pnas.1205566109) · [Prueba](../tests/e2e/espaciado-lectura.spec.ts)
+
+## Lectura repetida y fluidez
+
+En **Herramientas › Lee otra vez, más fluido**, el lector escucha un fragmento de un cuento leído en voz alta, lo lee después y lo repite hasta tres veces. Mientras lee, una persona adulta toca las palabras que se leen mal o se saltan; al terminar, LeeContigo muestra las palabras correctas por minuto, la precisión, las palabras para repasar y cuánto avanzó respecto a la primera lectura.
+
+- En español la decodificación se aprende pronto y la fluidez es el principal obstáculo entre los 6 y los 12 años. La lectura repetida con un modelo es una de las prácticas con más evidencia para mejorarla (Therrien, 2004); el audio ayuda cuando marca el ritmo, por eso se escucha antes de leer.
+- No usa reconocimiento de voz: con niños hispanohablantes los sistemas comerciales aún fallan con frecuencia. No se graba la voz y el historial se guarda solo en el dispositivo, separado por cuenta o lector.
+- Compara al lector consigo mismo. Las normas de velocidad por grado en español son escasas y difieren entre países, así que la herramienta no etiqueta al niño ni lo ordena frente a otros.
+
+[Herramienta](../app/herramientas/fluidez/page.tsx) · [Cálculos](../lib/fluency.ts) · [Prueba](../tests/e2e/fluidez.spec.ts)

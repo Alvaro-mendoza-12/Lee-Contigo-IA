@@ -95,7 +95,10 @@ test("el tiempo empieza al elegir un cuento y muestra cómo continuar desde la m
     name: "Practica con una historia",
   });
   await expect(practices).toBeFocused();
-  await expect(practices.getByRole("link")).toHaveCount(4);
+  await expect(practices.getByRole("link")).toHaveCount(5);
+  await expect(
+    practices.getByRole("link", { name: /Lee otra vez, más fluido/ }),
+  ).toHaveAttribute("href", "/herramientas/fluidez");
 
   await page.getByRole("button", { name: "Durante", exact: true }).click();
   await expect(

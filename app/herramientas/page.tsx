@@ -7,6 +7,7 @@ import {
   CaseSensitive,
   ListOrdered,
   PencilLine,
+  Repeat2,
 } from "lucide-react";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireReadingAccess } from "@/lib/reading-access";
@@ -34,6 +35,13 @@ const practices = [
     title: "Ordena la historia",
     description: "Descubre qué pasó primero y qué pasó al final.",
     icon: ListOrdered,
+  },
+  {
+    id: "fluidez",
+    href: "/herramientas/fluidez",
+    title: "Lee otra vez, más fluido",
+    description: "Escucha el modelo, lee en voz alta y mira cuánto avanzas.",
+    icon: Repeat2,
   },
   {
     id: "palabras",
