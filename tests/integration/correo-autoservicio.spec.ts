@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile, rm } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { firstSignIn } from "./helpers/comercial";
 import { noticeMail } from "../../servidor-cuentas/mail-templates.mjs";
 
 type Notice = {
@@ -76,13 +77,20 @@ async function registerAdult(
 }
 
 async function openMailboxVerification(page: Page) {
-  if (await page.getByLabel("Código de verificación de correo").isVisible())
+  const summary = page.getByText(
+    "Verificar mi correo para recibir o enviar invitaciones",
+    { exact: true },
+  );
+  await expect(summary).toBeVisible();
+  // Links with ?destino=verificar open the section already: do not close it.
+  if (
+    (await page.getByLabel("Código de verificación de correo").isVisible()) ||
+    (await page
+      .getByRole("button", { name: "Enviar código de verificación" })
+      .isVisible())
+  )
     return;
-  await page
-    .getByText("Verificar mi correo para recibir o enviar invitaciones", {
-      exact: true,
-    })
-    .click();
+  await summary.click();
 }
 
 test("una cuenta adulta confirma su buzón y se recupera con el correo recibido", async ({
@@ -367,7 +375,7 @@ test("la verificación ofrece ayuda al fallar el envío y permite reintentar con
   }
 });
 
-test("la invitación enviada por un colegio da acceso docente solo al correo invitado", async ({
+test("un colegio verifica su correo y crea la cuenta docente sin enviar invitaciones", async ({
   page,
   browser,
   baseURL,
@@ -389,13 +397,13 @@ test("la invitación enviada por un colegio da acceso docente solo al correo inv
     await page.getByRole("link", { name: "Mi espacio lector" }).click();
     await expect(page).toHaveURL(/\/panel\?espacio=/);
     const panel = page.url();
+    await page.goto(panel + "&seccion=equipo");
     const team = page.locator("#equipo");
-    const invite = team.getByRole("button", {
-      name: "Enviar invitación por correo",
-    });
-    await expect(invite).toHaveCount(0);
+    const create = team.getByRole("button", { name: "Crear docente" });
+    // Creating accounts requires a verified mailbox for the owner.
+    await expect(create).toHaveCount(0);
     await team.getByRole("link", { name: "Verificar mi correo" }).click();
-    await expect(page).toHaveURL(/\/cuenta$/);
+    await expect(page).toHaveURL(/\/cuenta/);
     await openMailboxVerification(page);
     await page
       .getByRole("button", { name: "Enviar código de verificación" })
@@ -415,61 +423,22 @@ test("la invitación enviada por un colegio da acceso docente solo al correo inv
       .fill(verification.code);
     await page.getByRole("button", { name: "Confirmar mi correo" }).click();
     await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
-    await page.getByRole("link", { name: "Mi espacio lector" }).click();
-    await expect(page).toHaveURL(panel);
 
+    const temporaryPassword = "clave temporal " + randomUUID().slice(0, 6);
+    await page.goto(panel + "&seccion=equipo");
     await team.getByLabel("Correo de la persona adulta").fill(teacherEmail);
-    await invite.click();
-    await expect(team.getByRole("status")).toHaveText(
-      "Invitación enviada al correo de la persona adulta.",
-    );
+    await team.getByLabel("Contraseña temporal").fill(temporaryPassword);
+    await create.click();
     await expect(
-      team.getByRole("link", { name: "Abrir borrador de correo" }),
-    ).toHaveCount(0);
-    await expect
-      .poll(() => deliveries(teacherOutbox))
-      .toEqual([
-        {
-          to: teacherEmail,
-          purpose: "invite",
-          delivered: true,
-          registrationCode: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
-          spaceCode: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
-        },
-      ]);
-    const [mail] = await deliveries(teacherOutbox);
-    if (mail.purpose !== "invite" || !mail.registrationCode || !mail.spaceCode)
-      throw new Error(
-        "La invitación debe incluir los códigos de alta y espacio.",
-      );
-
-    await page.getByLabel("Código de espacio").fill(mail.spaceCode);
-    await page.getByRole("button", { name: "Aceptar invitación" }).click();
-    await expect(
-      page.getByText(
-        "Revisa el código y entra con el correo que recibió la invitación.",
-      ),
+      team.getByRole("status").filter({ hasText: "Cuenta creada" }),
     ).toBeVisible();
+    await expect(
+      team.getByRole("listitem").filter({ hasText: teacherEmail }),
+    ).toContainText("Aún no ha entrado");
+    // Accounts are created directly: no invitation mail is sent.
+    expect(await deliveries(teacherOutbox)).toEqual([]);
 
-    await teacher.addInitScript(() =>
-      localStorage.setItem("tutorial-visto", "true"),
-    );
-    await teacher.goto("/cuenta");
-    await teacher.getByText("Tengo una invitación", { exact: true }).click();
-    await teacher
-      .getByRole("link", { name: "Crear una cuenta con mi invitación" })
-      .click();
-    await teacher
-      .getByLabel("Código de invitación")
-      .fill(mail.registrationCode);
-    await submitRegistration(
-      teacher,
-      teacherEmail,
-      "Ensayo ficticio de docente",
-    );
-    await expect(teacher).toHaveURL(/\/panel$/);
-    await teacher.getByLabel("Código de espacio").fill(mail.spaceCode);
-    await teacher.getByRole("button", { name: "Aceptar invitación" }).click();
+    await firstSignIn(teacher, teacherEmail, temporaryPassword);
     const classroom = new URL(panel);
     classroom.pathname = "/aula";
     await expect(teacher).toHaveURL(classroom.href);
@@ -491,18 +460,11 @@ test("la invitación enviada por un colegio da acceso docente solo al correo inv
     await expect(
       teacher.getByRole("region", { name: "Muestra de pago" }),
     ).toHaveCount(0);
-    await teacher.getByLabel("Código de espacio").fill(mail.spaceCode);
-    await teacher.getByRole("button", { name: "Aceptar invitación" }).click();
-    await expect(
-      teacher.getByText(
-        "Revisa el código y entra con el correo que recibió la invitación.",
-      ),
-    ).toBeVisible();
 
     await page.reload();
     await expect(
       team.getByRole("listitem").filter({ hasText: teacherEmail }),
-    ).toContainText("Docente");
+    ).not.toContainText("Aún no ha entrado");
   } finally {
     await teacher.close();
     await Promise.all(
