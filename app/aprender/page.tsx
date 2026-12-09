@@ -6,6 +6,7 @@ import { paginateClassroomBook } from "@/servidor-cuentas/classroom-book.mjs";
 import readerStyles from "./lector.module.css";
 import { learnerRequest } from "./session";
 import {
+  ReaderLoginForm,
   StudentAnswerForm,
   StudentBookForm,
   StudentCodeForm,
@@ -55,7 +56,7 @@ export default async function LearningRoom({
           <header className={readerStyles.entryHero}>
             <div>
               <h1 id="student-entry-title">Mi espacio de lectura</h1>
-              <p>Entra con el código de tu acompañante.</p>
+              <p>Entra con tu usuario y tu contraseña.</p>
             </div>
             <Image
               src="/characters/luma/poster-v3.webp"
@@ -65,7 +66,14 @@ export default async function LearningRoom({
               loading="eager"
             />
           </header>
-          <StudentCodeForm />
+          <ReaderLoginForm />
+          <section
+            className={readerStyles.altEntry}
+            aria-labelledby="student-code-title"
+          >
+            <h2 id="student-code-title">¿Tienes un código?</h2>
+            <StudentCodeForm />
+          </section>
           <footer className={readerStyles.entryFooter}>
             <p>
               Si comparten el dispositivo, entrar aquí cierra la sesión adulta.

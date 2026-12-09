@@ -101,6 +101,18 @@ export function sessionFromResponse(value: unknown): AdultSession | null {
     : null;
 }
 
+/** An account created by a workspace owner keeps a temporary password until its first change. */
+export function requiresPasswordChange(value: unknown) {
+  return Boolean(
+    value &&
+      typeof value === "object" &&
+      "passwordChangeRequired" in value &&
+      value.passwordChangeRequired === true,
+  );
+}
+
+export const passwordChangePath = "/cuenta/nueva-clave";
+
 export async function callIdentity(
   config: AuthConfig,
   operation:

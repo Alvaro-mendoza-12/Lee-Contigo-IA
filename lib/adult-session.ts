@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import {
   adultAuthConfig,
   callIdentity,
+  requiresPasswordChange,
   sessionFromResponse,
   sessionSeconds,
   validSessionToken,
@@ -36,8 +37,11 @@ export async function readAdultAccess() {
     sessionToken: token,
   });
   if (response.status === 401) return { status: "signed-out" } as const;
-  const session =
-    response.ok && sessionFromResponse(await response.json().catch(() => null));
+  const data = response.ok ? await response.json().catch(() => null) : null;
+  const session = sessionFromResponse(data);
+  if (session && requiresPasswordChange(data))
+    // Signed in only to replace the temporary password: no other adult page applies.
+    return { status: "password-change" } as const;
   return session
     ? ({ status: "active", session } as const)
     : ({ status: "unavailable" } as const);

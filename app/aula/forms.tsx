@@ -1,6 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useActionState, useRef, useState, type ReactNode } from "react";
+import {
+  useActionState,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { updateLearning, type FormResult } from "./actions";
 import {
   allowsReaderProcessing,
@@ -87,6 +93,61 @@ export function SchoolForm({
         )}
       </div>
     </form>
+  );
+}
+
+// Readers never give an email. The adult chooses a pseudonymous username and a
+// password and hands them to the reader.
+export function ReaderCredentialFields({
+  username,
+  optional = false,
+}: {
+  username?: string;
+  optional?: boolean;
+}) {
+  const id = useId();
+  return (
+    <fieldset className={styles.credentials} aria-describedby={id + "-ayuda"}>
+      <legend>
+        {username
+          ? "Nueva contraseña para " + username
+          : optional
+            ? "Usuario y contraseña del lector (opcional)"
+            : "Usuario y contraseña del lector"}
+      </legend>
+      <p id={id + "-ayuda"}>
+        {username
+          ? "Al guardarla, la contraseña anterior deja de servir y se cierra la sesión abierta del lector."
+          : "Usa un seudónimo sin nombre completo ni datos de contacto, por ejemplo sofia.3a: de 3 a 30 letras minúsculas, números, punto o guion. La contraseña lleva al menos 6 caracteres."}
+      </p>
+      {!username && (
+        <label>
+          Usuario del lector
+          <input
+            name="username"
+            maxLength={30}
+            required={!optional}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+          />
+        </label>
+      )}
+      <label>
+        {username ? "Nueva contraseña del lector" : "Contraseña del lector"}
+        <input
+          name="password"
+          minLength={6}
+          maxLength={128}
+          required={!optional}
+          autoComplete="off"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+        />
+      </label>
+    </fieldset>
   );
 }
 

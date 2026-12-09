@@ -42,7 +42,7 @@ export function InstitutionSetup({
             "Revisa los perfiles del grupo para usar un lector ficticio o liberar una plaza.",
         },
     {
-      href: classroom + "#preparar",
+      href: classroom + "&vista=actividades#preparar",
       label: "Preparar primera lectura",
       description:
         "Escoge una lectura de ejemplo o prepara un fragmento para el grupo.",

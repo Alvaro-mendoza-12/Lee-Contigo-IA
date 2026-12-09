@@ -19,6 +19,8 @@ test("el plan familiar amplía historial y resumen imprimible, y el lector sigue
   await page.getByLabel("Nombre del espacio").fill("Casa Ceibo");
   await page.getByLabel("Tipo de espacio").selectOption("family");
   await page.getByRole("button", { name: "Crear espacio" }).click();
+  await expect(page).toHaveURL(/[?&]espacio=/);
+  await page.goto(page.url() + "&seccion=plan");
   await expect(page.getByTestId("plan-features")).toContainText(
     "plan Gratuito: historial de 4 semanas",
   );

@@ -69,8 +69,16 @@ export async function panelAction(
   const workspaceId = result.workspaceId ?? input.workspaceId;
   if (operation === "accept")
     redirect("/acceso?espacio=" + encodeURIComponent(workspaceId));
+  // Team changes keep the owner in «Equipo»; other operations open «Inicio».
+  const section = ["remove-member", "revoke-invite"].includes(operation)
+    ? "&seccion=equipo"
+    : "";
   redirect(
-    "/panel?espacio=" + encodeURIComponent(workspaceId) + "&hecho=" + operation,
+    "/panel?espacio=" +
+      encodeURIComponent(workspaceId) +
+      section +
+      "&hecho=" +
+      operation,
   );
 }
 

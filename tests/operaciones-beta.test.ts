@@ -73,7 +73,7 @@ test("la migración de v11 conserva las observaciones y admite los nuevos apoyos
   openAccounts(migrated).close();
   const latest = new DatabaseSync(migrated);
   try {
-    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 19);
+    assert.equal(latest.prepare("PRAGMA user_version").get()?.user_version, 20);
     assert.deepEqual(latest.prepare("SELECT id FROM workshop_assignments").all(), []);
     const rows = () => latest
       .prepare("SELECT skill,support FROM reading_week_observations ORDER BY week_id")
@@ -136,7 +136,7 @@ test("la migración de v13 conserva los intentos y deja vacías las respuestas a
   openAccounts(migrated).close();
   const current = new DatabaseSync(migrated);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 19);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 20);
     assert.deepEqual({...current.prepare("SELECT attempts,understood,completed_at FROM learning_tasks WHERE id='t'").get()}, {
       attempts: 2, understood: 1, completed_at: 20,
     });
@@ -185,7 +185,7 @@ test("la migración de v14 conserva las respuestas y parte sin seguimientos", as
   openAccounts(next).close();
   const current = new DatabaseSync(next);
   try {
-    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 19);
+    assert.equal(current.prepare("PRAGMA user_version").get()?.user_version, 20);
     assert.equal(current.prepare("SELECT choice FROM reading_task_answers WHERE task_id='t'").get()?.choice, 0);
     assert.deepEqual(current.prepare("SELECT * FROM reading_follow_ups").all(), []);
     const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
@@ -231,7 +231,7 @@ test("la migración de v15 conserva las lecturas previstas y exige la tabla de o
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 19);
+  assert.equal(verifyDatabase(after), 20);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_ups").get() }, {
@@ -281,7 +281,7 @@ test("la migración de v16 conserva las prácticas y el respaldo exige sus obser
   openAccounts(after).close();
   openAccounts(after).close();
   assert.equal(verifyDatabase(before), 16);
-  assert.equal(verifyDatabase(after), 19);
+  assert.equal(verifyDatabase(after), 20);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual(
@@ -336,7 +336,7 @@ test("la migración de v17 conserva las explicaciones y el respaldo exige las lo
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 19);
+  assert.equal(verifyDatabase(after), 20);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({ ...migrated.prepare("SELECT * FROM reading_follow_up_observations").get() }, {
@@ -384,7 +384,7 @@ test("la migración de v18 conserva los ejercicios y el respaldo exige el format
   await copyFile(before, after);
   openAccounts(after).close();
   openAccounts(after).close();
-  assert.equal(verifyDatabase(after), 19);
+  assert.equal(verifyDatabase(after), 20);
   const migrated = new DatabaseSync(after);
   try {
     assert.deepEqual({
@@ -406,6 +406,87 @@ test("la migración de v18 conserva los ejercicios y el respaldo exige el format
     assert.throws(() => verifyDatabase(after), /base_invalida/);
   } finally {
     migrated.close();
+  }
+});
+
+test("la migración de v19 conserva cuentas y lectores y parte sin cuentas directas", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "lectura-cuentas-v19-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const before = join(dir, "anterior.sqlite");
+  const after = join(dir, "migrada.sqlite");
+  const clock = Date.UTC(2026, 11, 1, 15);
+  const email = "titular@example.test";
+  const password = "Clave ficticia de prueba";
+  const store = openAccounts(before, () => clock, null);
+  let session: { subject: string; sessionToken: string };
+  let workspaceId: string;
+  let profileId: string;
+  try {
+    session = await store.execute("register", {
+      email, password, adult: true, ...registrationPolicies, inviteCode: store.issue("invite", email),
+    });
+    ({ workspaceId } = await store.execute("workspace", {
+      sessionToken: session.sessionToken, operation: "create", input: { name: "Familia ficticia", kind: "family" },
+    }));
+    store.grantPilot({ workspaceId, seats: 3, days: 30, reference: "MIG-20", operator: "PRUEBAS" });
+    ({ id: profileId } = await store.execute("learning", {
+      sessionToken: session.sessionToken,
+      operation: "profile",
+      input: { workspaceId, alias: "Ceibo", level: "fluidez", synthetic: true },
+    }));
+  } finally {
+    store.close();
+  }
+  const previous = new DatabaseSync(before);
+  try {
+    previous.exec("DROP TABLE reader_credentials; DROP TABLE account_temporary_passwords; PRAGMA user_version=19;");
+  } finally {
+    previous.close();
+  }
+  assert.equal(verifyDatabase(before), 19);
+  await copyFile(before, after);
+  openAccounts(after, () => clock, null).close();
+  const migrated = openAccounts(after, () => clock, null);
+  try {
+    assert.deepEqual(await migrated.execute("session", { sessionToken: session.sessionToken }), {
+      subject: session.subject,
+    });
+    const { profiles } = await migrated.execute("learning", {
+      sessionToken: session.sessionToken, operation: "dashboard", input: { workspaceId },
+    });
+    assert.deepEqual(profiles.map(({ id, alias }: { id: string; alias: string }) => ({ id, alias })), [
+      { id: profileId, alias: "Ceibo" },
+    ]);
+    assert.equal(Object.hasOwn(profiles[0], "username"), false);
+  } finally {
+    migrated.close();
+  }
+  assert.equal(verifyDatabase(after), 20);
+  const current = new DatabaseSync(after);
+  try {
+    assert.deepEqual(current.prepare("SELECT * FROM reader_credentials").all(), []);
+    assert.deepEqual(current.prepare("SELECT * FROM account_temporary_passwords").all(), []);
+    const python = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+    if (spawnSync(python, ["--version"], { windowsHide: true }).status === 0) {
+      const script = fileURLToPath(new URL("../operaciones/comparar-bases.py", import.meta.url));
+      const check = () => execFileSync(python, [script, before, after, "migracion"], {
+        windowsHide: true, stdio: "pipe", timeout: 10000,
+      });
+      assert.doesNotThrow(check);
+      current.prepare("INSERT INTO account_temporary_passwords VALUES(?,1)").run(session.subject);
+      assert.throws(check);
+      current.exec("DELETE FROM account_temporary_passwords");
+      current
+        .prepare("INSERT INTO reader_credentials VALUES(?,'ceibo',x'00',x'00',NULL,1)")
+        .run(profileId);
+      assert.throws(check);
+      current.exec("DELETE FROM reader_credentials");
+      assert.doesNotThrow(check);
+    }
+    current.exec("DROP TABLE reader_credentials");
+    assert.throws(() => verifyDatabase(after), /base_invalida/);
+  } finally {
+    current.close();
   }
 });
 

@@ -4,6 +4,7 @@ import {
   adultAuthConfig,
   callIdentity,
   canonicalAccountUrl,
+  requiresPasswordChange,
   sessionFromResponse,
   validSessionToken,
 } from "../lib/adult-auth.ts";
@@ -80,6 +81,21 @@ test("solo acepta una sesión opaca y el identificador público estable del adul
   assert.equal(validSessionToken("a".repeat(43)), true);
   assert.equal(validSessionToken("a".repeat(42)), false);
   assert.equal(validSessionToken("x".repeat(42) + "."), false);
+});
+
+test("solo la marca exacta del servicio obliga a cambiar la contraseña temporal", () => {
+  const subject = "00000000-0000-4000-8000-000000000000";
+  assert.equal(requiresPasswordChange({ subject, passwordChangeRequired: true }), true);
+  for (const value of [
+    { subject },
+    { subject, passwordChangeRequired: "true" },
+    { subject, passwordChangeRequired: 1 },
+    null,
+    "passwordChangeRequired",
+  ])
+    assert.equal(requiresPasswordChange(value), false);
+  // The flag does not change the public session shape.
+  assert.deepEqual(sessionFromResponse({ subject, passwordChangeRequired: true }), { subject });
 });
 
 test("el cliente servidor usa POST con clave dedicada, omite cookies y rechaza redirecciones", async () => {

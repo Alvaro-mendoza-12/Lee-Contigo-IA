@@ -6,6 +6,85 @@ import { AnswerDraftContext } from "./live-library";
 import styles from "../aula/learning.module.css";
 import readerStyles from "./lector.module.css";
 
+export function ReaderLoginForm() {
+  const [error, submit, pending] = useActionState(studentAction, "");
+  const [edited, setEdited] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const message = edited || pending ? "" : error;
+  const described = message ? "reader-login-error" : undefined;
+
+  return (
+    <form
+      action={submit}
+      onSubmit={() => {
+        setEdited(false);
+        setVisible(false);
+      }}
+      onChange={() => setEdited(true)}
+      onReset={(event) => {
+        // After a refused attempt keep the username and clear only the password.
+        event.preventDefault();
+        const password = event.currentTarget.elements.namedItem("password");
+        if (password instanceof HTMLInputElement) password.value = "";
+      }}
+      className={readerStyles.loginForm}
+    >
+      <input type="hidden" name="action" value="reader-login" />
+      <label htmlFor="reader-username">Tu usuario</label>
+      <input
+        id="reader-username"
+        name="username"
+        required
+        maxLength={64}
+        autoComplete="username"
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        enterKeyHint="next"
+        aria-describedby={described}
+        aria-invalid={message ? true : undefined}
+      />
+      <label htmlFor="reader-password">Tu contraseña</label>
+      <div className={readerStyles.passwordRow}>
+        <input
+          id="reader-password"
+          name="password"
+          type={visible ? "text" : "password"}
+          required
+          maxLength={256}
+          autoComplete="current-password"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="go"
+          aria-describedby={described}
+          aria-invalid={message ? true : undefined}
+        />
+        <button
+          type="button"
+          className={readerStyles.reveal}
+          aria-controls="reader-password"
+          aria-label={visible ? "Ocultar contraseña" : "Mostrar contraseña"}
+          onClick={() => setVisible((value) => !value)}
+        >
+          {visible ? "Ocultar" : "Mostrar"}
+        </button>
+      </div>
+      {message && (
+        <p
+          id="reader-login-error"
+          role="alert"
+          className={readerStyles.codeError}
+        >
+          {message}
+        </p>
+      )}
+      <button type="submit" className="button" disabled={pending}>
+        {pending ? "Entrando…" : "Entrar a mis lecturas"}
+      </button>
+    </form>
+  );
+}
+
 export function StudentCodeForm() {
   const [error, submit, pending] = useActionState(studentAction, "");
   const [code, setCode] = useState("");

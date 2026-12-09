@@ -9,6 +9,7 @@ import {
   adultAuthConfig,
   callIdentity,
   canonicalAccountUrl,
+  passwordChangePath,
 } from "@/lib/adult-auth";
 import { AccountForm } from "./login-form";
 import { MailRequestForm } from "./mail-request-form";
@@ -46,6 +47,7 @@ export default async function AdultAccountPage({
     if (canonical) redirect(canonical);
   }
   const access = await readAdultAccess();
+  if (access.status === "password-change") redirect(passwordChangePath);
   const { accion, aviso, tipo, destino } = query;
   const destination =
     destino === "biblioteca" ||
@@ -59,7 +61,7 @@ export default async function AdultAccountPage({
     destination === "espacio" &&
     access.status === "active"
   )
-    redirect("/panel#unirme-a-espacio");
+    redirect("/panel?seccion=espacios");
   if (
     accion !== "recuperar" &&
     destination === "consentimiento-escolar" &&
@@ -439,8 +441,11 @@ export default async function AdultAccountPage({
               <ReaderCompanion />
             </div>
             <div className={styles.studentCopy}>
-              <h2 id="entrada-lector">¿Tienes un código de lector?</h2>
-              <p>Usa el código que te dio tu acompañante.</p>
+              <h2 id="entrada-lector">¿Vienes a leer?</h2>
+              <p>
+                Entra con el usuario y la contraseña que te dio tu acompañante,
+                o con tu código.
+              </p>
             </div>
             <Link href="/aprender" className={styles.childLink}>
               Entrar con un código de lector{" "}

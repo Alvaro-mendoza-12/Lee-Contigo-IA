@@ -33,27 +33,20 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   await expect(start.locator('[aria-current="step"]')).toHaveText("Grupo");
   const panel = page.url();
 
-  await expect(
-    page.getByRole("button", { name: "Preparar invitación" }),
-  ).toHaveCount(0);
+  await page.goto(panel + "&seccion=equipo");
+  await expect(page.getByRole("button", { name: "Crear docente" })).toHaveCount(0);
   const team = page.locator("#equipo");
   await team.getByRole("link", { name: "Verificar mi correo" }).click();
   await expect(page).toHaveURL(/\/cuenta/);
-  await page
-    .getByText("Verificar mi correo para recibir o enviar invitaciones", {
-      exact: true,
-    })
-    .click();
   await page
     .getByLabel("Código de verificación de correo")
     .fill(operator("admin", "verify-mailbox", email + "\n"));
   await page.getByRole("button", { name: "Confirmar mi correo" }).click();
   await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
 
+  await page.goto(panel + "&seccion=equipo");
+  await expect(team.getByRole("button", { name: "Crear docente" })).toBeVisible();
   await page.goto(panel);
-  await expect(
-    team.getByRole("button", { name: "Preparar invitación" }),
-  ).toBeVisible();
   await start.getByRole("link", { name: "Crear primer grupo" }).click();
   await expect(page).toHaveURL(/\/aula\?.*#crear-grupo$/);
   await expect(

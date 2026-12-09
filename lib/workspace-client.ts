@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
-import { adultAuthConfig, callIdentity } from "./adult-auth";
+import { redirect } from "next/navigation";
+import { adultAuthConfig, callIdentity, passwordChangePath } from "./adult-auth";
 import { currentAdultToken } from "./adult-session";
 
 export async function sameWorkspaceOrigin() {
@@ -18,7 +19,21 @@ export async function adultServiceRequest(
   if (!config) return new Response(null, { status: 503 });
   const sessionToken = await currentAdultToken(config);
   if (!sessionToken) return new Response(null, { status: 401 });
-  return callIdentity(config, route, { ...payload, sessionToken });
+  const response = await callIdentity(config, route, {
+    ...payload,
+    sessionToken,
+  });
+  // The service refuses every operation until a temporary password is replaced.
+  if (
+    response.status === 403 &&
+    (await response
+      .clone()
+      .json()
+      .then((body) => body?.error === "password_change_required")
+      .catch(() => false))
+  )
+    redirect(passwordChangePath);
+  return response;
 }
 
 export function workspaceRequest(

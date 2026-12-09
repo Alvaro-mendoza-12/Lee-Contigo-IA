@@ -12,6 +12,10 @@ import {
   sameWorkspaceOrigin,
 } from "@/lib/workspace-client";
 
+const readerUsernamePattern = /^[a-z0-9._-]{3,30}$/;
+const usernameRule =
+  "El usuario lleva de 3 a 30 caracteres: letras minúsculas sin tilde, números, punto, guion o guion bajo. La contraseña, al menos 6 caracteres.";
+
 export type FormResult = {
   message: string;
   code?: string;
@@ -34,6 +38,7 @@ export async function updateLearning(
       "transfer",
       "level",
       "entry",
+      "reader-credentials",
       "archive",
       "restore",
       "delete-profile",
@@ -92,6 +97,24 @@ export async function updateLearning(
   } else if (operation === "profile" || operation === "confirm-synthetic") {
     input.synthetic = form.get("synthetic") === "on";
   }
+  if (operation === "profile" || operation === "reader-credentials") {
+    // Reader sign-in: a pseudonymous username and a password chosen by the adult.
+    const username = value("username").trim().toLowerCase();
+    const password = value("password");
+    if (operation === "reader-credentials" || username || password) {
+      if (operation === "profile" && (!username || !password))
+        return {
+          message:
+            "Escribe el usuario y la contraseña del lector, o deja los dos campos vacíos.",
+        };
+      if (username && !readerUsernamePattern.test(username))
+        return { message: usernameRule };
+      if ([...password].length < 6 || [...password].length > 128)
+        return { message: "Usa una contraseña de 6 a 128 caracteres." };
+      if (username) input.username = username;
+      input.password = password;
+    }
+  }
   if (operation === "assign" && value("target") === "library")
     operation = "save-material";
   if (operation === "assign" || operation === "reuse-material") {
@@ -149,6 +172,17 @@ export async function updateLearning(
   const response = await adultServiceRequest("learning", { operation, input });
   const result = await response.json().catch(() => null);
   if (!response.ok) {
+    if (result?.error === "username_taken")
+      return {
+        message:
+          "Ese usuario ya existe. Elige otro, por ejemplo con el curso o un número.",
+      };
+    if (result?.error === "username_required")
+      return { message: "Escribe un usuario para este lector." };
+    if (operation === "reader-credentials" && result?.error === "archived")
+      return { message: "Reactiva el lector antes de cambiar su acceso." };
+    if (operation === "reader-credentials" && response.status === 400)
+      return { message: usernameRule };
     if (result?.error === "parent_consent_required")
       return {
         message:
@@ -262,6 +296,19 @@ export async function updateLearning(
       message: "Consentimiento retirado. El acceso del lector está cerrado.",
     };
   }
+  if (operation === "reader-credentials")
+    return {
+      ok: true,
+      message:
+        "Acceso guardado. Usuario: " +
+        result.username +
+        ". Entrega la contraseña solo a este lector.",
+    };
+  if (operation === "profile" && typeof result?.username === "string")
+    return {
+      ok: true,
+      message: "Lector guardado. Usuario: " + result.username + ".",
+    };
   if (operation === "entry")
     return {
       ok: true,

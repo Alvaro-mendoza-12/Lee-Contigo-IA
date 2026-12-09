@@ -2,11 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { addReader, assignSample, getEntry, openReader } from "./helpers/aula";
-import {
-  confirmAdultRegistration,
-  grantPilot,
-  openAccount,
-} from "./helpers/comercial";
+import { confirmAdultRegistration, createMemberFromPanel, firstSignIn, grantPilot, openAccount } from "./helpers/comercial";
 
 test("el perfil separa la cuenta personal y el turno de lectura en el mismo equipo", async ({
   page,
@@ -109,10 +105,10 @@ test("el titular cambia de espacio y el docente conserva el acceso al aula", asy
   await page.getByLabel("Tipo de espacio").selectOption("school");
   await page.getByRole("button", { name: "Crear espacio" }).click();
   const { workspaceId } = await grantPilot(page, 25);
-  await page.getByLabel("Correo de la persona adulta").fill(teacher);
-  await page.getByRole("button", { name: "Preparar invitación" }).click();
-  const invite = await page.getByRole("status").locator("code").innerText();
+  const temporaryPassword = "clave temporal " + suffix.slice(0, 6);
+  await createMemberFromPanel(page, teacher, temporaryPassword);
 
+  await page.goto("/panel?seccion=espacios");
   await page.getByLabel("Nombre del espacio").fill("Familia del mapa");
   await page.getByLabel("Tipo de espacio").selectOption("family");
   await page.getByRole("button", { name: "Crear espacio" }).click();
@@ -144,11 +140,7 @@ test("el titular cambia de espacio y el docente conserva el acceso al aula", asy
 
   const instructor = await browser.newPage({ baseURL });
   try {
-    await openAccount(instructor, teacher);
-    await instructor.getByLabel("Código de espacio").fill(invite);
-    await instructor
-      .getByRole("button", { name: "Aceptar invitación" })
-      .click();
+    await firstSignIn(instructor, teacher, temporaryPassword);
     await expect(instructor).toHaveURL(/\/aula\?espacio=/);
     await instructor
       .getByRole("link", { name: "Mi perfil", exact: true })

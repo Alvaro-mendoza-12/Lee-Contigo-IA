@@ -199,10 +199,14 @@ export function ClassroomOverview({
       </dl>
       <nav aria-label="Herramientas docentes">
         <a href="#lectores">Revisar grupos</a>
-        <a href="#materiales">
+        <a href={"?espacio=" + encodeURIComponent(space) + "&vista=actividades#materiales"}>
           <BookMarked size={18} aria-hidden="true" /> Mis materiales
         </a>
-        {data.active && <a href="#preparar">Asignar una lectura</a>}
+        {data.active && (
+          <a href={"?espacio=" + encodeURIComponent(space) + "&vista=actividades#preparar"}>
+            Asignar una lectura
+          </a>
+        )}
         {data.role === "owner" && (
           <Link href="/privacidad/colegios">
             {data.schoolReadersEnabled ? "Cómo autoriza un tutor" : "Requisitos para lectores reales"}

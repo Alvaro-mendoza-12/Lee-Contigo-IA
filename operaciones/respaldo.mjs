@@ -49,6 +49,9 @@ export function verifyDatabase(file) {
     if (version >= 16) required.push("reading_follow_up_observations");
     if (version >= 17) required.push("workshop_observations");
     if (version >= 18) required.push("reading_follow_up_locations");
+    if (version >= 20) required.push("account_temporary_passwords", "reader_credentials");
+    const columns = (table) =>
+      new Set(db.prepare("PRAGMA table_info(" + table + ")").all().map((column) => column.name));
     if (
       db.prepare("PRAGMA application_id").get().application_id !==
         applicationId ||
@@ -59,6 +62,11 @@ export function verifyDatabase(file) {
         !db.prepare("PRAGMA table_info(learning_materials)").all().some(
           (column) => column.name === "format" && column.type === "TEXT",
         )) ||
+      (version >= 20 &&
+        (!columns("account_temporary_passwords").has("subject") ||
+          ["profile_id", "username", "salt", "password_hash", "set_by"].some(
+            (name) => !columns("reader_credentials").has(name),
+          ))) ||
       required.some((name) => !tables.has(name)) ||
       db.prepare("PRAGMA integrity_check").get()?.integrity_check !== "ok" ||
       db.prepare("PRAGMA foreign_key_check").get()

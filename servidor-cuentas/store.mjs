@@ -49,6 +49,14 @@ import {
   initializeOperators,
   createWorkspaceAccess,
 } from "./workspace-access.mjs";
+import {
+  initializeDirectAccounts,
+  passwordLength,
+  passwordMax,
+  readerPasswordMin,
+  readerUsername,
+  temporaryPasswordMin,
+} from "./direct-accounts.mjs";
 
 const derive = promisify(scrypt);
 const kdf = { N: 32768, r: 8, p: 3, maxmem: 48 * 1024 * 1024 };
@@ -114,10 +122,15 @@ function initialize(db) {
   transaction(db, () => {
     const marker = db.prepare("PRAGMA application_id").get().application_id;
     const version = db.prepare("PRAGMA user_version").get().user_version;
-    if (marker === appId && version === 19) return;
+    if (marker === appId && version === 20) return;
+    function upgradeDirectAccounts() {
+      initializeDirectAccounts(db);
+      db.exec("PRAGMA user_version = 20");
+    }
+    if (marker === appId && version === 19) return upgradeDirectAccounts();
     function upgradeClassroomBooks() {
       initializeClassroomBooks(db);
-      db.exec("PRAGMA user_version = 19");
+      upgradeDirectAccounts();
     }
     if (marker === appId && version === 18) return upgradeClassroomBooks();
     function upgradeFollowUpLocations() {
@@ -330,6 +343,13 @@ export function openAccounts(
   const findActiveSession = db.prepare(
     "SELECT subject FROM sessions WHERE digest=? AND expires_at>?",
   );
+  const temporaryPassword = db.prepare(
+    "SELECT 1 FROM account_temporary_passwords WHERE subject=?",
+  );
+  const mustChangePassword = (subject) => Boolean(temporaryPassword.get(subject));
+  const readerSalt = db.prepare(
+    "SELECT salt FROM reader_credentials WHERE username=?",
+  );
   function sessionSubject(tokenDigest) {
     const value = findActiveSession.get(tokenDigest, now());
     if (!value) throw new IdentityError(401, "invalid_credentials");
@@ -380,6 +400,220 @@ export function openAccounts(
     });
     if (retry > 0)
       throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
+  }
+
+  // Fixed windows shared by the operations that do not send mail.
+  function reserveWindows(windows) {
+    const retry = transaction(db, () => {
+      prune();
+      const t = now();
+      for (const [bucket, window, max] of windows) {
+        const v = rate.get(digest(bucket).toString("hex"), t + window);
+        if (v.attempts > max) return v.until_ms - t;
+      }
+      return 0;
+    });
+    if (retry > 0)
+      throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
+  }
+
+  const readerClientBucket = (client) =>
+    digest("reader-client:" + client).toString("hex");
+  const readerNameBucket = (username) =>
+    digest("reader-login:" + username).toString("hex");
+
+  function reserveReaderLogin(username, client) {
+    const retry = transaction(db, () => {
+      prune();
+      const t = now();
+      // Unsuccessful attempts from one device or network are counted after the check.
+      const failures =
+        client &&
+        db
+          .prepare("SELECT attempts,until_ms FROM rate_limits WHERE bucket=?")
+          .get(readerClientBucket(client));
+      if (failures && failures.attempts >= 30) return failures.until_ms - t;
+      const global = rate.get("reader-login", t + minute);
+      if (global.attempts > 240) return global.until_ms - t;
+      const local = rate.get(readerNameBucket(username), t + 15 * minute);
+      return local.attempts > 8 ? local.until_ms - t : 0;
+    });
+    if (retry > 0)
+      throw new IdentityError(429, "rate_limited", Math.ceil(retry / 1000));
+  }
+
+  async function readerLogin(input) {
+    const fields = ["username", "password", "client"];
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).some((key) => !fields.includes(key)) ||
+      typeof input.username !== "string" ||
+      input.username.length > 64 ||
+      passwordLength(input.password) < 0 ||
+      passwordLength(input.password) > passwordMax ||
+      (input.client !== undefined &&
+        (typeof input.client !== "string" ||
+          !/^[A-Za-z0-9_-]{43}$/.test(input.client)))
+    )
+      throw new IdentityError(400, "invalid_input");
+    // Any other spelling cannot match a stored username and fails like a wrong password.
+    const username = input.username.trim().toLowerCase();
+    reserveReaderLogin(username, input.client);
+    const salt = readerSalt.get(username)?.salt ?? dummySalt;
+    const hash = await derivePassword(input.password, salt);
+    try {
+      const result = learning.readerEnter(username, (stored) =>
+        timingSafeEqual(hash, stored),
+      );
+      db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
+        readerNameBucket(username),
+      );
+      return result;
+    } catch (error) {
+      if (
+        input.client &&
+        error instanceof IdentityError &&
+        error.status === 401
+      )
+        transaction(db, () => {
+          prune();
+          rate.get(readerClientBucket(input.client), now() + 15 * minute);
+        });
+      throw error;
+    }
+  }
+
+  async function readerCredential(subject, input, required) {
+    if (!input || typeof input !== "object" || Array.isArray(input))
+      throw new IdentityError(400, "invalid_input");
+    const { username: name, password, ...rest } = input;
+    if (!required && name === undefined && password === undefined)
+      return { input, credential: null };
+    const username = name === undefined && required ? undefined : readerUsername(name);
+    const length = passwordLength(password);
+    if (
+      username === null ||
+      length < readerPasswordMin ||
+      length > passwordMax ||
+      /[\u0000-\u001f\u007f]/u.test(password)
+    )
+      throw new IdentityError(400, "invalid_input");
+    reserveWindows([
+      ["reader-credentials:" + subject, 60 * minute, 240],
+    ]);
+    const salt = randomBytes(16);
+    const hash = await derivePassword(password, salt);
+    return { input: rest, credential: { username, salt, hash } };
+  }
+
+  async function createMember(subject, input) {
+    const fields = ["workspaceId", "email", "role", "temporaryPassword"];
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).length !== fields.length ||
+      fields.some((key) => !Object.hasOwn(input, key))
+    )
+      throw new IdentityError(400, "invalid_input");
+    const email = normalizeEmail(input.email);
+    const length = passwordLength(input.temporaryPassword);
+    if (
+      email.endsWith(reservedMailbox) ||
+      length < temporaryPasswordMin ||
+      length > passwordMax
+    )
+      throw new IdentityError(400, "invalid_input");
+    // Check permission, workspace state and role before spending a derivation.
+    commercial.memberAdmission(subject, input.workspaceId, email, input.role);
+    reserveWindows([
+      ["member-global", minute, 25],
+      ["member-to:" + email, 60 * minute, 3],
+      ["member-by:" + subject, 60 * minute, 60],
+    ]);
+    let salt = null;
+    let hash = null;
+    if (!account.get(email)) {
+      salt = randomBytes(16);
+      hash = await derivePassword(input.temporaryPassword, salt);
+    }
+    return transaction(db, () => {
+      const admission = commercial.memberAdmission(
+        subject,
+        input.workspaceId,
+        email,
+        input.role,
+      );
+      // An account created meanwhile keeps its own password.
+      let member = account.get(email)?.id;
+      const created = !member;
+      if (created) {
+        if (!hash) throw new IdentityError(409, "account_unavailable");
+        member = randomUUID();
+        db.prepare(
+          "INSERT INTO accounts(id,email,salt,password_hash,adult_declared_at) VALUES (?,?,?,?,?)",
+        ).run(member, email, salt, hash, now());
+        db.prepare(
+          "INSERT INTO account_temporary_passwords(subject,issued_at) VALUES (?,?)",
+        ).run(member, now());
+      }
+      commercial.addMember(admission, member, subject, created);
+      return { created, subject: member };
+    });
+  }
+
+  async function changeTemporaryPassword(subject, sessionToken, input) {
+    const fields = ["password", "adult", "privacyVersion", "termsVersion"];
+    if (
+      !input ||
+      typeof input !== "object" ||
+      Array.isArray(input) ||
+      Object.keys(input).some((key) => !fields.includes(key)) ||
+      passwordLength(input.password) < 8 ||
+      passwordLength(input.password) > passwordMax ||
+      input.adult !== true
+    )
+      throw new IdentityError(400, "invalid_input");
+    if (
+      input.privacyVersion !== registrationPolicies.privacyVersion ||
+      input.termsVersion !== registrationPolicies.termsVersion
+    )
+      throw new IdentityError(428, "policy_acceptance_required");
+    limit("temporary-password", subject);
+    const current = db
+      .prepare("SELECT salt,password_hash FROM accounts WHERE id=?")
+      .get(subject);
+    const repeated = await derivePassword(input.password, current.salt);
+    if (timingSafeEqual(repeated, current.password_hash))
+      throw new IdentityError(400, "password_reused");
+    const salt = randomBytes(16);
+    const hash = await derivePassword(input.password, salt);
+    transaction(db, () => {
+      if (
+        !db
+          .prepare("DELETE FROM account_temporary_passwords WHERE subject=?")
+          .run(subject).changes ||
+        !db
+          .prepare(
+            "UPDATE accounts SET salt=?,password_hash=?,adult_declared_at=? WHERE id=? AND password_hash=?",
+          )
+          .run(salt, hash, now(), subject, current.password_hash).changes
+      )
+        throw new IdentityError(409, "password_change_not_required");
+      db.prepare(
+        `INSERT INTO account_policy_acceptances(subject,privacy_version,terms_version,accepted_at) VALUES (?,?,?,?)
+        ON CONFLICT(subject) DO UPDATE SET privacy_version=excluded.privacy_version,
+        terms_version=excluded.terms_version,accepted_at=excluded.accepted_at`,
+      ).run(subject, input.privacyVersion, input.termsVersion, now());
+      // Like a recovery, a new password closes every other session of the account.
+      db.prepare("DELETE FROM sessions WHERE subject=? AND digest<>?").run(
+        subject,
+        digest(sessionToken),
+      );
+    });
+    return { ok: true };
   }
 
   function newEnrollment(email) {
@@ -633,7 +867,10 @@ export function openAccounts(
           !current
         )
           throw new IdentityError(401, "invalid_credentials");
-        return session(current.id);
+        // A temporary password opens only the screen that replaces it.
+        return mustChangePassword(current.id)
+          ? { ...session(current.id), passwordChangeRequired: true }
+          : session(current.id);
       }
       const redeemed = direct || consume.run(email, purpose, codeHash, now()).changes;
       const provedMailbox =
@@ -722,6 +959,11 @@ export function openAccounts(
         await sendCodes(email, code, null);
         return { accepted: true };
       }
+      if (action === "learning" && body.operation === "reader-login") {
+        if (Object.keys(body).some((key) => !["operation", "input"].includes(key)))
+          throw new IdentityError(400, "invalid_input");
+        return readerLogin(body.input);
+      }
       const studentOps = [
         "enter",
         "student-session",
@@ -742,17 +984,44 @@ export function openAccounts(
         const hash = sessionDigest(body.sessionToken);
         return providerQuota.reserve(
           body.input,
-          () => sessionSubject(hash),
+          () => {
+            const subject = sessionSubject(hash);
+            if (mustChangePassword(subject))
+              throw new IdentityError(403, "password_change_required");
+            return subject;
+          },
           commercial.reserveAllowance,
         );
       }
       const { subject } = await execute("session", {
         sessionToken: body.sessionToken,
       });
-      if (action === "learning")
+      const passwordChangeRequired = mustChangePassword(subject);
+      const replacingPassword =
+        action === "workspace" &&
+        body.operation === "change-temporary-password";
+      if (passwordChangeRequired && !replacingPassword)
+        throw new IdentityError(403, "password_change_required");
+      if (replacingPassword) {
+        if (!passwordChangeRequired)
+          throw new IdentityError(409, "password_change_not_required");
+        return changeTemporaryPassword(subject, body.sessionToken, body.input);
+      }
+      if (action === "learning") {
+        if (body.operation === "profile" || body.operation === "reader-credentials") {
+          const { input, credential } = await readerCredential(
+            subject,
+            body.input ?? {},
+            body.operation === "reader-credentials",
+          );
+          return learning.adult(subject, body.operation, input, credential);
+        }
         return learning.adult(subject, body.operation, body.input);
-      if (["invite", "accept"].includes(body.operation))
+      }
+      if (["invite", "accept", "create-member"].includes(body.operation))
         registrations.requireMailbox(subject);
+      if (body.operation === "create-member")
+        return createMember(subject, body.input);
       if (body.operation === "send-mailbox-proof")
         return sendMailboxProof(subject, body.input);
       if (body.operation === "confirm-mailbox") {
@@ -885,7 +1154,10 @@ export function openAccounts(
       db.prepare("DELETE FROM sessions WHERE digest=?").run(hash);
       return null;
     }
-    return { subject: sessionSubject(hash) };
+    const subject = sessionSubject(hash);
+    return mustChangePassword(subject)
+      ? { subject, passwordChangeRequired: true }
+      : { subject };
   }
 
   function erase(address) {
@@ -899,13 +1171,19 @@ export function openAccounts(
         db.prepare("DELETE FROM learning_profiles WHERE id IN (SELECT profile_id FROM school_consents WHERE parent=?)").run(subject);
       db.prepare("DELETE FROM codes WHERE email=?").run(email);
       db.prepare("DELETE FROM accounts WHERE email=?").run(email);
-      for (const action of ["login", "register", "recover", "mail-to"])
+      for (const action of ["login", "register", "recover", "mail-to", "member-to"])
         db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
           digest(action + ":" + email).toString("hex"),
         );
       if (subject) {
         providerQuota.forget(subject);
-        for (const action of ["mail-sender", "verify-mailbox"])
+        for (const action of [
+          "mail-sender",
+          "verify-mailbox",
+          "member-by",
+          "reader-credentials",
+          "temporary-password",
+        ])
           db.prepare("DELETE FROM rate_limits WHERE bucket=?").run(
             digest(action + ":" + subject).toString("hex"),
           );

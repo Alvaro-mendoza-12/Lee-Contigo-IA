@@ -1,6 +1,12 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
-import { openAccount, grantPilot, operator } from "./helpers/comercial";
+import {
+  createMemberFromPanel,
+  firstSignIn,
+  grantPilot,
+  openAccount,
+  operator,
+} from "./helpers/comercial";
 import {
   addReader,
   assignSample,
@@ -10,7 +16,7 @@ import {
 } from "./helpers/aula";
 import { samples } from "../../lib/learning";
 
-test("un colegio recibe plazas de piloto, invita a una docente y retira el acceso", async ({
+test("un colegio recibe plazas de piloto, crea la cuenta de una docente y retira el acceso", async ({
   page,
   browser,
   baseURL,
@@ -22,6 +28,8 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
   await page.getByLabel("Tipo de espacio").selectOption("school");
   await page.getByRole("button", { name: "Crear espacio" }).click();
   await expect(page.getByText("Sin licencia vigente")).toBeVisible();
+  const home = page.url();
+  await page.goto(home + "&seccion=plan");
   const payment = page.getByRole("region", { name: "Muestra de pago" });
   await expect(
     payment.getByText("Colegio por aula", { exact: true }),
@@ -33,35 +41,27 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
   await expect(
     payment.getByRole("button", { name: "Pagar · solo demostración" }),
   ).toBeDisabled();
+  await page.goto(home);
   const pilot = await grantPilot(page, 25);
   await expect(page.getByText("Licencia de piloto gratuita")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Solicitar continuidad del acceso" }),
   ).toHaveCount(0);
   await expect(page.getByText(/0 de 25 plazas ocupadas/)).toBeVisible();
-  await page.getByLabel("Correo de la persona adulta").fill(teacher);
-  await page.getByRole("button", { name: "Preparar invitación" }).click();
-  const manualInvite = page
-    .getByRole("status")
-    .filter({ hasText: "Invitación lista para entregar" });
-  const code = await manualInvite.locator("code").innerText();
+  const temporaryPassword = "clave temporal " + suffix.slice(0, 6);
+  await createMemberFromPanel(page, teacher, temporaryPassword);
   const team = page.locator("#equipo");
-  const pending = team.getByRole("listitem").filter({ hasText: teacher });
-  await expect(pending).toContainText("Vence el");
-  await expect(pending).not.toContainText(code);
-  await expect(page.locator("#actividad")).toContainText(
-    "Invitación preparada",
-  );
+  await expect(
+    team.getByRole("listitem").filter({ hasText: teacher }),
+  ).toContainText("Aún no ha entrado");
   const member = await browser.newPage({ baseURL });
   try {
-    await openAccount(member, teacher);
-    await member.getByLabel("Código de espacio").fill(code);
-    await member.getByRole("button", { name: "Aceptar invitación" }).click();
+    await firstSignIn(member, teacher, temporaryPassword);
     await expect(member).toHaveURL(/\/aula\?espacio=/);
     await expect(
       member.getByRole("heading", { name: "Muestra de pago" }),
     ).toHaveCount(0);
-    const panel = page.url();
+    const panel = home;
     await member.getByText("Crear grupo o curso", { exact: true }).click();
     await member
       .getByLabel("Nombre del grupo", { exact: true })
@@ -107,10 +107,11 @@ test("un colegio recibe plazas de piloto, invita a una docente y retira el acces
     }
     await page.goto(panel);
     await expect(page.getByText(/1 de 25 plazas ocupadas/)).toBeVisible();
-    await expect(page.locator("#actividad")).toContainText("Acceso aceptado");
-    await expect(
-      team.getByText("El equipo está al día. No hay invitaciones pendientes."),
-    ).toBeVisible();
+    await page.goto(panel + "&seccion=actividad");
+    await expect(page.locator("#actividad")).toContainText(
+      "Cuenta del equipo creada",
+    );
+    await page.goto(panel + "&seccion=equipo");
     const search = team.getByRole("searchbox", {
       name: "Buscar en el equipo por correo",
     });

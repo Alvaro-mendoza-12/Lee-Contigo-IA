@@ -104,6 +104,70 @@
 .codeError {
   color: #90291f;
 }
+.loginForm {
+  display: grid;
+  gap: 0.48rem;
+  padding: clamp(0.9rem, 4vw, 1.65rem);
+}
+.loginForm label {
+  font-weight: 800;
+}
+.loginForm p {
+  margin: 0;
+  line-height: 1.4;
+}
+.loginForm input:not([type="hidden"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid #75897c;
+  border-radius: 0.75rem;
+  background: #fff;
+  color: #143e2e;
+  font-size: clamp(1rem, 4.2vw, 1.2rem);
+  font-weight: 700;
+}
+.loginForm input[aria-invalid="true"] {
+  border-color: #9f3128;
+}
+.loginForm :is(input, button):focus-visible {
+  outline: 2px solid #245b48;
+  outline-offset: 2px;
+}
+.loginForm button[type="submit"] {
+  min-height: 3rem;
+  margin-top: 0.23rem;
+}
+.passwordRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.4rem;
+}
+.reveal {
+  min-width: 2.75rem;
+  min-height: 3rem;
+  padding: 0 0.85rem;
+  border: 1px solid #75897c;
+  border-radius: 0.75rem;
+  background: #eaf1e4;
+  color: #143e2e;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.altEntry {
+  border-top: 1px solid #dce5d9;
+}
+.altEntry h2 {
+  margin: 0;
+  padding: clamp(0.9rem, 4vw, 1.4rem) clamp(0.9rem, 4vw, 1.65rem) 0;
+  color: #254d3a;
+  font-size: 1.1rem;
+}
+.altEntry .codeForm {
+  padding-top: 0.5rem;
+}
 .entryFooter {
   display: grid;
   gap: 0.35rem;

@@ -425,3 +425,55 @@
   font-size: 0.9rem;
   font-weight: 700;
 }
+
+.eyebrow {
+  margin: 0 0 0.25rem;
+  color: #5b6478;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.limitAlert {
+  margin: 1rem 0;
+  padding: 1rem 1.2rem;
+  border: 1px solid #f2c94c;
+  border-left: 6px solid #f2c94c;
+  border-radius: 0.9rem;
+  background: #fffaeb;
+  color: #3d3418;
+}
+
+.limitAlert[data-full] {
+  border-color: #e8833a;
+  border-left-color: #e8833a;
+  background: #fff3ea;
+}
+
+.limitAlert h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+}
+
+.limitAlert ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.2rem;
+}
+
+.limitActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.fieldHelp {
+  margin: -0.25rem 0 0.5rem;
+  color: #5b6478;
+  font-size: 0.9rem;
+}
+
+.form .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

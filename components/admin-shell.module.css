@@ -1,0 +1,133 @@
+.shell {
+  --admin-ink: #1f2a44;
+  --admin-muted: #5b6478;
+  --admin-line: #e3e6ef;
+  --admin-accent: #5b3fd1;
+  --admin-accent-soft: #efeaff;
+  display: grid;
+  grid-template-columns: 16.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0;
+  width: min(84rem, 100%);
+  margin: 0 auto;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  align-self: start;
+  min-height: calc(100vh - 5rem);
+  max-height: 100vh;
+  overflow-y: auto;
+  padding: 1.25rem 0.75rem 1.5rem;
+  border-right: 1px solid var(--admin-line);
+  background: rgb(255 255 255 / 0.85);
+  color: var(--admin-ink);
+}
+
+.menuToggle {
+  display: none;
+}
+
+.nav {
+  display: grid;
+  gap: 1.1rem;
+}
+
+.group ul {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.groupTitle {
+  margin: 0 0 0.35rem 0.75rem;
+  color: var(--admin-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.7rem;
+  color: var(--admin-ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.nav a:hover {
+  background: #f4f5fa;
+}
+
+.nav a[aria-current="page"] {
+  background: var(--admin-accent-soft);
+  color: var(--admin-accent);
+  box-shadow: inset 3px 0 0 var(--admin-accent);
+}
+
+.nav a:focus-visible,
+.menuToggle:focus-visible {
+  outline: 3px solid var(--focus, #1d4ed8);
+  outline-offset: 2px;
+}
+
+.content {
+  min-width: 0;
+  padding: 0 clamp(0.75rem, 2.5vw, 2rem) 2.5rem;
+}
+
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: static;
+    min-height: 0;
+    max-height: none;
+    padding: 0.75rem clamp(0.75rem, 2.5vw, 2rem) 0;
+    border-right: 0;
+    border-bottom: 1px solid var(--admin-line);
+  }
+
+  .menuToggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    margin-bottom: 0.75rem;
+    padding: 0.5rem 0.9rem;
+    border: 1px solid var(--admin-line);
+    border-radius: 0.7rem;
+    background: #fff;
+    color: var(--admin-ink);
+    font: inherit;
+    font-weight: 800;
+  }
+
+  .sidebar:not([data-open]) .nav {
+    display: none;
+  }
+
+  .nav {
+    padding-bottom: 1rem;
+  }
+}
+
+@media print {
+  .sidebar {
+    display: none;
+  }
+
+  .shell {
+    display: block;
+  }
+}

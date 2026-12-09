@@ -9,6 +9,7 @@ import {
 } from "./plan-usage.mjs";
 import offers from "./offers.json" with { type: "json" };
 import { IdentityError, normalizeEmail } from "./store.mjs";
+import { initializeTemporaryPasswords } from "./direct-accounts.mjs";
 
 const day = 86_400_000;
 const digest = (code) => createHash("sha256").update(code).digest();
@@ -97,6 +98,7 @@ export function initializeWorkspaces(db) {
   `);
   initializePilots(db);
   initializePersonalWorkspaces(db);
+  initializeTemporaryPasswords(db);
 }
 
 export function initializePersonalWorkspaces(db) {
@@ -340,6 +342,10 @@ export function createWorkspaces(db, now, write) {
       db.prepare(
         "UPDATE learning_materials SET author=NULL WHERE workspace_id=? AND author=?",
       ).run(space.id, input.subject);
+      // The person who leaves knows the passwords they chose for readers.
+      db.prepare(
+        "DELETE FROM reader_credentials WHERE set_by=? AND profile_id IN (SELECT id FROM learning_profiles WHERE workspace_id=?)",
+      ).run(input.subject, space.id);
       event.run(space.id, now(), "member_removed", subject, input.subject);
       return { ok: true };
     }
@@ -380,6 +386,48 @@ export function createWorkspaces(db, now, write) {
     ).run(space.id, email, input.role, digest(code), expiresAt);
     event.run(space.id, now(), "invite_created", subject, null);
     return { code, expiresAt };
+  }
+  // Same rules as an invitation, with an active licence for the account the owner creates.
+  function memberAdmission(subject, workspaceId, email, role) {
+    const space = requireMember(subject, workspaceId, true);
+    if (space.suspended) fail(403, "workspace_suspended");
+    if (!license(space.id).active) fail(403, "license_inactive");
+    if (role !== (space.kind === "school" ? "teacher" : "guardian"))
+      fail(400, "invalid_input");
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM accounts a JOIN workspace_members m ON m.subject=a.id WHERE a.email=? AND m.workspace_id=?",
+        )
+        .get(email, space.id)
+    )
+      fail(409, "already_member");
+    // Accounts that never signed in count like pending invitations.
+    const waiting = db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM workspace_members m
+        JOIN account_temporary_passwords t ON t.subject=m.subject WHERE m.workspace_id=?`,
+      )
+      .get(space.id).n;
+    if (waiting >= 100) fail(429, "rate_limited");
+    return { workspaceId: space.id, email, role };
+  }
+  function addMember({ workspaceId, email, role }, member, actor, created) {
+    db.prepare("INSERT INTO workspace_members VALUES(?,?,?)").run(
+      workspaceId,
+      member,
+      role,
+    );
+    db.prepare(
+      "DELETE FROM workspace_invitations WHERE workspace_id=? AND email=?",
+    ).run(workspaceId, email);
+    event.run(
+      workspaceId,
+      now(),
+      created ? "member_created" : "member_added",
+      actor,
+      member,
+    );
   }
   function execute(subject, op, input) {
     const fields = {
@@ -518,9 +566,14 @@ export function createWorkspaces(db, now, write) {
             w.role === "owner"
               ? db
                   .prepare(
-                    "SELECT a.id AS subject,a.email,m.role FROM workspace_members m JOIN accounts a ON m.subject=a.id WHERE m.workspace_id=? ORDER BY a.email",
+                    `SELECT a.id AS subject,a.email,m.role,
+                    EXISTS(SELECT 1 FROM account_temporary_passwords t WHERE t.subject=a.id) AS waiting
+                    FROM workspace_members m JOIN accounts a ON m.subject=a.id WHERE m.workspace_id=? ORDER BY a.email`,
                   )
                   .all(w.id)
+                  .map(({ waiting, ...person }) =>
+                    waiting ? { ...person, firstSignInPending: true } : person,
+                  )
               : [],
           invitations:
             w.role === "owner"
@@ -614,6 +667,11 @@ export function createWorkspaces(db, now, write) {
         WHERE guardian=? OR group_id IN (SELECT id FROM learning_groups WHERE teacher=?)
         OR workspace_id IN (SELECT workspace_id FROM workspace_members WHERE subject=? AND role='owner')`,
       ).run(subject, subject, subject);
+      // Passwords chosen by this adult, and those of readers in workspaces left without an owner.
+      db.prepare(
+        `DELETE FROM reader_credentials WHERE set_by=? OR profile_id IN (SELECT p.id FROM learning_profiles p
+        JOIN workspace_members m ON m.workspace_id=p.workspace_id WHERE m.subject=? AND m.role='owner')`,
+      ).run(subject, subject);
       db.prepare(
         "DELETE FROM workspace_invitations WHERE workspace_id IN (SELECT workspace_id FROM workspace_members WHERE subject=? AND role='owner')",
       ).run(subject);
@@ -637,6 +695,8 @@ export function createWorkspaces(db, now, write) {
     license,
     licenseTerm,
     access,
+    memberAdmission,
+    addMember,
     requireSeat,
     grantPilot,
     revokePilot,

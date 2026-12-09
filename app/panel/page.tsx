@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { PaymentPreview } from "@/components/payment-preview";
 import { redirect } from "next/navigation";
-import { Activity, ChartBar, CreditCard, Gauge, Users } from "lucide-react";
 import { InstitutionOverview, InstitutionSetup } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
 import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
-import { adultAuthConfig, callIdentity } from "@/lib/adult-auth";
 import { supportLink } from "@/lib/support";
 import { PanelForm } from "./forms";
+import { CreateMemberForm } from "./create-member-form";
 import { TeamList } from "./team-list";
 import styles from "./panel.module.css";
 
@@ -59,7 +58,12 @@ type Summary = {
     endsAt: number | null;
   };
   orders: Order[];
-  members: { subject: string; email: string; role: Role }[];
+  members: {
+    subject: string;
+    email: string;
+    role: Role;
+    firstSignInPending?: boolean;
+  }[];
   invitations?: {
     email: string;
     role: Exclude<Role, "owner">;
@@ -73,6 +77,8 @@ const activityLabels = new Map([
   ["invite_created", "Invitación preparada"],
   ["invite_revoked", "Invitación revocada"],
   ["member_joined", "Acceso aceptado"],
+  ["member_created", "Cuenta del equipo creada"],
+  ["member_added", "Persona añadida al espacio"],
   ["member_removed", "Acceso retirado"],
   ["pilot_granted", "Licencia de piloto concedida"],
   ["pilot_revoked", "Licencia de piloto retirada"],
@@ -127,11 +133,9 @@ function WorkspaceField({ id }: { id: string }) {
 function Membership({
   data,
   mailboxPending,
-  sendsInvitations,
 }: {
   data: Summary;
   mailboxPending: boolean;
-  sendsInvitations: boolean;
 }) {
   const { workspace, members, invitations } = data;
   const school = workspace.kind === "school";
@@ -139,41 +143,23 @@ function Membership({
     <section id="equipo" className={styles.card}>
       <h2>{school ? "Equipo docente" : "Personas que acompañan"}</h2>
       <p>
-        Invita a una persona adulta por su correo. Podrá trabajar con los
-        perfiles y materiales de este espacio.
+        {school
+          ? "Crea la cuenta de cada docente con su correo y una contraseña temporal. Al entrar por primera vez elegirá su propia contraseña y aceptará las condiciones."
+          : "Crea la cuenta de otra persona adulta de la familia con su correo y una contraseña temporal. Al entrar por primera vez elegirá su propia contraseña."}
       </p>
       {data.license.active && mailboxPending && (
         <p className={styles.mailboxNotice}>
-          Confirma tu correo para enviar invitaciones.{" "}
-          <Link href="/cuenta">Verificar mi correo</Link>
+          Confirma tu correo para crear cuentas del equipo.{" "}
+          <Link href="/cuenta?destino=verificar">Verificar mi correo</Link>
         </p>
       )}
       {data.license.active && !mailboxPending && (
-        <PanelForm
-          operation="invite"
-          label={
-            sendsInvitations
-              ? "Enviar invitación por correo"
-              : "Preparar invitación"
-          }
-        >
-          <WorkspaceField id={workspace.id} />
-          <input
-            type="hidden"
-            name="role"
-            value={school ? "teacher" : "guardian"}
-          />
-          <label>
-            Correo de la persona adulta
-            <input
-              type="email"
-              name="email"
-              maxLength={254}
-              autoComplete="off"
-              required
-            />
-          </label>
-        </PanelForm>
+        <CreateMemberForm workspaceId={workspace.id} school={school} />
+      )}
+      {!data.license.active && (
+        <p className={styles.notice}>
+          Activa o renueva el plan del espacio para crear cuentas del equipo.
+        </p>
       )}
       <h3 className={styles.subheading}>Personas con acceso</h3>
       <TeamList
@@ -184,7 +170,10 @@ function Membership({
             <>
               <span>
                 <b id={`member-${m.subject}`}>{m.email}</b>
-                <small>{roles[m.role]}</small>
+                <small>
+                  {roles[m.role]}
+                  {m.firstSignInPending ? " · Aún no ha entrado" : ""}
+                </small>
               </span>
               {m.role !== "owner" && (
                 <details>
@@ -206,9 +195,13 @@ function Membership({
           ),
         }))}
       />
-      <h3 className={styles.subheading}>Invitaciones pendientes</h3>
-      {invitations ? (
-        invitations.length ? (
+      {invitations && invitations.length > 0 && (
+        <>
+          <h3 className={styles.subheading}>Invitaciones anteriores</h3>
+          <p>
+            Ya no se crean invitaciones con código. Puedes revocar las que
+            siguen pendientes.
+          </p>
           <ul className={styles.rows}>
             {invitations.map(({ email, role, expiresAt }, index) => (
               <li key={email}>
@@ -235,24 +228,7 @@ function Membership({
               </li>
             ))}
           </ul>
-        ) : (
-          <p>El equipo está al día. No hay invitaciones pendientes.</p>
-        )
-      ) : (
-        <details>
-          <summary>Revocar una invitación pendiente</summary>
-          <PanelForm
-            operation="revoke-invite"
-            label="Revocar invitación"
-            subtle
-          >
-            <WorkspaceField id={workspace.id} />
-            <label>
-              Correo invitado
-              <input type="email" name="email" maxLength={254} required />
-            </label>
-          </PanelForm>
-        </details>
+        </>
       )}
     </section>
   );
@@ -313,12 +289,113 @@ function PreviousOrders({ orders }: { orders: Order[] }) {
   );
 }
 
+type Section = "inicio" | "equipo" | "plan" | "actividad" | "espacios";
+const sections: Section[] = ["inicio", "equipo", "plan", "actividad", "espacios"];
+const sectionTitles: Record<Section, string> = {
+  inicio: "Inicio",
+  equipo: "Equipo",
+  plan: "Plan y uso",
+  actividad: "Actividad del espacio",
+  espacios: "Mis espacios",
+};
+function sectionIntro(section: Section, institutional: boolean) {
+  if (section === "equipo")
+    return "Crea las cuentas de las personas adultas que trabajan con los lectores de este espacio.";
+  if (section === "plan")
+    return "Consulta cuánto usaste esta semana, qué incluye tu plan y cómo ampliarlo.";
+  if (section === "actividad")
+    return "Los últimos cambios del espacio: altas, accesos y licencias.";
+  if (section === "espacios")
+    return "Elige con qué espacio trabajar o crea uno nuevo para tu familia o tu colegio.";
+  return institutional
+    ? "Consulta las plazas, coordina al equipo docente y revisa la actividad de cada grupo."
+    : "Gestiona las personas, las lecturas y las licencias de tu familia o colegio.";
+}
+
+/**
+ * Tells the adult, before it blocks anything, that a quota is nearly or fully
+ * used, and offers the next plan. Readers never see these messages.
+ */
+function LimitAlerts({
+  data,
+  stories,
+  allowances,
+}: {
+  data: Summary;
+  stories: Limit | null;
+  allowances: PlanAllowances | null;
+}) {
+  const school = data.workspace.kind === "school";
+  const items: { label: string; used: number; limit: number }[] = [];
+  if (data.license.active && data.license.capacity > 0)
+    items.push({
+      label: school ? "Plazas de lector" : "Perfiles de lector",
+      used: data.license.used,
+      limit: data.license.capacity,
+    });
+  if (data.usage) {
+    items.push({ label: "Asignaciones de esta semana", ...data.usage.assignments });
+    items.push({ label: "Materiales guardados", ...data.usage.materials });
+  }
+  if (stories) items.push({ label: "Borradores con IA de esta semana", ...stories });
+  if (allowances) {
+    items.push({ label: "Voz natural de esta semana", ...allowances.voice });
+    items.push({ label: "Cuentos ilustrados de esta semana", ...allowances.illustrations });
+  }
+  const tight = items.filter((item) => item.limit > 0 && item.used / item.limit >= 0.8);
+  if (!tight.length) return null;
+  const full = tight.some((item) => item.used >= item.limit);
+  return (
+    <section
+      className={styles.limitAlert}
+      data-full={full || undefined}
+      aria-labelledby="limites-del-plan"
+      data-testid="limit-alert"
+    >
+      <h2 id="limites-del-plan">
+        {full ? "Llegaste al límite de tu plan" : "Te queda poco de tu plan"}
+      </h2>
+      <ul>
+        {tight.map((item) => (
+          <li key={item.label}>
+            <strong>{item.label}:</strong> {count.format(item.used)} de{" "}
+            {count.format(item.limit)}
+            {item.used >= item.limit ? " · agotado" : ""}
+          </li>
+        ))}
+      </ul>
+      <p>
+        Las lecturas ya asignadas siguen disponibles para tus lectores.{" "}
+        {school
+          ? "Amplía las plazas del colegio para dar de alta a más lectores."
+          : "Un plan superior amplía estas cuotas; las semanales se renuevan el lunes."}
+      </p>
+      <div className={styles.limitActions}>
+        <Link className={styles.primary} href={school ? "/colegios" : "/planes#funciones"}>
+          {school ? "Ampliar plazas" : "Mejorar plan"}
+        </Link>
+        <a href={supportLink("Quiero ampliar mi plan de LeeContigo")}>
+          Escribir al equipo
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export default async function Panel({
   searchParams,
 }: {
-  searchParams: Promise<{ espacio?: string; hecho?: string; curso?: string }>;
+  searchParams: Promise<{
+    espacio?: string;
+    hecho?: string;
+    curso?: string;
+    seccion?: string;
+  }>;
 }) {
   const query = await searchParams;
+  const section = sections.includes(query.seccion as Section)
+    ? (query.seccion as Section)
+    : "inicio";
   const response = await workspaceRequest("list");
   if (response.status === 401) redirect("/cuenta");
   if (!response.ok)
@@ -357,11 +434,7 @@ export default async function Panel({
     data && !data.license.active && !data.license.suspended
       ? data.license.endsAt
       : null;
-  const deliveryConfig =
-    data?.workspace.role === "owner" && data.license.active
-      ? adultAuthConfig()
-      : null;
-  const [storyReply, report, account, delivery, allowanceReply] = await Promise.all([
+  const [storyReply, report, account, allowanceReply] = await Promise.all([
     workspaceRequest("story-usage"),
     institutional && data && (data.license.active || data.license.endsAt)
       ? adultServiceRequest("learning", {
@@ -370,9 +443,6 @@ export default async function Panel({
         })
       : null,
     workspaceRequest("account-settings"),
-    deliveryConfig
-      ? callIdentity(deliveryConfig, "enroll", { operation: "delivery-mode" })
-      : null,
     workspaceRequest("plan-allowances"),
   ]);
   const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
@@ -383,30 +453,35 @@ export default async function Panel({
   const mailboxPending =
     account.ok &&
     (await account.json().catch(() => null))?.mailboxVerified === 0;
-  const sendsInvitations =
-    delivery?.ok === true &&
-    (await delivery.json().catch(() => null))?.automatic === true;
   return (
     <article className={styles.page}>
-      <Link className={styles.back} href="/cuenta">
-        ← Mi cuenta
-      </Link>
+      {data && (
+        <span
+          hidden
+          data-admin-role={data.workspace.role}
+          data-admin-kind={data.workspace.kind}
+        />
+      )}
       <header className={styles.header}>
-        <h1>
-          {institutional ? "Administración del colegio" : "Mi espacio lector"}
-        </h1>
-        <p>
-          {institutional
-            ? "Consulta las plazas, coordina al equipo docente y revisa la actividad de cada grupo."
-            : "Gestiona las personas, las lecturas y las licencias de tu familia o colegio."}
+        <p className={styles.eyebrow}>
+          {data ? data.workspace.name : "Mi cuenta"}
+          {section !== "inicio" && " · " + sectionTitles[section]}
         </p>
+        <h1>
+          {section !== "inicio"
+            ? sectionTitles[section]
+            : institutional
+              ? "Administración del colegio"
+              : "Mi espacio lector"}
+        </h1>
+        <p>{sectionIntro(section, institutional)}</p>
       </header>
       {query.hecho && feedback[query.hecho] && (
         <p className={styles.notice} role="status">
           {feedback[query.hecho]}
         </p>
       )}
-      {workspaces.length > (institutional ? 1 : 0) && (
+      {section === "espacios" && workspaces.length > 0 && (
         <nav className={styles.spaces} aria-label="Elegir espacio">
           {workspaces.map((w) => (
             <Link
@@ -430,34 +505,13 @@ export default async function Panel({
       )}
       {data && (
         <>
-          <nav
-            className={styles.shortcuts}
-            aria-label="Secciones de mi espacio"
-          >
-            <a href="#licencias">
-              <CreditCard aria-hidden="true" /> Plan y plazas
-            </a>
-            {showSchoolProgress && (
-              <a href="#institution-overview">
-                <ChartBar aria-hidden="true" /> Seguimiento
-              </a>
-            )}
-            {data.workspace.role === "owner" && (
-              <a href="#equipo">
-                <Users aria-hidden="true" /> Equipo
-              </a>
-            )}
-            {data.workspace.role === "owner" && data.activity && (
-              <a href="#actividad">
-                <Activity aria-hidden="true" /> Actividad
-              </a>
-            )}
-            {(stories || data.usage) && (
-              <a href="#uso">
-                <Gauge aria-hidden="true" /> Uso del plan
-              </a>
-            )}
-          </nav>
+          {section === "inicio" && (
+            <>
+          <LimitAlerts
+            data={data}
+            stories={stories}
+            allowances={allowances}
+          />
           <section id="licencias" className={styles.feature}>
             <div>
               <span>
@@ -549,29 +603,35 @@ export default async function Panel({
               capacity={data.license.capacity}
             />
           )}
-          {data.workspace.role === "owner" && (
+            </>
+          )}
+          {section === "equipo" && data.workspace.role === "owner" && (
+            <Membership
+              key={"miembros-" + data.workspace.id}
+              data={data}
+              mailboxPending={mailboxPending}
+            />
+          )}
+          {section === "actividad" &&
+            data.workspace.role === "owner" &&
+            data.activity && <RecentActivity events={data.activity} />}
+          {section === "plan" && data.workspace.role === "owner" && (
             <div className={styles.grid}>
-              <Membership
-                key={"miembros-" + data.workspace.id}
-                data={data}
-                mailboxPending={mailboxPending}
-                sendsInvitations={sendsInvitations}
+              <PaymentPreview
+                key={data.workspace.id}
+                kind={
+                  data.workspace.personal ? "personal" : data.workspace.kind
+                }
               />
-              <div className={styles.sideCards}>
-                {data.activity && <RecentActivity events={data.activity} />}
-                <PaymentPreview
-                  key={data.workspace.id}
-                  kind={
-                    data.workspace.personal ? "personal" : data.workspace.kind
-                  }
-                />
-                <PreviousOrders orders={data.orders} />
-              </div>
+              <PreviousOrders orders={data.orders} />
             </div>
           )}
         </>
       )}
-      {(stories || data?.usage) && (
+      {section === "plan" && data && (
+        <LimitAlerts data={data} stories={stories} allowances={allowances} />
+      )}
+      {section === "plan" && (stories || data?.usage) && (
         <section className={styles.card} id="uso">
           <h2>Uso del plan</h2>
           <dl className={styles.indicators}>
@@ -632,6 +692,7 @@ export default async function Panel({
           <Link href="/planes">Comparar planes y ver ampliaciones</Link>
         </section>
       )}
+      {(section === "espacios" || workspaces.length === 0) && (
       <section className={styles.grid}>
         <div className={styles.card}>
           <h2>Crear un espacio</h2>
@@ -658,34 +719,8 @@ export default async function Panel({
             </label>
           </PanelForm>
         </div>
-        <div className={styles.card} id="unirme-a-espacio">
-          <h2>Unirme con un código</h2>
-          <p>
-            Usa el correo al que enviaron la invitación. El titular del espacio
-            puede revocar el acceso.
-          </p>
-          {mailboxPending ? (
-            <p className={styles.mailboxNotice}>
-              Primero confirma el correo de tu cuenta.{" "}
-              <Link href="/cuenta?destino=verificar">
-                Verificar correo para unirme
-              </Link>
-            </p>
-          ) : (
-            <PanelForm operation="accept" label="Aceptar invitación">
-              <label>
-                Código de espacio
-                <input
-                  name="code"
-                  maxLength={100}
-                  autoComplete="off"
-                  required
-                />
-              </label>
-            </PanelForm>
-          )}
-        </div>
       </section>
+      )}
     </article>
   );
 }

@@ -22,7 +22,12 @@ import {
   type TaskResult,
 } from "@/lib/learning";
 import { recentPractice, type WeeklyReport } from "@/lib/weekly-plan";
-import { AssignmentForm, SchoolForm, StageChoice } from "./forms";
+import {
+  AssignmentForm,
+  ReaderCredentialFields,
+  SchoolForm,
+  StageChoice,
+} from "./forms";
 import { MaterialLibrary } from "./material-library";
 import { RefreshClassroom } from "./refresh-classroom";
 import { ParentConsentFields, ParentConsentStatus } from "./parent-consent";
@@ -89,9 +94,15 @@ export default async function Classroom({
     perfil?: string;
     material?: string;
     accion?: string;
+    vista?: string;
   }>;
 }) {
   const query = await searchParams;
+  // Without «vista» the classroom shows everything, so links and multi-step
+  // flows keep working. The side menu opens a focused view with only readers
+  // and groups, or only activities and materials.
+  const showReaders = query.vista !== "actividades";
+  const showActivities = query.vista !== "lectores";
   const list = await workspaceRequest("list");
   if (list.status === 401) redirect("/cuenta");
   const spaces: Space[] = list.ok ? (await list.json()).workspaces : [];
@@ -172,7 +183,7 @@ export default async function Classroom({
             {s.name}
           </Link>
         ))}
-      <Link href={"/panel?espacio=" + encodeURIComponent(space.id) + "#uso"}>
+      <Link href={"/panel?espacio=" + encodeURIComponent(space.id) + "&seccion=plan"}>
         Revisar uso del plan
       </Link>
       <Link href="/aprender">Entrada de estudiantes</Link>
@@ -219,20 +230,23 @@ export default async function Classroom({
         </section>
       ) : (
         <>
+          <span hidden data-admin-role={data.role} data-admin-kind={data.kind} />
           {!family && workspaceTools}
-          <ClassroomOverview
-            data={data}
-            space={space.id}
-            creating={creating}
-            selectedMaterial={query.material}
-          />
+          {showReaders && (
+            <ClassroomOverview
+              data={data}
+              space={space.id}
+              creating={creating}
+              selectedMaterial={query.material}
+            />
+          )}
           {!data.active && (
             <p className={styles.notice}>
               El piloto está inactivo. Puedes consultar el avance guardado,
               archivar perfiles y retirar materiales.
             </p>
           )}
-          {(!family || creating) && (
+          {showReaders && (!family || creating) && (
             <section
               id={family ? "nuevo-perfil" : "lectores"}
               className={styles.card}
@@ -548,6 +562,7 @@ export default async function Classroom({
                           </select>
                         </label>
                       )}
+                    <ReaderCredentialFields optional />
                   </SchoolForm>
                   {family && (
                     <Link href={route(space.id) + "#lectores"}>
@@ -558,7 +573,7 @@ export default async function Classroom({
               )}
             </section>
           )}
-          {profile && (
+          {showReaders && profile && (
             <section
               key={profile.id}
               id="perfil"
@@ -731,8 +746,45 @@ export default async function Classroom({
                   )}
                 </>
               )}
+              {!restrictedRealReader && (
+                <section
+                  className={styles.readerAccess}
+                  aria-labelledby="acceso-del-lector"
+                >
+                  <h3 id="acceso-del-lector">Acceso del lector</h3>
+                  {profile.username ? (
+                    <p>
+                      Usuario para entrar: <strong>{profile.username}</strong>
+                    </p>
+                  ) : (
+                    <p>
+                      Aún no tiene usuario. Puedes crearlo o darle un código de
+                      estudiante.
+                    </p>
+                  )}
+                </section>
+              )}
               {!profile.archived && data.active && processingAllowed && (
                 <>
+                  <details className={styles.disclosure}>
+                    <summary>
+                      {profile.username
+                        ? "Restablecer contraseña"
+                        : "Crear usuario y contraseña"}
+                    </summary>
+                    <SchoolForm
+                      space={space.id}
+                      profile={profile.id}
+                      operation="reader-credentials"
+                      button={
+                        profile.username
+                          ? "Guardar nueva contraseña"
+                          : "Guardar usuario y contraseña"
+                      }
+                    >
+                      <ReaderCredentialFields username={profile.username} />
+                    </SchoolForm>
+                  </details>
                   <SchoolForm
                     space={space.id}
                     profile={profile.id}
@@ -740,9 +792,9 @@ export default async function Classroom({
                     button="Crear código de estudiante"
                   />
                   <p>
-                    El lector escribe su código en la{" "}
-                    <Link href="/aprender">entrada de estudiantes</Link>. Crear
-                    otro cierra el acceso anterior.
+                    El lector escribe su usuario y su contraseña, o su código,
+                    en la <Link href="/aprender">entrada de estudiantes</Link>.
+                    Crear otro código cierra el acceso anterior.
                   </p>
                   <details className={styles.disclosure}>
                     <summary>Ajustar etapa</summary>
@@ -843,10 +895,11 @@ export default async function Classroom({
               </details>
             </section>
           )}
+          {showActivities && (
           <FamilyTools
             family={family}
             title="Preparar y reutilizar materiales"
-            initiallyOpen={Boolean(query.material)}
+            initiallyOpen={Boolean(query.material) || query.vista === "actividades"}
           >
             <MaterialLibrary
               key={space.id}
@@ -869,7 +922,8 @@ export default async function Classroom({
               </section>
             )}
           </FamilyTools>
-          {family && (
+          )}
+          {family && showReaders && (
             <FamilyTools family title="Herramientas del espacio">
               {workspaceTools}
             </FamilyTools>

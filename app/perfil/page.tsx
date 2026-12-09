@@ -143,7 +143,10 @@ function WorkspaceDetails({ data }: { data: Summary }) {
           </Link>
         )}
         {owner && school && license.active && (
-          <Link href={panel + "#equipo"} className={styles.textLink}>
+          <Link
+            href={panel + (panel.includes("?") ? "&" : "?") + "seccion=equipo"}
+            className={styles.textLink}
+          >
             Gestionar equipo docente
           </Link>
         )}

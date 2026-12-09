@@ -21,11 +21,13 @@ test("una familia utiliza las tres plazas y acompaña avances independientes en 
   await page.getByRole("button", { name: "Crear espacio" }).click();
   await grantPilot(page, 3);
   const panel = page.url();
+  await page.goto(panel + "&seccion=plan");
   const payment = page.getByRole("region", { name: "Muestra de pago" });
   await expect(
     payment.getByLabel("Plan de muestra").locator("option"),
   ).toHaveText(["Familia mensual", "Familia anual"]);
   await expect(payment).toContainText("3 plazas");
+  await page.goto(panel);
   await page.getByRole("link", { name: "Abrir el aula de lectura" }).click();
   await expect(
     page.getByRole("heading", { name: "Lecturas en familia" }),

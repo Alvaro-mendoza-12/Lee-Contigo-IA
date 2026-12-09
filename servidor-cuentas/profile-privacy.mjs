@@ -16,6 +16,10 @@ export function initializeProfilePrivacy(db) {
 
 export function exportProfile(db, profile, workspaceId) {
   const profileId = profile.id;
+  // The export names the reader's sign-in user. The password hash stays private.
+  const credential = db
+    .prepare("SELECT username FROM reader_credentials WHERE profile_id=?")
+    .get(profileId);
   return {
     version: profile.parentConsent ? 3 : 2,
     readingPreferences:
@@ -34,6 +38,7 @@ export function exportProfile(db, profile, workspaceId) {
       level: profile.level,
       archived: Boolean(profile.archived),
       syntheticDeclaredAt: profile.syntheticDeclaredAt,
+      ...(credential && { username: credential.username }),
       ...(profile.parentConsent && { parentConsent: profile.parentConsent }),
     },
     activities: db

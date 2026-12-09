@@ -24,7 +24,7 @@ def compare(previous, current, migration):
             raise ValueError("tablas_incompatibles")
         old_version = db.execute("PRAGMA main.user_version").fetchone()[0]
         new_version = db.execute("PRAGMA candidate.user_version").fetchone()[0]
-        if not (1 <= old_version <= new_version <= 19) or (not migration and old_version != new_version):
+        if not (1 <= old_version <= new_version <= 20) or (not migration and old_version != new_version):
             raise ValueError("version_incompatible")
         to_v4 = migration and old_version in (2, 3) and new_version >= 4
         if migration and old_version < 5 <= new_version:
@@ -91,6 +91,19 @@ def compare(previous, current, migration):
                 "SELECT 1 FROM candidate.learning_materials WHERE format IS NOT NULL LIMIT 1"
             ).fetchone():
                 raise ValueError("libro_previo_inesperado")
+        if new_version >= 20:
+            expected = {
+                "account_temporary_passwords": {"subject", "issued_at"},
+                "reader_credentials": {"profile_id", "username", "salt", "password_hash", "set_by", "updated_at"},
+            }
+            for table, columns in expected.items():
+                if table not in after or not columns <= {
+                        column[1] for column in db.execute(f"PRAGMA candidate.table_info({table})")}:
+                    raise ValueError("cuentas_directas_ausentes")
+                # Temporary passwords and reader credentials did not exist before v20.
+                if migration and old_version < 20 and db.execute(
+                        f"SELECT 1 FROM candidate.{table} LIMIT 1").fetchone():
+                    raise ValueError("cuentas_directas_previas_inesperadas")
         for table in before:
             if not re.fullmatch("[a-z_][a-z0-9_]*", table):
                 raise ValueError("tabla_inesperada")

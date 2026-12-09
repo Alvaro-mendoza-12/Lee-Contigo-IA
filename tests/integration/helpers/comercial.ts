@@ -55,3 +55,41 @@ export async function grantPilot(page: Page, seats: number) {
   await page.reload();
   return { workspaceId, reference };
 }
+
+/** The owner creates a teacher or guardian from «Equipo» with a temporary password. */
+export async function createMemberFromPanel(
+  page: Page,
+  email: string,
+  temporaryPassword: string,
+) {
+  const url = new URL(page.url());
+  url.pathname = "/panel";
+  url.searchParams.set("seccion", "equipo");
+  url.hash = "";
+  await page.goto(url.toString());
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Contraseña temporal").fill(temporaryPassword);
+  await page.getByRole("button", { name: /^Crear (docente|acompañante)$/ }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Cuenta creada" }),
+  ).toBeVisible();
+}
+
+/** First sign-in of a created account: it must choose its own password. */
+export async function firstSignIn(
+  page: Page,
+  email: string,
+  temporaryPassword: string,
+  password = "frase de prueba solo local",
+) {
+  await page.addInitScript(() => localStorage.setItem("tutorial-visto", "true"));
+  await page.goto("/cuenta");
+  await page.getByLabel("Correo de la persona adulta").fill(email);
+  await page.getByLabel("Contraseña", { exact: true }).fill(temporaryPassword);
+  await page.getByRole("button", { name: "Iniciar sesión", exact: true }).click();
+  await expect(page).toHaveURL(/\/cuenta\/nueva-clave$/);
+  await page.getByLabel("Nueva contraseña", { exact: true }).fill(password);
+  await page.getByLabel("Repite la nueva contraseña").fill(password);
+  await confirmAdultRegistration(page);
+  await page.getByRole("button", { name: "Guardar contraseña y continuar" }).click();
+}

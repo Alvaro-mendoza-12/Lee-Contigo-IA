@@ -93,6 +93,11 @@ test("la familia asigna un fragmento de cuaderno, el lector practica con pista y
   const input = page.getByLabel("Código de estudiante");
   const start = page.getByRole("button", { name: "Abrir mis lecturas" });
   await expect(input).toHaveAccessibleDescription(/cuatro grupos completos/);
+  // Username and password come first. The code remains below as a second option.
+  await expect(
+    page.getByRole("button", { name: "Entrar a mis lecturas" }),
+  ).toBeInViewport();
+  await start.scrollIntoViewIfNeeded();
   await expect(start).toBeInViewport();
   const error = page.getByRole("main").getByRole("alert");
   await input.fill("ab-12");

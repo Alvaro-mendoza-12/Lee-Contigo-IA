@@ -1,5 +1,6 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { createHash } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import {
   adultAuthConfig,
   callIdentity,
@@ -17,6 +18,34 @@ export function studentCookie(config: AuthConfig) {
     sameSite: "lax" as const,
   };
 }
+// A one-way key for the network that sends the attempt. The address itself never
+// leaves this server and the service only counts unsuccessful attempts per key.
+async function clientKey() {
+  const list = await headers();
+  const address = (
+    list.get("x-forwarded-for")?.split(",")[0] ??
+    list.get("x-real-ip") ??
+    ""
+  ).trim();
+  return address
+    ? createHash("sha256")
+        .update("leecontigo/lector/" + address)
+        .digest("base64url")
+    : undefined;
+}
+
+export async function readerLogin(
+  config: AuthConfig,
+  username: string,
+  password: string,
+) {
+  const client = await clientKey();
+  return callIdentity(config, "learning", {
+    operation: "reader-login",
+    input: { username, password, ...(client && { client }) },
+  });
+}
+
 export async function learnerRequest(
   operation: string,
   input: Record<string, unknown> = {},

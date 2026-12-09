@@ -10,6 +10,7 @@ import {
 } from "./classroom-book.mjs";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { IdentityError } from "./store.mjs";
+import { initializeReaderCredentials } from "./direct-accounts.mjs";
 import {
   initializeWeeklyReading,
   readingWeek,
@@ -119,6 +120,7 @@ export function initializeLearning(db) {
   initializeReadingFollowUps(db);
   initializeFollowUpObservations(db);
   initializeFollowUpLocations(db);
+  initializeReaderCredentials(db);
 }
 
 function fail(status, key) {
@@ -249,17 +251,66 @@ export function createLearning(
     until_ms=CASE WHEN until_ms<=? THEN excluded.until_ms ELSE until_ms END
     RETURNING attempts,until_ms
   `);
-  const studentByCredential = (scope) => db.prepare(`
+  const studentProfile = (condition) => db.prepare(`
     SELECT p.id,p.workspace_id,p.alias,p.level,p.synthetic_declared_at,
     c.parent,c.version,c.accepted_at,c.revoked_at,
     sc.parent AS schoolParent,sc.agreement_ref AS agreement,sc.version AS schoolVersion,sc.revoked_at AS schoolRevokedAt,
     EXISTS(SELECT 1 FROM workspace_members m WHERE m.workspace_id=p.workspace_id AND m.subject=c.parent AND m.role='owner') AS parentOwnsSpace
     FROM learning_profiles p LEFT JOIN parent_consents c ON c.profile_id=p.id
     LEFT JOIN school_consents sc ON sc.profile_id=p.id
-    WHERE p.${scope}_hash=? AND p.${scope}_until>? AND p.archived=0
+    WHERE ${condition} AND p.archived=0
   `);
-  const profileByCode = studentByCredential("entry");
-  const profileBySession = studentByCredential("session");
+  const profileByCode = studentProfile("p.entry_hash=? AND p.entry_until>?");
+  const profileBySession = studentProfile("p.session_hash=? AND p.session_until>?");
+  const profileById = studentProfile("p.id=?");
+  const credentialByUsername = db.prepare(
+    "SELECT profile_id,password_hash FROM reader_credentials WHERE username=?",
+  );
+  const saveCredential = db.prepare(
+    `INSERT INTO reader_credentials(profile_id,username,salt,password_hash,set_by,updated_at) VALUES(?,?,?,?,?,?)
+    ON CONFLICT(profile_id) DO UPDATE SET username=excluded.username,salt=excluded.salt,
+    password_hash=excluded.password_hash,set_by=excluded.set_by,updated_at=excluded.updated_at`,
+  );
+  function storeCredential(profileId, credential, subject) {
+    const taken = credentialByUsername.get(credential.username);
+    if (taken && taken.profile_id !== profileId) fail(409, "username_taken");
+    saveCredential.run(
+      profileId,
+      credential.username,
+      credential.salt,
+      credential.hash,
+      subject,
+      now(),
+    );
+  }
+  function studentConsentMissing(profile) {
+    return (
+      profile.synthetic_declared_at === null &&
+      !(profile.schoolParent
+        ? schoolConsent?.canProcess(
+            {
+              parent: profile.schoolParent,
+              agreement_ref: profile.agreement,
+              version: profile.schoolVersion,
+              revoked_at: profile.schoolRevokedAt,
+            },
+            profile.workspace_id,
+          )
+        : profile.parentOwnsSpace &&
+          parentConsent.canProcess(profile, profile.parent))
+    );
+  }
+  function openStudentSession(profile, term) {
+    const studentToken = randomBytes(32).toString("base64url");
+    db.prepare(
+      "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=?,session_until=? WHERE id=?",
+    ).run(
+      hash(studentToken),
+      Math.min(now() + 30 * 60_000, term.endsAt ?? Infinity),
+      profile.id,
+    );
+    return { studentToken };
+  }
   const assignedWorkshops = prepareWorkshopAssignments(db);
   const upcomingReadings = prepareScheduledReadings(db);
   const taskForStudent = db.prepare(`
@@ -273,8 +324,11 @@ export function createLearning(
   const saveAnswer = db.prepare("INSERT INTO reading_task_answers(task_id,revision,choice) VALUES(?,?,?)");
   const saveAttempt = db.prepare("UPDATE learning_tasks SET attempts=attempts+1,understood=?,completed_at=? WHERE id=?");
 
-  function adult(subject, operation, input = {}) {
+  // `credential` holds a reader password the caller already derived ({ username, salt, hash }).
+  function adult(subject, operation, input = {}, credential = null) {
     if (!input || typeof input !== "object" || Array.isArray(input))
+      fail(400, "invalid_input");
+    if (credential && operation !== "profile" && operation !== "reader-credentials")
       fail(400, "invalid_input");
     if (operation === "school-consent-list") return schoolConsent.list(subject);
     if (operation === "preview-school-consent") {
@@ -334,7 +388,8 @@ export function createLearning(
         sc.profile_id IS NOT NULL AS schoolReader,sc.parent AS schoolParent,sc.agreement_ref AS agreement,
         sc.version AS schoolVersion,sc.accepted_at AS schoolAcceptedAt,sc.revoked_at AS schoolRevokedAt,
         COUNT(t.id) AS assigned, COUNT(t.completed_at) AS finished, COALESCE(SUM(t.understood),0) AS understood,
-        COUNT(CASE WHEN m.format='book' THEN t.completed_at END) AS booksFinished
+        COUNT(CASE WHEN m.format='book' THEN t.completed_at END) AS booksFinished,
+        (SELECT rc.username FROM reader_credentials rc WHERE rc.profile_id=p.id) AS username
         FROM learning_profiles p LEFT JOIN learning_groups g ON g.id=p.group_id AND g.workspace_id=p.workspace_id
         LEFT JOIN learning_tasks t ON t.profile_id=p.id
         LEFT JOIN learning_materials m ON m.id=t.material_id
@@ -366,8 +421,11 @@ export function createLearning(
             schoolAcceptedAt,
             schoolRevokedAt,
             booksFinished,
-            ...profile
+            username,
+            ...fields
           }) => {
+            // The reader's sign-in name is shown to the adults who manage the profile. Never the password.
+            const profile = username === null ? fields : { ...fields, username };
             if (schoolReader) {
               const processingAllowed = Boolean(
                 schoolConsent?.canProcess(
@@ -962,7 +1020,8 @@ export function createLearning(
         const id = creationId(input.creationId, ws, subject, operation);
         const prior = db
           .prepare(
-            `SELECT p.guardian,p.group_id,p.alias,p.level,c.profile_id IS NOT NULL AS hasConsent
+            `SELECT p.guardian,p.group_id,p.alias,p.level,c.profile_id IS NOT NULL AS hasConsent,
+            (SELECT username FROM reader_credentials WHERE profile_id=p.id) AS username
             FROM learning_profiles p LEFT JOIN parent_consents c ON c.profile_id=p.id WHERE p.workspace_id=? AND p.id=?`,
           )
           .get(ws, id);
@@ -972,10 +1031,11 @@ export function createLearning(
             prior.group_id !== groupId ||
             prior.alias !== alias ||
             prior.level !== stage ||
-            Boolean(prior.hasConsent) !== real
+            Boolean(prior.hasConsent) !== real ||
+            prior.username !== (credential?.username ?? null)
           )
             fail(409, "creation_conflict");
-          return { id };
+          return credential ? { id, username: credential.username } : { id };
         }
         commercial.requireSeat(ws);
         db.prepare(
@@ -991,7 +1051,25 @@ export function createLearning(
           real ? null : subject,
         );
         if (real) parentConsent.accept(id, ws, subject, input);
-        return { id };
+        if (!credential) return { id };
+        storeCredential(id, credential, subject);
+        return { id, username: credential.username };
+      }
+      if (operation === "reader-credentials") {
+        // Same scope as a student code: an adult who manages this active profile.
+        const profile = getProfile();
+        requireProcessing(profile);
+        if (profile.archived) fail(409, "archived");
+        if (!credential) fail(400, "invalid_input");
+        const username = credential.username ?? profile.username;
+        if (!username) fail(400, "username_required");
+        storeCredential(profile.id, { ...credential, username }, subject);
+        // A reset closes the reader's open session. A first password leaves it alone.
+        if (profile.username)
+          db.prepare(
+            "UPDATE learning_profiles SET session_hash=NULL,session_until=NULL WHERE id=?",
+          ).run(profile.id);
+        return { ok: true, username };
       }
       if (
         operation === "level" ||
@@ -1152,21 +1230,7 @@ export function createLearning(
     const result = atomic(db, () => {
       const profile = (entering ? profileByCode : profileBySession).get(hash(credential), now());
       if (!profile) return deniedStudentAccess(entering, 401, "invalid_credentials");
-      if (
-        profile.synthetic_declared_at === null &&
-        !(profile.schoolParent
-          ? schoolConsent?.canProcess(
-              {
-                parent: profile.schoolParent,
-                agreement_ref: profile.agreement,
-                version: profile.schoolVersion,
-                revoked_at: profile.schoolRevokedAt,
-              },
-              profile.workspace_id,
-            )
-          : profile.parentOwnsSpace &&
-            parentConsent.canProcess(profile, profile.parent))
-      )
+      if (studentConsentMissing(profile))
         return deniedStudentAccess(entering, 401, "invalid_credentials");
       if (operation === "student-logout") {
         db.prepare(
@@ -1178,17 +1242,7 @@ export function createLearning(
       if (!term.active) return deniedStudentAccess(entering, 403, "license_inactive");
       if (operation === "student-session")
         return { scope: hash("leecontigo/library/" + profile.id) };
-      if (entering) {
-        const studentToken = randomBytes(32).toString("base64url");
-        db.prepare(
-          "UPDATE learning_profiles SET entry_hash=NULL,entry_until=NULL,session_hash=?,session_until=? WHERE id=?",
-        ).run(
-          hash(studentToken),
-          Math.min(now() + 30 * 60_000, term.endsAt ?? Infinity),
-          profile.id,
-        );
-        return { studentToken };
-      }
+      if (entering) return openStudentSession(profile, term);
       if (operation === "workshop-open" || operation === "workshop-complete") {
         const assignment = workshopAssignment(
           db,
@@ -1348,7 +1402,22 @@ export function createLearning(
     }
     return result;
   }
-  return { adult, student };
+
+  // The caller derives the password outside the transaction. `matches` compares it
+  // with the stored hash read here, so a concurrent reset cannot be bypassed.
+  function readerEnter(username, matches) {
+    return atomic(db, () => {
+      const row = credentialByUsername.get(username);
+      const profile = row && matches(row.password_hash) && profileById.get(row.profile_id);
+      // Unknown users, wrong passwords and closed profiles share one answer.
+      if (!profile || studentConsentMissing(profile))
+        fail(401, "invalid_credentials");
+      const term = commercial.licenseTerm(profile.workspace_id);
+      if (!term.active) fail(403, "license_inactive");
+      return openStudentSession(profile, term);
+    });
+  }
+  return { adult, student, readerEnter };
 }
 
 function childGuide(key) {

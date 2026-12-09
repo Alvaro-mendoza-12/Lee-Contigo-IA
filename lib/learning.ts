@@ -45,6 +45,8 @@ export type LearningProfile = {
   finished: number;
   understood: number;
   booksFinished?: number;
+  /** Sign-in name chosen by the adult. The password never leaves the account service. */
+  username?: string;
 };
 export function allowsReaderProcessing(profile: LearningProfile) {
   return profile.processingAllowed ?? profile.syntheticDeclaredAt != null;

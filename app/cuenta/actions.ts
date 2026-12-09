@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import {
   adultAuthConfig,
   callIdentity,
+  passwordChangePath,
+  requiresPasswordChange,
   sessionFromResponse,
   sessionSeconds,
   validSessionToken,
@@ -205,6 +207,8 @@ export async function submitAdultAccount(_previous: string, data: FormData) {
   )
     return unavailable;
   await startAdultSession(config, session.sessionToken);
+  // A temporary password opens only the screen where the person replaces it.
+  if (requiresPasswordChange(session)) redirect(passwordChangePath);
   if (destination === "consentimiento-escolar")
     redirect("/cuenta/consentimiento-escolar");
   if (direct && session.verificationStarted === true)
@@ -252,4 +256,57 @@ export async function logoutAdult() {
       redirect("/cuenta?aviso=cierre-local");
   }
   redirect("/cuenta");
+}
+
+export async function completePasswordChange(
+  _previous: string,
+  data: FormData,
+): Promise<string> {
+  const config = adultAuthConfig();
+  if (!config) return unavailable;
+  if ((await headers()).get("origin") !== config.appOrigin)
+    return primaryAddress;
+  const password = data.get("password");
+  const repeated = data.get("passwordRepeat");
+  if (
+    typeof password !== "string" ||
+    typeof repeated !== "string" ||
+    [...password].length < 8 ||
+    [...password].length > 128
+  )
+    return "Usa una contraseña nueva de 8 a 128 caracteres.";
+  if (password !== repeated) return "Las dos contraseñas no coinciden.";
+  if (data.get("adult") !== "yes")
+    return "Confirma que eres mayor de edad para continuar.";
+  const [privacyVersion, ...extraPrivacy] = data.getAll("privacyVersion");
+  const [termsVersion, ...extraTerms] = data.getAll("termsVersion");
+  if (privacyVersion === undefined || termsVersion === undefined)
+    return "Confirma que leíste el aviso de privacidad y que aceptas las condiciones de la beta.";
+  if (
+    extraPrivacy.length ||
+    extraTerms.length ||
+    privacyVersion !== registrationPolicies.privacyVersion ||
+    termsVersion !== registrationPolicies.termsVersion
+  )
+    return policiesUpdated;
+  const response = await workspaceRequest("change-temporary-password", {
+    password,
+    adult: true,
+    privacyVersion,
+    termsVersion,
+  });
+  if (response.status === 401) redirect("/cuenta");
+  if (!response.ok) {
+    const error = (await response.json().catch(() => null))?.error;
+    if (error === "password_change_not_required") redirect("/acceso");
+    if (response.status === 428) return policiesUpdated;
+    if (error === "password_reused")
+      return "Elige una contraseña distinta de la temporal que recibiste.";
+    if (response.status === 429)
+      return "Hubo demasiados intentos. Espera unos minutos antes de continuar.";
+    if (response.status === 400)
+      return "Revisa la nueva contraseña y las casillas de confirmación.";
+    return unavailable;
+  }
+  redirect("/acceso");
 }
