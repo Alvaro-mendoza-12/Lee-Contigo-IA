@@ -1,13 +1,13 @@
 .camp {
-  padding: clamp(1rem, 3vw, 1.8rem);
-  border: 1px solid #bad7c4;
-  border-radius: 1.5rem;
-  background: #f6fbf6;
-  color: #243f31;
+  padding: clamp(0.87rem, 3vw, 1.7rem);
+  border: 1px solid var(--reader-border);
+  border-radius: 1.35rem;
+  background: var(--reader-surface);
+  color: var(--reader-ink);
   margin: 1rem 0;
 }
 .intro,
-.next,
+.done,
 .tabs,
 .pager,
 .choose div,
@@ -22,29 +22,50 @@
 .camp p {
   margin: 0.2rem 0 0.5rem;
 }
+.intro {
+  flex-wrap: nowrap;
+  margin-bottom: 0.85rem;
+}
+.intro h2 {
+  margin: 0;
+  font-size: clamp(1.24rem, 4vw, 1.75rem);
+  line-height: 1.15;
+}
+.intro p {
+  margin: 0.16rem 0 0;
+  color: var(--reader-muted);
+  font-size: 0.9rem;
+}
 .avatar,
-.stop {
+.stop,
+.nextIcon {
   display: grid;
   place-items: center;
-  background: #d4ebd7;
-  color: #285a38;
-  border: 2px solid #78a986;
-  border-radius: 38% 55% 42% 45%;
+  flex: none;
+  background: var(--reader-tint);
+  color: var(--reader-strong);
+  border-radius: 0.72rem;
 }
 .avatar {
-  width: 3.6rem;
-  height: 3.6rem;
+  width: 2.5rem;
+  height: 2.5rem;
 }
 .avatar svg {
-  width: 2rem;
-  height: 2rem;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+.nextIcon {
+  width: 2.5rem;
+  height: 2.5rem;
+  background: var(--reader-surface);
 }
 .choose summary {
   width: fit-content;
   cursor: pointer;
   padding: 0.55rem 0;
   min-height: 44px;
-  font-weight: 750;
+  color: var(--reader-strong);
+  font-weight: 800;
 }
 .words {
   margin: 0.65rem 0 1rem;
@@ -70,9 +91,9 @@
 .choose button,
 .tabs button,
 .pager button {
-  background: #fff;
-  border: 1px solid #9ab4a4;
-  border-radius: 0.8rem;
+  background: var(--reader-surface);
+  border: 1px solid var(--reader-control);
+  border-radius: 0.55rem;
   min-height: 44px;
   padding: 0.4rem 0.7rem;
   font: inherit;
@@ -85,7 +106,8 @@
 }
 .choose button[aria-pressed="true"],
 .tabs button[aria-pressed="true"] {
-  background: #28593c;
+  background: var(--reader-accent);
+  border-color: var(--reader-accent);
   color: #fff;
 }
 .pager button:disabled {
@@ -93,34 +115,76 @@
 }
 .choose svg,
 .stop svg,
-.next svg,
+.nextIcon svg,
+.nextAction svg,
+.done svg,
 .explore svg {
   width: 1.2rem;
   height: 1.2rem;
 }
 .progress {
-  margin: 0.6rem 0;
+  margin: 0.85rem 0 0.55rem;
 }
 .progress progress {
-  width: min(100%, 19rem);
+  display: block;
+  width: min(100%, 20rem);
   height: 0.65rem;
-  accent-color: #36794b;
+  margin-bottom: 0.32rem;
+  accent-color: var(--reader-accent);
+}
+.progress p {
+  color: var(--reader-muted);
+  font-size: 0.88rem;
 }
 .next {
-  padding: 0.8rem 1rem;
-  border: 1px solid #e3c786;
-  border-radius: 1rem;
-  background: #fff2d8;
-  color: #4c3923;
-  margin: 0.8rem 0;
-}
-.next div {
   display: grid;
-  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.72rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 0.9rem;
+  background: var(--reader-tint);
 }
-.next a,
+.nextLabel {
+  display: block;
+  color: var(--reader-strong);
+  font-size: 0.83rem;
+  font-weight: 800;
+}
+.next strong {
+  display: block;
+  font-size: clamp(1.05rem, 3vw, 1.32rem);
+  line-height: 1.2;
+}
+.nextAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36rem;
+  min-height: 44px;
+  padding: 0.45rem 0.78rem;
+  border-radius: 0.57rem;
+  background: var(--reader-accent);
+  color: #fff;
+  font-weight: 850;
+}
+.nextAction:hover {
+  background: var(--reader-strong);
+}
+.done {
+  padding: 0.72rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 0.9rem;
+  background: var(--reader-cream);
+}
+.camp .activityTitle {
+  margin-top: 0.55rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--reader-border);
+  font-size: 1.17rem;
+}
 .explore {
-  color: #254d34;
+  color: var(--reader-strong);
   font-weight: 800;
   min-height: 44px;
   display: inline-flex;
@@ -136,25 +200,22 @@
   gap: 0.5rem 1rem;
 }
 .trail li {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 0.65rem;
   min-width: 0;
-  border-bottom: 1px dashed #a5bea4;
+  border-bottom: 1px solid var(--reader-border);
   padding: 0.35rem 0;
 }
 .stop {
-  flex: none;
   width: 2.45rem;
   height: 2.45rem;
-  background: #fff;
 }
 .stop[data-done="true"] {
-  background: #d9f0b1;
+  background: var(--reader-cream);
 }
 .trail a {
-  color: #2c4735;
+  color: var(--reader-ink);
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -162,6 +223,7 @@
 }
 .trail small {
   display: block;
+  color: var(--reader-muted);
 }
 .pager {
   justify-content: center;
@@ -179,5 +241,18 @@
   }
   .tabs button {
     padding: 0.3rem 0.55rem;
+  }
+}
+@media (max-width: 400px) {
+  .next {
+    gap: 0.45rem;
+    padding: 0.58rem;
+  }
+  .nextIcon {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+  .nextAction {
+    padding-inline: 0.58rem;
   }
 }

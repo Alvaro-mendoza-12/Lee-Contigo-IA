@@ -80,6 +80,16 @@ export function PrimaryNavigation() {
       <ProfileLink current={inProfile} workspace={inPanel || inProfile} />
     </Suspense>
   );
+  if (within("/aprender") && !student)
+    return (
+      <nav
+        aria-label="Navegación principal"
+        className={styles.readerEntryNav}
+        data-student-area=""
+      >
+        <Link href="/acceso">Acceso de adultos</Link>
+      </nav>
+    );
   if (management)
     return (
       <>

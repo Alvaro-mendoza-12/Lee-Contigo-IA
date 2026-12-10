@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  BookOpen,
   Check,
-  Compass,
   Flag,
   Leaf,
   Mountain,
@@ -30,7 +30,6 @@ const labels: Record<Collection, string> = {
   libros: "Libros de mi aula",
 };
 export function ReaderTrail({
-  alias,
   tasks,
   current,
   level,
@@ -38,7 +37,6 @@ export function ReaderTrail({
   goal,
   showCompleted,
 }: {
-  alias: string;
   tasks: ChildTask[];
   current?: string;
   level: Stage;
@@ -108,11 +106,54 @@ export function ReaderTrail({
         </span>
         <div>
           <h2 id="mi-camino">Mi camino de lectura</h2>
-          <p>
-            {alias} · Avatar {avatars[avatar].name}
-          </p>
+          <p>Avatar {avatars[avatar].name}</p>
         </div>
       </div>
+      {tasks.length > 0 && (
+        <>
+          {next ? (
+            <div className={styles.next}>
+              <span className={styles.nextIcon} aria-hidden="true">
+                <BookOpen />
+              </span>
+              <div>
+                <span className={styles.nextLabel}>
+                  {next.attempts ? "Retoma tu lectura" : "Tu próxima lectura"}
+                </span>
+                <strong>{next.title}</strong>
+              </div>
+              <Link
+                className={styles.nextAction}
+                href={
+                  "/aprender?actividad=" +
+                  encodeURIComponent(next.id) +
+                  "#titulo-actividad"
+                }
+                aria-label={"Leer mi próxima lectura, " + next.title}
+              >
+                Leer <ArrowRight aria-hidden="true" />
+              </Link>
+            </div>
+          ) : (
+            <p className={styles.done}>
+              <Flag aria-hidden="true" /> Terminaste tus lecturas. Puedes volver
+              a una y contar qué descubriste.
+            </p>
+          )}
+          <div className={styles.progress}>
+            <progress
+              aria-label="Lecturas terminadas"
+              value={finished.length}
+              max={tasks.length}
+            />
+            <p>
+              {finished.length} de {tasks.length}{" "}
+              {tasks.length === 1 ? "lectura terminada" : "lecturas terminadas"}
+              .
+            </p>
+          </div>
+        </>
+      )}
       <details className={styles.choose}>
         <summary>Elegir mi avatar</summary>
         <div role="group" aria-label="Avatares de lectura">
@@ -134,44 +175,6 @@ export function ReaderTrail({
       </details>
       {tasks.length ? (
         <>
-          <div className={styles.progress}>
-            <progress
-              aria-label="Lecturas terminadas"
-              value={finished.length}
-              max={tasks.length}
-            />
-            <p>
-              {finished.length} de {tasks.length}{" "}
-              {tasks.length === 1 ? "lectura terminada" : "lecturas terminadas"}
-              .
-            </p>
-          </div>
-          {next ? (
-            <div className={styles.next}>
-              <Compass aria-hidden="true" />
-              <div>
-                <strong>
-                  {next.attempts ? "Retoma tu lectura" : "Tu próxima lectura"}
-                </strong>
-                <span>{next.title}</span>
-              </div>
-              <Link
-                href={
-                  "/aprender?actividad=" +
-                  encodeURIComponent(next.id) +
-                  "#titulo-actividad"
-                }
-                aria-label={"Leer mi próxima lectura, " + next.title}
-              >
-                Leer <ArrowRight aria-hidden="true" />
-              </Link>
-            </div>
-          ) : (
-            <p className={styles.next}>
-              <Flag aria-hidden="true" /> Terminaste tus lecturas. Puedes volver
-              a una y contar qué descubriste.
-            </p>
-          )}
           {goal && (
             <GoalJourney target={goal.target} finished={goal.finished} />
           )}
@@ -206,7 +209,11 @@ export function ReaderTrail({
               crear.
             </p>
           )}
-          <h3 id="mis-actividades" tabIndex={-1}>
+          <h3
+            id="mis-actividades"
+            className={styles.activityTitle}
+            tabIndex={-1}
+          >
             Mis actividades
           </h3>
           <div

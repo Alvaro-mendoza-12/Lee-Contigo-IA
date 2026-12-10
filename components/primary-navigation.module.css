@@ -20,6 +20,41 @@
   background: var(--sage);
 }
 
+:global(.header-inner):has(> .readerEntryNav) {
+  gap: 0.5rem;
+}
+
+:global(.header-inner):has(> .readerEntryNav)
+  :global(.brand > span:last-child) {
+  display: inline;
+}
+
+:global(.site-header .header-inner) > .readerEntryNav {
+  width: auto;
+}
+
+:global(.site-header .header-inner) > .readerEntryNav a {
+  min-height: 44px;
+  width: auto;
+  flex-direction: row;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--reader-border);
+  border-radius: 0.6rem;
+  background: var(--reader-surface);
+  color: var(--reader-strong);
+  font-size: 0.875rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+:global(.site-header .header-inner) > .readerEntryNav a:hover {
+  background: var(--reader-tint);
+}
+
+:global(body:has([data-reading-kind="student"])) .readerEntryNav {
+  visibility: hidden;
+}
+
 :global(.header-inner) > nav.adminNav {
   justify-content: flex-end;
 }

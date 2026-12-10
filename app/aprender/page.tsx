@@ -48,7 +48,7 @@ export default async function LearningRoom({
 
   if (!work && !unavailable && !missingActivity) {
     return (
-      <div className={styles.shell}>
+      <div className={styles.shell} data-student-area="">
         <section
           className={readerStyles.entry}
           aria-labelledby="student-entry-title"
@@ -88,6 +88,7 @@ export default async function LearningRoom({
   return (
     <div
       className={styles.shell}
+      data-student-area=""
       data-reading-kind={work ? "student" : undefined}
     >
       <header className={readerStyles.hero}>
@@ -183,7 +184,6 @@ export default async function LearningRoom({
             )}
             <ReaderTrail
               key={showCompleted ? "terminadas" : "todas"}
-              alias={work.alias}
               scope={work.scope}
               tasks={work.tasks}
               level={work.level}

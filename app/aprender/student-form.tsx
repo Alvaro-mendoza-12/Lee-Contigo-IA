@@ -224,7 +224,11 @@ export function StudentLogoutForm() {
   return (
     <form action={submit} className={styles.form}>
       <input type="hidden" name="action" value="logout" />
-      <button type="submit" className="button" disabled={pending}>
+      <button
+        type="submit"
+        className="button button-outline"
+        disabled={pending}
+      >
         {pending ? "Un momento…" : "Salir de mi espacio"}
       </button>
       {error && <p role="alert">{error}</p>}

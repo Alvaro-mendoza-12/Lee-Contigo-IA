@@ -64,6 +64,7 @@ test("el plan familiar amplía historial y resumen imprimible, y el lector sigue
   const student = await browser.newContext();
   try {
     const reader = await student.newPage();
+    await reader.setViewportSize({ width: 320, height: 740 });
     await reader.addInitScript(() =>
       localStorage.setItem("tutorial-visto", "true"),
     );
@@ -72,6 +73,10 @@ test("el plan familiar amplía historial y resumen imprimible, y el lector sigue
     await expect(goal).toContainText("Completaste 0 de 2 actividades acordadas.");
     await expect(goal.getByTestId("goal-luma")).toHaveCount(1);
     await expect(goal.locator("[data-lit]")).toHaveCount(0);
+    const next = reader.getByRole("link", { name: /Leer mi próxima lectura/ });
+    await expect(next).toBeInViewport();
+    await next.click();
+    await expect(reader).toHaveURL(/actividad=.*#titulo-actividad$/);
     await answer(reader, samples.inicial.choices[samples.inicial.correct]);
     await expect(
       reader.getByText("¡Lo descubriste!", { exact: true }),

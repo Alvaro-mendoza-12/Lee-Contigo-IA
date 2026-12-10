@@ -17,6 +17,7 @@ import "./section-backgrounds.css";
 import "./story-shelves.css";
 import "./inicio.css";
 import "./lector.css";
+import "./reader-theme.css";
 const nunito = Nunito_Sans({
   subsets: ["latin"],
   variable: "--font-nunito",

@@ -4,10 +4,16 @@ import { openAccount, grantPilot } from "./helpers/comercial";
 import { addReader, getEntry, assignSample, answer } from "./helpers/aula";
 import { samples, stages } from "../../lib/learning";
 
-async function enter(page: Page, code: string) {
+async function enter(page: Page, code: string, alias: string) {
   await page.goto("/aprender");
   await page.getByLabel("Código de estudiante").fill(code);
   await page.getByRole("button", { name: "Abrir mis lecturas" }).click();
+  await expect(
+    page.getByRole("heading", {
+      name: `Las lecturas de ${alias}`,
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Mi camino de lectura" }),
   ).toBeVisible();
@@ -40,11 +46,12 @@ test("cada lector conserva su avatar, borrador, página del cuento y camino de a
     localStorage.setItem("tutorial-visto", "true"),
   );
   let generated = 0;
+  const trail = child.getByRole("region", { name: "Mi camino de lectura" });
   child.on("request", (req) => {
     if (new URL(req.url()).pathname === "/api/crear") generated++;
   });
   try {
-    await enter(child, a);
+    await enter(child, a, "Nube");
     await child
       .getByRole("link", { name: "Taller de lectura y escritura" })
       .click();
@@ -57,7 +64,9 @@ test("cada lector conserva su avatar, borrador, página del cuento y camino de a
     await child.goto("/aprender");
     await child.getByText("Elegir mi avatar", { exact: true }).click();
     await child.getByRole("button", { name: "Concha", exact: true }).click();
-    await expect(child.getByText("Nube · Avatar Concha")).toBeVisible();
+    await expect(
+      trail.getByText("Avatar Concha", { exact: true }),
+    ).toBeVisible();
     await child
       .getByRole("button", { name: "Terminadas", exact: true })
       .click();
@@ -196,10 +205,17 @@ test("cada lector conserva su avatar, borrador, página del cuento y camino de a
       child.getByText(/Tu libro anterior cumplió sus 7 días/),
     ).toBeVisible();
     await child.goto("/aprender");
-    await expect(child.getByText("Nube · Avatar Concha")).toBeVisible();
+    await expect(
+      child.getByRole("heading", { name: "Las lecturas de Nube", exact: true }),
+    ).toBeVisible();
+    await expect(
+      trail.getByText("Avatar Concha", { exact: true }),
+    ).toBeVisible();
     await child.getByRole("button", { name: "Salir de mi espacio" }).click();
-    await enter(child, b);
-    await expect(child.getByText("Pino · Avatar Brote")).toBeVisible();
+    await enter(child, b, "Pino");
+    await expect(
+      trail.getByText("Avatar Brote", { exact: true }),
+    ).toBeVisible();
     await child.goto("/crear");
     await expect(
       child.getByRole("heading", { name: "Construye tu libro" }),

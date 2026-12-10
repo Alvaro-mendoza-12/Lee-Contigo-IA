@@ -14,7 +14,7 @@
   min-width: 44px;
   min-height: 44px;
   padding: 0.25rem 0.55rem;
-  border: 1px solid #97ad9e;
+  border: 1px solid var(--reader-control);
   border-radius: 0.7rem;
   background: var(--white);
   color: var(--forest-dark);
