@@ -86,6 +86,11 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
     await expect(
       general.getByRole("heading", { name: "Operaciones de LeeContigo" }),
     ).toBeVisible();
+    const navigation = general.getByRole("navigation", { name: "Menú del panel" });
+    const servicesLink = navigation.getByRole("link", { name: "Servicios", exact: true });
+    await servicesLink.click();
+    await expect(general).toHaveURL(/#servicios$/);
+    await expect(servicesLink).toHaveAttribute("aria-current", "location");
     await expect(general.getByText("Sin lectura disponible")).toBeVisible();
     await expect(
       general.getByText("Correo automático desactivado"),
@@ -206,7 +211,21 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
         ),
       );
       expect((await page.request.get("/operacion/informe")).status()).toBe(403);
+      const workspaceMenu = page.getByRole("navigation", { name: "Menú del panel" });
+      const teamLink = workspaceMenu.getByRole("link", { name: "Equipo docente", exact: true });
+      if (role === "centro") {
+        await expect(teamLink).toBeVisible();
+        const switcher = page.getByLabel("Cambiar espacio");
+        await switcher.selectOption(family);
+        await expect(page).toHaveURL(new RegExp(`/panel\\?espacio=${family}$`));
+        await expect(switcher).toHaveValue(family);
+        await expect(workspaceMenu.getByRole("link", { name: "Personas que acompañan", exact: true })).toHaveCount(0);
+        await switcher.selectOption(school);
+        await expect(teamLink).toBeVisible();
+      }
       if (role === "docente") {
+        await expect(teamLink).toHaveCount(0);
+        await expect(workspaceMenu.getByRole("link", { name: "Lectores y grupos" })).toBeVisible();
         const ownGroup = await page.request.get(
           `/aula/informe?espacio=${school}&grupo=${teacherGroup}`,
         );

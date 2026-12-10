@@ -5,6 +5,11 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
+.classroom {
+  width: min(100%, 64rem);
+  margin-inline: 0;
+  padding-top: 0;
+}
 .header {
   padding: clamp(1.25rem, 4vw, 2.3rem);
   border-radius: 1.3rem;

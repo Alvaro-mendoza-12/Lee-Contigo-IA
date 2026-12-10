@@ -6,8 +6,8 @@
   --ops-panel: #f0f6f2;
   display: grid;
   gap: clamp(0.875rem, 2.2vw, 1.4rem);
-  width: min(68rem, calc(100% - 2rem));
-  margin: clamp(1rem, 4vw, 3rem) auto 4rem;
+  max-width: 68rem;
+  margin: 0;
   color: var(--ops-ink);
 }
 
@@ -30,12 +30,6 @@
 
 .hero p {
   color: #dbece2;
-}
-
-.hero .scope {
-  color: #fff;
-  font-size: 0.875rem;
-  font-weight: 750;
 }
 
 .heroActions {
@@ -64,7 +58,6 @@
 }
 
 .heroLink,
-.sections a,
 .filter a {
   display: inline-flex;
   align-items: center;
@@ -77,14 +70,12 @@
   text-underline-offset: 0.2em;
 }
 
-.sections,
 .filter {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
 }
 
-.sections a,
 .filter a {
   padding: 0.375rem 0.75rem;
   border: 1px solid var(--ops-rule);
@@ -93,7 +84,6 @@
   line-height: 1.25;
 }
 
-.sections a:hover,
 .filter a:hover,
 .filter a[aria-current="true"] {
   border-color: #527d69;

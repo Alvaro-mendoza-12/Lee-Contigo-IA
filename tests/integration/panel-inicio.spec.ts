@@ -33,8 +33,29 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   await expect(start.locator('[aria-current="step"]')).toHaveText("Grupo");
   const panel = page.url();
 
-  await page.goto(panel + "&seccion=equipo");
-  await expect(page.getByRole("button", { name: "Crear docente" })).toHaveCount(0);
+  const menu = page.getByRole("button", { name: "Menú del panel" });
+  const sidebar = page.getByRole("navigation", { name: "Menú del panel" });
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await menu.click();
+  await expect(
+    sidebar.getByRole("link", { name: "Resumen", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await page.screenshot({
+    path: info.outputPath("menu-movil-390.png"),
+    style: "nextjs-portal { display: none; }",
+  });
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
+  await expect(sidebar).toBeHidden();
+  await menu.click();
+  await sidebar
+    .getByRole("link", { name: "Equipo docente", exact: true })
+    .click();
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await expect(menu).toContainText("Equipo docente");
+  await expect(page.getByRole("button", { name: "Crear docente" })).toHaveCount(
+    0,
+  );
   const team = page.locator("#equipo");
   await team.getByRole("link", { name: "Verificar mi correo" }).click();
   await expect(page).toHaveURL(/\/cuenta/);
@@ -45,7 +66,9 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   await expect(page.getByText("Tu correo ya está verificado.")).toBeVisible();
 
   await page.goto(panel + "&seccion=equipo");
-  await expect(team.getByRole("button", { name: "Crear docente" })).toBeVisible();
+  await expect(
+    team.getByRole("button", { name: "Crear docente" }),
+  ).toBeVisible();
   await page.goto(panel);
   await start.getByRole("link", { name: "Crear primer grupo" }).click();
   await expect(page).toHaveURL(/\/aula\?.*#crear-grupo$/);
@@ -100,4 +123,35 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const summary = page.getByRole("heading", {
+    name: "Administración del colegio",
+  });
+  await expect(sidebar).toBeVisible();
+  expect((await sidebar.boundingBox())!.x).toBeLessThan(
+    (await summary.boundingBox())!.x,
+  );
+  await page.mouse.move(0, 0);
+  await page.screenshot({
+    path: info.outputPath("panel-izquierdo-1440.png"),
+    style: "nextjs-portal { display: none; }",
+  });
+  const activities = sidebar.getByRole("link", {
+    name: "Actividades y materiales",
+  });
+  await activities.click();
+  await expect(activities).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("heading", { name: "Lectores y grupos" }),
+  ).toHaveCount(0);
+  const followUp = sidebar.getByRole("link", { name: "Seguimiento" });
+  await followUp.click();
+  await expect(followUp).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.getByRole("heading", { name: "Acompañar al grupo" }),
+  ).toBeVisible();
+  expect(new URL(page.url()).searchParams.get("espacio")).toBe(
+    new URL(panel).searchParams.get("espacio"),
+  );
 });

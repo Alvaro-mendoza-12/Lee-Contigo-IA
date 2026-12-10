@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { adultAuthConfig, callIdentity, passwordChangePath } from "./adult-auth";
@@ -42,3 +43,19 @@ export function workspaceRequest(
 ) {
   return adultServiceRequest("workspace", { operation, input });
 }
+
+export type AdultWorkspace = {
+  id: string;
+  name: string;
+  kind: "family" | "school";
+  personal?: boolean;
+  role: "owner" | "guardian" | "teacher";
+};
+
+export const listAdultWorkspaces = cache(async () => {
+  const response = await workspaceRequest("list");
+  const data: { workspaces: AdultWorkspace[] } | null = response.ok
+    ? await response.json()
+    : null;
+  return { ok: response.ok, status: response.status, workspaces: data?.workspaces ?? [] };
+});

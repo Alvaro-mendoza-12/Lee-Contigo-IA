@@ -48,8 +48,8 @@
 .page {
   --forest-ink: #1c4035;
   --line-soft: #d2dfd2;
-  width: min(69rem, calc(100% - 2rem));
-  margin: clamp(1rem, 4vw, 3rem) auto 4rem;
+  max-width: 69rem;
+  margin: 0;
   color: var(--forest-ink);
   line-height: 1.55;
 }

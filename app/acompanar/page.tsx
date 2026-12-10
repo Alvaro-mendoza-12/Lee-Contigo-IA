@@ -5,7 +5,7 @@ import { ArrowRight, BookOpen, Compass, UsersRound } from "lucide-react";
 import { CompanionPlanner } from "@/components/companion-planner";
 import { ReadingWorkspace } from "@/components/reading-workspace";
 import { requireAdultReadingAccess } from "@/lib/reading-access";
-import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
+import { adultServiceRequest, listAdultWorkspaces } from "@/lib/workspace-client";
 import {
   allowsReaderProcessing,
   stages,
@@ -28,7 +28,6 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 export const dynamic = "force-dynamic";
-type Space = { id: string; name: string; kind: "family" | "school" };
 type Query = {
   espacio?: string;
   perfil?: string;
@@ -45,9 +44,9 @@ export default async function Guide({
 }) {
   const { scope } = await requireAdultReadingAccess();
   const query = await searchParams;
-  const list = await workspaceRequest("list");
+  const list = await listAdultWorkspaces();
   if (list.status === 401) redirect("/cuenta");
-  const spaces: Space[] = list.ok ? (await list.json()).workspaces : [];
+  const spaces = list.workspaces;
   const space = query.espacio
     ? spaces.find((item) => item.id === query.espacio)
     : spaces.length === 1

@@ -12,7 +12,7 @@ import {
   UsersRound,
   NotebookPen,
 } from "lucide-react";
-import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
+import { adultServiceRequest, listAdultWorkspaces } from "@/lib/workspace-client";
 import {
   allowsReaderProcessing,
   readingGroupProgress,
@@ -37,7 +37,6 @@ export const metadata = {
   title: "Aula de lectura",
   robots: { index: false, follow: false },
 };
-type Space = { id: string; name: string; kind: string };
 function route(space: string, profile?: string) {
   return (
     "/aula?" +
@@ -103,9 +102,9 @@ export default async function Classroom({
   // and groups, or only activities and materials.
   const showReaders = query.vista !== "actividades";
   const showActivities = query.vista !== "lectores";
-  const list = await workspaceRequest("list");
+  const list = await listAdultWorkspaces();
   if (list.status === 401) redirect("/cuenta");
-  const spaces: Space[] = list.ok ? (await list.json()).workspaces : [];
+  const spaces = list.workspaces;
   const space = query.espacio
     ? spaces.find((s) => s.id === query.espacio)
     : spaces[0];
@@ -194,7 +193,7 @@ export default async function Classroom({
     </nav>
   );
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${styles.classroom}`}>
       <header
         className={`${styles.header} ${data ? (family ? styles.familyHeader : styles.teacherHeader) : ""}`}
       >
@@ -230,7 +229,6 @@ export default async function Classroom({
         </section>
       ) : (
         <>
-          <span hidden data-admin-role={data.role} data-admin-kind={data.kind} />
           {!family && workspaceTools}
           {showReaders && (
             <ClassroomOverview

@@ -1,14 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import {
-  Activity,
-  Building2,
-  Download,
-  Gauge,
-  History,
-  UsersRound,
-} from "lucide-react";
+import { Activity, Building2, Gauge, History, UsersRound } from "lucide-react";
 import { workspaceRequest } from "@/lib/workspace-client";
+import { OperationsShell } from "@/components/admin-shell";
 import styles from "./operacion.module.css";
 
 export const dynamic = "force-dynamic";
@@ -244,114 +238,106 @@ export default async function Operations({
       : null;
 
   return (
-    <article className={styles.page}>
-      <header className={styles.hero}>
-        <div>
-          <p className={styles.scope}>Superadministración</p>
-          <h1>Operaciones de LeeContigo</h1>
-          <p>
-            Consulta del <Time value={data.asOf} />
-          </p>
-        </div>
-        <div className={styles.heroActions}>
-          <a className={styles.action} href="/operacion/informe" download>
-            <Download size={18} aria-hidden="true" /> Descargar informe agregado
-            (JSON)
-          </a>
-          <Link href="/cuenta" className={styles.heroLink}>
-            Perfil y sesiones
-          </Link>
-        </div>
-      </header>
-      <nav aria-label="Secciones de operaciones" className={styles.sections}>
-        <Link href="#licencias">Licencias</Link>
-        <Link href="#servicios">Servicios</Link>
-        <Link href="#historial">Historial</Link>
-        <Link href="/acceso">Mis espacios</Link>
-      </nav>
-      <dl className={styles.metrics}>
-        {metrics.map(({ Icon, label, value }) => (
-          <div key={label}>
-            <Icon aria-hidden="true" />
-            <dt>{label}</dt>
-            <dd>{number.format(value)}</dd>
-          </div>
-        ))}
-      </dl>
-      <section
-        className={styles.section}
-        id="licencias"
-        aria-labelledby="ops-licencias"
-      >
-        <h2 id="ops-licencias">
-          <Gauge aria-hidden="true" /> Ocupación de licencias
-        </h2>
-        {percentage === null ? (
-          <p>
-            Todavía no hay plazas vigentes en licencias comerciales o de piloto.
-          </p>
-        ) : (
-          <>
-            <label htmlFor="uso">
-              <strong>{number.format(data.assignedSeats)}</strong> de{" "}
-              {number.format(data.licensedSeats)} plazas asignadas
-            </label>
-            <progress id="uso" max={100} value={Math.min(100, percentage)} />
+    <OperationsShell>
+      <article className={styles.page}>
+        <header className={styles.hero} id="resumen">
+          <div>
+            <h1>Operaciones de LeeContigo</h1>
             <p>
-              {number.format(percentage)} % de ocupación en licencias
-              comerciales y de piloto.
+              Consulta del <Time value={data.asOf} />
             </p>
-          </>
-        )}
-      </section>
-      <ServiceStatus
-        services={data.services}
-        incidentsOnly={revision === "incidencias"}
-      />
-      <section
-        className={styles.section}
-        id="historial"
-        aria-labelledby="ops-historial"
-      >
-        <h2 id="ops-historial">
-          <History aria-hidden="true" /> Historial contable
-        </h2>
-        <p>
-          <strong>Cobros en línea en modo demostración.</strong>
-        </p>
-        <p>
-          <strong>{number.format(data.pendingOrders)}</strong> cotizaciones
-          históricas pendientes con vigencia.
-        </p>
-        {data.reconciledGross.length ? (
-          <table>
-            <caption>Pagos históricos conciliados por moneda</caption>
-            <thead>
-              <tr>
-                <th scope="col">Moneda</th>
-                <th scope="col">Operaciones</th>
-                <th scope="col">Importe</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.reconciledGross.map((row) => (
-                <tr key={row.currency}>
-                  <th scope="row">{row.currency}</th>
-                  <td>{number.format(row.transactions)}</td>
-                  <td>
-                    {new Intl.NumberFormat("es-PE", {
-                      style: "currency",
-                      currency: row.currency,
-                    }).format(row.amountMinor / 100)}
-                  </td>
+          </div>
+          <div className={styles.heroActions}>
+            <Link href="/cuenta" className={styles.heroLink}>
+              Perfil y sesiones
+            </Link>
+          </div>
+        </header>
+        <dl className={styles.metrics}>
+          {metrics.map(({ Icon, label, value }) => (
+            <div key={label}>
+              <Icon aria-hidden="true" />
+              <dt>{label}</dt>
+              <dd>{number.format(value)}</dd>
+            </div>
+          ))}
+        </dl>
+        <section
+          className={styles.section}
+          id="licencias"
+          aria-labelledby="ops-licencias"
+        >
+          <h2 id="ops-licencias">
+            <Gauge aria-hidden="true" /> Ocupación de licencias
+          </h2>
+          {percentage === null ? (
+            <p>
+              Todavía no hay plazas vigentes en licencias comerciales o de
+              piloto.
+            </p>
+          ) : (
+            <>
+              <label htmlFor="uso">
+                <strong>{number.format(data.assignedSeats)}</strong> de{" "}
+                {number.format(data.licensedSeats)} plazas asignadas
+              </label>
+              <progress id="uso" max={100} value={Math.min(100, percentage)} />
+              <p>
+                {number.format(percentage)} % de ocupación en licencias
+                comerciales y de piloto.
+              </p>
+            </>
+          )}
+        </section>
+        <ServiceStatus
+          services={data.services}
+          incidentsOnly={revision === "incidencias"}
+        />
+        <section
+          className={styles.section}
+          id="historial"
+          aria-labelledby="ops-historial"
+        >
+          <h2 id="ops-historial">
+            <History aria-hidden="true" /> Historial contable
+          </h2>
+          <p>
+            <strong>Cobros en línea en modo demostración.</strong>
+          </p>
+          <p>
+            <strong>{number.format(data.pendingOrders)}</strong> cotizaciones
+            históricas pendientes con vigencia.
+          </p>
+          {data.reconciledGross.length ? (
+            <table>
+              <caption>Pagos históricos conciliados por moneda</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Moneda</th>
+                  <th scope="col">Operaciones</th>
+                  <th scope="col">Importe</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p>No hay pagos conciliados registrados.</p>
-        )}
-      </section>
-    </article>
+              </thead>
+              <tbody>
+                {data.reconciledGross.map((row) => (
+                  <tr key={row.currency}>
+                    <th scope="row">{row.currency}</th>
+                    <td>{number.format(row.transactions)}</td>
+                    <td>
+                      {new Intl.NumberFormat("es-PE", {
+                        style: "currency",
+                        currency: row.currency,
+                      }).format(row.amountMinor / 100)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <p>No hay pagos conciliados registrados.</p>
+          )}
+        </section>
+      </article>
+    </OperationsShell>
   );
 }

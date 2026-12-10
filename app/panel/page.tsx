@@ -3,7 +3,7 @@ import { PaymentPreview } from "@/components/payment-preview";
 import { redirect } from "next/navigation";
 import { InstitutionOverview, InstitutionSetup } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
-import { adultServiceRequest, workspaceRequest } from "@/lib/workspace-client";
+import { adultServiceRequest, listAdultWorkspaces, workspaceRequest, type AdultWorkspace } from "@/lib/workspace-client";
 import { supportLink } from "@/lib/support";
 import { PanelForm } from "./forms";
 import { CreateMemberForm } from "./create-member-form";
@@ -16,13 +16,6 @@ export const metadata = {
 };
 export const dynamic = "force-dynamic";
 type Role = "owner" | "guardian" | "teacher";
-type Workspace = {
-  id: string;
-  name: string;
-  kind: "family" | "school";
-  personal?: boolean;
-  role: Role;
-};
 type Order = {
   id: string;
   planId: string;
@@ -48,7 +41,7 @@ type PlanAllowances = {
 };
 type Summary = {
   usage: { label: string; assignments: Limit; materials: Limit } | null;
-  workspace: Workspace;
+  workspace: AdultWorkspace;
   license: {
     active: boolean;
     source: "paid" | "pilot" | "starter" | null;
@@ -396,7 +389,7 @@ export default async function Panel({
   const section = sections.includes(query.seccion as Section)
     ? (query.seccion as Section)
     : "inicio";
-  const response = await workspaceRequest("list");
+  const response = await listAdultWorkspaces();
   if (response.status === 401) redirect("/cuenta");
   if (!response.ok)
     return (
@@ -409,9 +402,7 @@ export default async function Panel({
         <Link href="/biblioteca">Abrir la biblioteca</Link>
       </article>
     );
-  const { workspaces } = (await response.json()) as {
-    workspaces: Workspace[];
-  };
+  const { workspaces } = response;
   const selected = query.espacio
     ? workspaces.find((w) => w.id === query.espacio)
     : workspaces[0];
@@ -455,21 +446,15 @@ export default async function Panel({
     (await account.json().catch(() => null))?.mailboxVerified === 0;
   return (
     <article className={styles.page}>
-      {data && (
-        <span
-          hidden
-          data-admin-role={data.workspace.role}
-          data-admin-kind={data.workspace.kind}
-        />
-      )}
       <header className={styles.header}>
-        <p className={styles.eyebrow}>
-          {data ? data.workspace.name : "Mi cuenta"}
-          {section !== "inicio" && " · " + sectionTitles[section]}
-        </p>
+        {data && section !== "inicio" && section !== "espacios" && (
+          <p className={styles.eyebrow}>{data.workspace.name}</p>
+        )}
         <h1>
           {section !== "inicio"
-            ? sectionTitles[section]
+            ? section === "plan" && data?.workspace.kind === "school"
+              ? "Plan y plazas"
+              : sectionTitles[section]
             : institutional
               ? "Administración del colegio"
               : "Mi espacio lector"}
@@ -501,6 +486,12 @@ export default async function Panel({
         <p role="alert">
           No se pudo consultar este espacio. Actualiza la página para intentarlo
           de nuevo.
+        </p>
+      )}
+      {data && data.workspace.role !== "owner" && (section === "equipo" || section === "actividad") && (
+        <p className={styles.notice}>
+          Esta sección está disponible para la persona titular del espacio.
+          <Link href={`/panel?espacio=${data.workspace.id}`}>Volver al resumen</Link>
         </p>
       )}
       {data && (

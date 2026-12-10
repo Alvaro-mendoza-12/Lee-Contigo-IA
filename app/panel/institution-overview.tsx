@@ -133,7 +133,7 @@ export function InstitutionOverview({
           </dd>
         </div>
         <div>
-          <dt>Docentes invitados que ya aceptaron</dt>
+          <dt>Docentes con acceso</dt>
           <dd>{teachers}</dd>
           <dd>
             <a href="#equipo">Gestionar equipo</a>
