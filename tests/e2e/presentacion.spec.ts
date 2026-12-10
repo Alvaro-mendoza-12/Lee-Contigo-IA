@@ -73,21 +73,19 @@ test("el recorrido enlaza a la presentación y la oferta escolar muestra el prec
     .last()
     .click();
   const table = page.getByRole("table", {
-    name: "Importes mensuales propuestos para un colegio",
+    name: "Importes propuestos para un colegio",
   });
-  for (const [seats, price] of [
-    [25, 120],
-    [50, 240],
-    [100, 480],
+  const pen = new Intl.NumberFormat("es-PE", { style: "currency", currency: "PEN" });
+  for (const [seats, monthly, annual] of [
+    [25, 122.5, 1125],
+    [84, 411.6, 3780],
+    [150, 735, 6500],
   ]) {
-    await expect(
-      table.getByRole("row").filter({
-        has: page.getByRole("rowheader", {
-          name: String(seats),
-          exact: true,
-        }),
-      }),
-    ).toContainText(String(price));
+    const cells = table.getByRole("row").filter({
+      has: page.getByRole("rowheader", { name: new RegExp("^" + seats) }),
+    }).getByRole("cell");
+    await expect(cells.nth(0)).toHaveText(pen.format(monthly));
+    await expect(cells.nth(2)).toHaveText(pen.format(annual));
   }
   await expect(
     page.getByRole("button", { name: "Pagar · solo demostración" }),

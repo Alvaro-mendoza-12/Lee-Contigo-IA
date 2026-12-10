@@ -2,9 +2,9 @@
 (function () {
   "use strict";
   const plans = {
-    "individual-month": "Individual mensual",
     "family-month": "Familia mensual",
     "family-year": "Familia anual",
+    "individual-month": "Individual mensual",
     "school-reader-month": "Colegio mensual por lector",
     "school-reader-year": "Colegio anual por lector",
     "school-month": "Colegio por bloque (histórico)",
