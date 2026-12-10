@@ -1,5 +1,29 @@
+.page {
+  padding-block: clamp(1rem, 3vw, 2.4rem) clamp(2rem, 5vw, 4rem);
+  color: var(--ink);
+}
+.page p {
+  line-height: 1.55;
+  margin: 0.35rem 0 0.8rem;
+}
+.back,
+.page a:not([class]) {
+  color: #214d36;
+  font-weight: 750;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.page :focus-visible {
+  outline: 3px solid #996211;
+  outline-offset: 3px;
+}
 .intro {
-  margin: 1rem 0 1.3rem;
+  margin: 0.55rem 0 clamp(1rem, 2vw, 1.5rem);
   padding: clamp(1.5rem, 4vw, 3rem);
   background: #f4f2dd;
   border: 1px solid #d8d8be;
@@ -29,12 +53,20 @@
   flex-wrap: wrap;
   gap: 0.8rem 1.4rem;
 }
+.actions > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .offers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.9rem;
 }
 .offer {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
   border: 1px solid #c7d6ca;
   border-radius: 1rem;
   padding: clamp(1rem, 2.5vw, 1.7rem);
@@ -45,12 +77,12 @@
   margin: 0 0 0.4rem;
   font-size: 1.32rem;
 }
-.offer ul {
-  padding-left: 1.2rem;
-  margin: 0.9rem 0;
-}
-.offer li {
-  margin-bottom: 0.45rem;
+.offer > a {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: auto;
 }
 .offer .when {
   border-top: 1px solid #d9e0d8;
@@ -76,7 +108,7 @@
 }
 .capacity {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 1.6rem;
   padding: clamp(1rem, 3vw, 2rem);
@@ -166,14 +198,24 @@
 .capacity th:first-child {
   text-align: left;
 }
+@media (max-width: 1020px) {
+  .offers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 @media (max-width: 760px) {
-  .offers,
   .capacity {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 540px) {
+  .offers {
+    grid-template-columns: minmax(0, 1fr);
   }
   .actions {
     align-items: flex-start;
     flex-direction: column;
+    gap: 0.25rem;
   }
 }
 .rules {

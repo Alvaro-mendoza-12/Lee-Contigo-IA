@@ -104,7 +104,7 @@ const options = [
       money(schoolYear.unitPriceMinor) +
       " por lector al año lectivo",
     benefit:
-      "Plazas para todo el colegio, compartidas por grados y grupos. Docentes y grupos ilimitados; los docentes no ocupan plaza. Empieza con " +
+      "Reparte las plazas entre grados y grupos. El equipo docente no ocupa plazas. Empieza con " +
       trialWeeks +
       " semanas de prueba gratuita.",
     href: schoolSignup,
@@ -113,18 +113,16 @@ const options = [
 ];
 export default function Plans() {
   return (
-    <article className={styles.page}>
-      <Link className={styles.back} href="/presentacion">
+    <article className={`container ${p.page}`}>
+      <Link className={p.back} href="/presentacion">
         ← Lectura para familias y colegios
       </Link>
       <header className={p.intro}>
-        <p className={p.place}>Personal, familias y colegios · Perú</p>
+        <p className={p.place}>Precios de referencia en Perú</p>
         <h1>Planes de lectura</h1>
         <p>
-          Elige Personal para un lector, Familia para acompañar en casa o
-          Colegio para todos los grados de tu institución. El alta es gratuita.
-          Los precios muestran posibles ampliaciones en soles, con IGV incluido.
-          Los cobros están deshabilitados.
+          Empieza gratis con un lector, en familia o con tu colegio.
+          Los precios de ampliación incluyen IGV. El pago está en demostración.
         </p>
         <div className={p.actions}>
           <Link className={styles.primary} href={personalSignup}>

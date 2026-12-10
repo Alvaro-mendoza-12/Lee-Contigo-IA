@@ -14,6 +14,18 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
   await expect(
     page.getByRole("heading", { name: "Colegio", exact: true }),
   ).toBeVisible();
+  const layout = await page.locator("#contenido > article").evaluate((article) => {
+    const { left, right } = article.getBoundingClientRect();
+    const header = document.querySelector(".site-header .header-inner")!;
+    return {
+      left,
+      rightGutter: document.documentElement.clientWidth - right,
+      headerLeft: header.getBoundingClientRect().left,
+    };
+  });
+  expect(layout.left).toBeGreaterThanOrEqual(12);
+  expect(Math.abs(layout.left - layout.rightGutter)).toBeLessThanOrEqual(2);
+  expect(Math.abs(layout.left - layout.headerLeft)).toBeLessThanOrEqual(2);
   await expect(
     page.getByText(/39[.,]80 menos que 12 mensualidades/),
   ).toBeVisible();
