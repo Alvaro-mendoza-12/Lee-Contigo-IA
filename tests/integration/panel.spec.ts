@@ -31,12 +31,14 @@ test("un colegio recibe plazas de piloto, crea la cuenta de una docente y retira
   const home = page.url();
   await page.goto(home + "&seccion=plan");
   const payment = page.getByRole("region", { name: "Muestra de pago" });
-  await expect(
-    payment.getByText("Colegio por aula", { exact: true }),
-  ).toBeVisible();
-  await expect(payment.getByRole("combobox")).toHaveCount(0);
-  await payment.getByLabel("Bloques de 25 lectores").fill("2");
-  await expect(payment).toContainText(/240[.,]00/);
+  const schoolPlan = payment.getByLabel("Plan de muestra");
+  await expect(schoolPlan).toHaveValue("school-reader-month");
+  await expect(schoolPlan.locator("option")).toHaveText([
+    "Colegio mensual por lector",
+    "Colegio anual por lector",
+  ]);
+  await payment.getByLabel("Lectores del colegio").fill("50");
+  await expect(payment).toContainText(/245[.,]00/);
   await expect(payment).toContainText("50 plazas");
   await expect(
     payment.getByRole("button", { name: "Pagar · solo demostración" }),
