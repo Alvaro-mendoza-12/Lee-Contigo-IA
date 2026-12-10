@@ -27,6 +27,23 @@ test("la portada muestra la ilustración entera y conserva el acceso", async ({
   expect((await hero.boundingBox())?.width ?? 0).toBeGreaterThan(
     page.viewportSize()!.width * 0.88,
   );
+  const guides = await hero.evaluate((element) => {
+    const heroBounds = element.getBoundingClientRect();
+    const menu = document.querySelector(".site-header .header-inner")!;
+    const demo = document.querySelector("#demostracion")!;
+    return {
+      left: heroBounds.left,
+      rightGutter: document.documentElement.clientWidth - heroBounds.right,
+      menuLeft: menu.getBoundingClientRect().left,
+      demoLeft: demo.getBoundingClientRect().left,
+    };
+  });
+  expect(Math.abs(guides.left - guides.rightGutter)).toBeLessThanOrEqual(2);
+  expect(Math.abs(guides.left - guides.menuLeft)).toBeLessThanOrEqual(2);
+  expect(Math.abs(guides.left - guides.demoLeft)).toBeLessThanOrEqual(2);
+  await expect(
+    page.getByRole("link", { name: "Crear una cuenta familiar" }),
+  ).toHaveAttribute("href", "/cuenta?accion=alta&tipo=familia");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

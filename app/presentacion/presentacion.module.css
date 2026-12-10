@@ -1,59 +1,82 @@
+:global(body):has(.page) {
+  --landing-width: min(86rem, calc(100% - clamp(1.5rem, 6vw, 5rem)));
+  background: #f8f7ef;
+}
+:global(body):has(.page) :global(.site-header) {
+  border-bottom: 1px solid #d9e2d8;
+  background: #fffefa;
+}
+:global(body):has(.page) :global(.header-inner) {
+  width: var(--landing-width);
+}
+:global(body):has(.page) :global(.header-inner .commercial-nav a) {
+  color: #234a3b;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  box-shadow: none;
+}
+:global(body):has(.page) :global(.header-inner .commercial-nav a:last-child) {
+  border-color: #c6d3c8;
+}
+:global(body):has(.page) :global(.header-inner .commercial-nav a:hover) {
+  background: #eef3ea;
+}
 .page {
   --pine: #183b32;
   --moss: #294f42;
-  --cream: #fcf7e9;
   --rule: #d5dfd4;
-  max-width: 96rem;
-  margin: 0 auto;
-  padding: clamp(0.75rem, 2.6vw, 2rem) clamp(0.75rem, 3vw, 3rem) 3rem;
+  width: var(--landing-width);
+  margin-inline: auto;
+  padding-block: clamp(0.75rem, 2.6vw, 2.25rem) clamp(2.5rem, 5vw, 4rem);
   color: var(--pine);
   line-height: 1.55;
-}
-.page > :not(.hero) {
-  max-width: 72rem;
-  margin-inline: auto;
 }
 .page h1,
 .page h2,
 .page h3,
-.page p,
-.page figure {
+.page p {
   margin: 0;
 }
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  overflow: hidden;
-  background: var(--cream);
-  border: 1px solid #e5d9b9;
-  border-radius: 1.8rem;
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  background: var(--pine);
+  border: 1px solid #254c3f;
+  border-radius: clamp(1.1rem, 2.3vw, 1.65rem);
+  color: #fffaf0;
 }
 .heroCopy {
   align-self: center;
-  padding: clamp(1.35rem, 4.25vw, 4.4rem);
+  padding: clamp(1.4rem, 4.1vw, 4rem);
 }
-.heroCopy .eyebrow,
 .actor {
   color: #546643;
   font-size: 0.82rem;
   font-weight: 850;
   letter-spacing: 0.04em;
 }
+.heroCopy .eyebrow {
+  color: #d8ead9;
+  font-size: 0.91rem;
+  font-weight: 800;
+}
 .heroCopy h1 {
   font-family: Georgia, serif;
   font-style: normal;
-  font-size: clamp(2.65rem, 6.2vw, 6.05rem);
+  font-size: clamp(2.7rem, 5.6vw, 5.6rem);
   font-weight: 500;
-  letter-spacing: -0.063em;
-  line-height: 0.98;
-  max-width: 10ch;
+  letter-spacing: -0.055em;
+  line-height: 1.01;
+  max-width: 12ch;
   text-wrap: balance;
   margin: 0.85rem 0;
-  color: var(--pine);
+  color: inherit;
 }
 .heroCopy > p:not(.eyebrow) {
   font-size: clamp(1.05rem, 1.35vw, 1.25rem);
-  max-width: 38ch;
+  max-width: 39ch;
+  color: #e8f1e5;
 }
 .actions {
   display: flex;
@@ -91,19 +114,36 @@
 .primary:hover {
   background: #315f4f;
 }
+.hero .primary {
+  background: #f5e5b3;
+  color: var(--pine);
+}
+.hero .primary:hover {
+  background: #fff2cf;
+}
+.hero .secondary {
+  color: #fffaf0;
+}
+.hero :is(a, button):focus-visible {
+  outline-color: #ffdb87;
+}
 .book {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto auto;
+  align-self: center;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   min-width: 0;
-  background: #e5d8b8;
+  margin: clamp(0.65rem, 1.4vw, 1.15rem);
+  margin-inline-start: 0;
+  border-radius: clamp(0.75rem, 1.5vw, 1.1rem);
+  background: #d9cba9;
 }
 .art {
   position: relative;
   aspect-ratio: 3 / 2;
-  background: radial-gradient(ellipse, #f3e9d1, #e3d5b4);
+  background: #e8dbc2;
 }
 .art img {
   object-fit: contain;
@@ -119,8 +159,8 @@
   gap: 0.5rem;
   min-height: 3rem;
   padding: 0.65rem clamp(0.9rem, 2vw, 1.55rem);
-  background: var(--pine);
-  color: #fffdf5;
+  background: #eaf0e6;
+  color: var(--pine);
   font-weight: 750;
   font-size: 0.94rem;
   line-height: 1.35;
@@ -132,10 +172,9 @@
   min-width: 0;
   overflow-wrap: break-word;
 }
-.page > .motionControls {
+.motionControls {
   display: flex;
   justify-content: flex-end;
-  max-width: none;
   min-height: 44px;
   padding-inline: 0.3rem;
 }
@@ -153,24 +192,30 @@
 }
 .paths {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.2rem;
   margin: 1rem 0 2.5rem;
 }
 .paths section {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
   gap: 1rem;
   border: 1px solid var(--rule);
-  background: #fbfdf9;
-  padding: 1.4rem;
+  background: #fffefa;
+  padding: clamp(1rem, 2.3vw, 1.65rem);
   border-radius: 1rem;
 }
-.paths section > svg {
-  flex-shrink: 0;
-  width: 1.65rem;
+.pathIcon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  aspect-ratio: 1;
+  border-radius: 0.65rem;
+  background: #e8f0e5;
+  color: #2f5745;
 }
-.paths h2 {
+.paths h3 {
   font-size: 1.35rem;
   line-height: 1.3;
 }
@@ -181,6 +226,14 @@
 .flow,
 .pager a {
   color: var(--moss);
+}
+.paths a {
+  min-height: 44px;
+  justify-content: flex-start;
+  text-wrap: pretty;
+}
+.paths a svg {
+  flex: none;
 }
 .demo {
   scroll-margin-top: 6rem;
@@ -316,7 +369,8 @@
 }
 .closing {
   margin-top: 2.5rem;
-  background: #f2f5ed;
+  background: #ecf2e9;
+  border: 1px solid var(--rule);
   border-radius: 1rem;
   padding: clamp(1.35rem, 4vw, 3rem);
   display: flex;
@@ -342,11 +396,12 @@
     grid-template-columns: 1fr;
   }
   .heroCopy {
-    padding: 1.1rem 1.15rem;
+    padding: 1.25rem 1.2rem 0.85rem;
   }
   .heroCopy h1 {
     font-size: clamp(2.35rem, 8vw, 3.2rem);
     margin: 0.45rem 0;
+    max-width: none;
   }
   .heroCopy > p:not(.eyebrow) {
     font-size: 1rem;
@@ -356,6 +411,9 @@
     margin-top: 0.8rem;
     column-gap: 0.85rem;
     row-gap: 0.25rem;
+  }
+  .book {
+    margin: 0 0.65rem 0.65rem;
   }
   .book figcaption {
     min-height: 2.5rem;
@@ -393,7 +451,7 @@
 }
 @media (max-width: 380px) {
   .heroCopy {
-    padding: 0.85rem 0.95rem;
+    padding: 1rem 0.9rem 0.7rem;
   }
   .heroCopy h1 {
     font-size: 2.2rem;
@@ -410,6 +468,9 @@
     min-height: 44px;
     padding: 0.6rem 0.68rem;
   }
+  .book figcaption {
+    min-height: 3rem;
+  }
 }
 
 .secondary {
@@ -421,7 +482,7 @@
   text-decoration: underline;
 }
 .people {
-  margin-top: clamp(1.2rem, 3vw, 2rem);
+  margin-top: clamp(0.6rem, 2vw, 1.55rem);
 }
 .people > h2 {
   font-family: Georgia, serif;

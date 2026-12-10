@@ -27,11 +27,11 @@ export default async function Presentacion({
     <article className={s.page}>
       <PresentationHero>
         <div className={s.heroCopy}>
-          <p className={s.eyebrow}>LeeContigo · Familias y colegios</p>
+          <p className={s.eyebrow}>Lectura acompañada de 6 a 12 años</p>
           <h1>¿Qué leer después?</h1>
           <p>
-            Cuentos ilustrados y pistas para acompañar a lectores de 6 a 12
-            años.
+            Cuentos ilustrados, pistas de comprensión y seguimiento de la
+            lectura en casa y en el aula.
           </p>
           <div className={s.actions}>
             <Link className={s.primary} href="/biblioteca">
@@ -47,25 +47,30 @@ export default async function Presentacion({
         <h2 id="family-school">Lectura para familias y colegios</h2>
         <div className={s.paths}>
           <section>
-            <BookOpen aria-hidden="true" />
+            <span className={s.pathIcon}>
+              <BookOpen size={22} aria-hidden="true" />
+            </span>
             <div>
-              <h2>En familia</h2>
+              <h3>En familia</h3>
               <p>
-                Conversa sobre el cuento y acuerda una meta de lectura semanal.
+                Elijan un cuento por etapa, conversen sobre la lectura y sigan
+                una meta semanal.
               </p>
-              <Link href="/cuenta?accion=alta">
+              <Link href="/cuenta?accion=alta&tipo=familia">
                 Crear una cuenta familiar{" "}
                 <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
           </section>
           <section>
-            <School aria-hidden="true" />
+            <span className={s.pathIcon}>
+              <School size={22} aria-hidden="true" />
+            </span>
             <div>
-              <h2>En el colegio</h2>
+              <h3>En el colegio</h3>
               <p>
-                Asigna lecturas al grupo y descubre quién necesita otra
-                práctica.
+                Organiza tus grupos, asigna lecturas y revisa quién ha terminado
+                o necesita refuerzo.
               </p>
               <Link href="/colegios">
                 Conocer LeeContigo para colegios{" "}
@@ -83,9 +88,8 @@ export default async function Presentacion({
         <div className={s.heading}>
           <h2 id="demo-title">Del cuento al aula</h2>
           <p>
-            Elige un momento y prueba una decisión. Río, el grupo Colibrí y las
-            cifras son ficticios. Los enlaces a espacios privados requieren un
-            acceso propio.
+            Sigue un aula de ejemplo y prueba una decisión en cada paso. Río, el
+            grupo Colibrí y sus resultados son ficticios.
           </p>
         </div>
         <Demo key={index} index={index} />
@@ -94,9 +98,7 @@ export default async function Presentacion({
         <div>
           <h2>Probarlo con tu familia o tu colegio</h2>
           <p>
-            Empieza con una cuenta adulta y un espacio familiar gratuito. Si
-            representas a un colegio, crea tu espacio institucional, organiza un
-            aula e invita a tu equipo.
+            Compara las plazas, las herramientas y el seguimiento de cada plan.
           </p>
         </div>
         <Link className={s.primary} href="/planes">

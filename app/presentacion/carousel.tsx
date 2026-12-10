@@ -83,7 +83,7 @@ export function PresentationHero({ children }: { children: ReactNode }) {
                   alt={active ? item.alt : ""}
                   aria-hidden={!active}
                   fill
-                  sizes="(max-width: 760px) 94vw, (max-width: 1536px) 52vw, 792px"
+                  sizes="(max-width: 760px) 93vw, (max-width: 1450px) 50vw, 724px"
                   loading="eager"
                   fetchPriority={index === 0 ? "high" : undefined}
                   placeholder="blur"

@@ -1,9 +1,18 @@
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import {
+  ArrowRight,
+  BookOpenCheck,
+  Check,
+  Download,
+  GraduationCap,
+  Layers3,
+  UsersRound,
+} from "lucide-react";
 import { allowsReaderProcessing, type Dashboard } from "@/lib/learning";
 import styles from "./panel.module.css";
 
 const setupSteps = ["Grupo", "Lector ficticio", "Primera lectura"];
+const count = new Intl.NumberFormat("es-PE");
 
 export function InstitutionSetup({
   data,
@@ -95,7 +104,9 @@ export function InstitutionOverview({
   used: number;
   capacity: number;
 }) {
-  const classroom = "/aula?" + new URLSearchParams({ espacio: space });
+  const workspace = new URLSearchParams({ espacio: space });
+  const classroom = "/aula?" + workspace;
+  const panel = "/panel?" + workspace;
   const active = data?.profiles.filter((p) => !p.archived) ?? [];
   const groups = data?.groups.map((g) => {
     const readers = active.filter((p) => p.groupId === g.id);
@@ -111,17 +122,24 @@ export function InstitutionOverview({
   );
   const filteredGroups =
     groups?.filter((g) => !course || g.course === course) ?? [];
+  const assignments = groups?.reduce(
+    (total, group) => total + group.assigned,
+    0,
+  );
+  const completed = groups?.reduce((total, group) => total + group.finished, 0);
   return (
     <section
       className={styles.institution}
       aria-labelledby="institution-overview"
     >
       <h2 id="institution-overview">Actividad del colegio</h2>
-      <dl className={styles.indicators}>
+      <dl className={`${styles.indicators} ${styles.summaryMetrics}`}>
         <div>
-          <dt>Plazas ocupadas</dt>
+          <dt>
+            <UsersRound size={18} aria-hidden="true" /> Plazas ocupadas
+          </dt>
           <dd>
-            {used} / {capacity}
+            {count.format(used)} / {count.format(capacity)}
             {capacity > 0 && (
               <meter
                 min={0}
@@ -133,21 +151,47 @@ export function InstitutionOverview({
           </dd>
         </div>
         <div>
-          <dt>Docentes con acceso</dt>
-          <dd>{teachers}</dd>
+          <dt>
+            <GraduationCap size={18} aria-hidden="true" /> Docentes con acceso
+          </dt>
+          <dd>{count.format(teachers)}</dd>
           <dd>
-            <a href="#equipo">Gestionar equipo</a>
+            <Link href={panel + "&seccion=equipo#equipo"}>
+              Gestionar equipo
+            </Link>
           </dd>
         </div>
         <div>
-          <dt>Grupos organizados</dt>
-          <dd>{groups?.length ?? "—"}</dd>
+          <dt>
+            <Layers3 size={18} aria-hidden="true" /> Grupos organizados
+          </dt>
+          <dd>{groups ? count.format(groups.length) : "—"}</dd>
           <dd>
-            <Link href={classroom + "#lectores"}>Organizar grupos</Link>
+            <Link href={classroom + "&vista=lectores#lectores"}>
+              Organizar grupos
+            </Link>
           </dd>
         </div>
+        <div>
+          <dt>
+            <BookOpenCheck size={18} aria-hidden="true" /> Lecturas terminadas
+          </dt>
+          <dd>{completed === undefined ? "—" : count.format(completed)}</dd>
+          {assignments !== undefined && (
+            <dd>
+              De {count.format(assignments)}{" "}
+              {assignments === 1 ? "asignada" : "asignadas"}
+            </dd>
+          )}
+        </div>
       </dl>
-      <h3 id="seguimiento">Seguimiento por grupo</h3>
+      <div className={styles.reportHeading}>
+        <h3 id="seguimiento">Seguimiento por grupo</h3>
+        <a className={styles.secondary} href={"/aula/informe?" + workspace}>
+          <Download size={16} aria-hidden="true" /> Descargar participación por
+          lector (CSV)
+        </a>
+      </div>
       {!groups ? (
         <p role="status">
           El resumen de aulas no está disponible. Vuelve a cargar la página para
@@ -193,7 +237,14 @@ export function InstitutionOverview({
                 {filteredGroups.map((g) => (
                   <tr key={g.id}>
                     <th scope="row">
-                      {g.name}
+                      <Link
+                        href={
+                          "/aula/grupo?" +
+                          new URLSearchParams({ espacio: space, grupo: g.id })
+                        }
+                      >
+                        {g.name}
+                      </Link>
                       <small>{g.course}</small>
                     </th>
                     <td>{g.readers}</td>
@@ -217,9 +268,6 @@ export function InstitutionOverview({
         </p>
       )}
       <nav aria-label="Informes del colegio">
-        <a href={"/aula/informe?" + new URLSearchParams({ espacio: space })}>
-          Descargar participación por lector (CSV)
-        </a>
         <a href="#licencias">Revisar vigencia de la licencia</a>
       </nav>
     </section>

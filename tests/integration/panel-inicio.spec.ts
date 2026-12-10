@@ -139,6 +139,22 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   expect((await sidebar.boundingBox())!.x).toBeLessThan(
     (await summary.boundingBox())!.x,
   );
+  const column = await sidebar.evaluate((nav) => {
+    const frame = nav.closest("aside")!.parentElement!;
+    const header = document.querySelector(".site-header .header-inner")!;
+    return {
+      frameLeft: frame.getBoundingClientRect().left,
+      headerLeft: header.getBoundingClientRect().left,
+    };
+  });
+  expect(Math.abs(column.frameLeft - column.headerLeft)).toBeLessThanOrEqual(2);
+  const header = page.getByRole("banner");
+  await expect(
+    header.getByRole("link", { name: "Biblioteca", exact: true }),
+  ).toHaveAttribute("href", "/biblioteca");
+  await expect(
+    header.getByRole("link", { name: "Mi perfil", exact: true }),
+  ).toBeVisible();
   await page.mouse.move(0, 0);
   await page.screenshot({
     path: info.outputPath("panel-izquierdo-1440.png"),

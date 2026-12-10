@@ -65,6 +65,7 @@ export function PrimaryNavigation() {
   const tools = ["/herramientas", "/taller-lectura"].some(within);
   const account = useAccountContext();
   const student = account === "student";
+  const management = within("/panel") || within("/operacion");
   const inPanel = ["/aula", "/panel"].some(within);
   const inProfile = within("/perfil");
   const workspace =
@@ -79,6 +80,17 @@ export function PrimaryNavigation() {
       <ProfileLink current={inProfile} workspace={inPanel || inProfile} />
     </Suspense>
   );
+  if (management)
+    return (
+      <>
+        <nav aria-label="Navegación principal" className={styles.adminNav}>
+          <Link href="/biblioteca">
+            <BookOpen size={18} aria-hidden="true" /> Biblioteca
+          </Link>
+        </nav>
+        {profile}
+      </>
+    );
   if (!workspace)
     return (
       <>

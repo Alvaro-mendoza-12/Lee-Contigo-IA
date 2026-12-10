@@ -1,9 +1,15 @@
 import Link from "next/link";
+import { ArrowRight, Building2, UserRound, UsersRound } from "lucide-react";
 import { PaymentPreview } from "@/components/payment-preview";
 import { redirect } from "next/navigation";
 import { InstitutionOverview, InstitutionSetup } from "./institution-overview";
 import type { Dashboard } from "@/lib/learning";
-import { adultServiceRequest, listAdultWorkspaces, workspaceRequest, type AdultWorkspace } from "@/lib/workspace-client";
+import {
+  adultServiceRequest,
+  listAdultWorkspaces,
+  workspaceRequest,
+  type AdultWorkspace,
+} from "@/lib/workspace-client";
 import { supportLink } from "@/lib/support";
 import { PanelForm } from "./forms";
 import { CreateMemberForm } from "./create-member-form";
@@ -40,7 +46,13 @@ type PlanAllowances = {
   printableSummary: boolean;
 };
 type Summary = {
-  usage: { label: string; assignments: Limit; materials: Limit; groups?: number | null; teachers?: number | null } | null;
+  usage: {
+    label: string;
+    assignments: Limit;
+    materials: Limit;
+    groups?: number | null;
+    teachers?: number | null;
+  } | null;
   workspace: AdultWorkspace;
   license: {
     active: boolean;
@@ -133,64 +145,75 @@ function Membership({
   const { workspace, members, invitations } = data;
   const school = workspace.kind === "school";
   return (
-    <section id="equipo" className={styles.card}>
-      <h2>{school ? "Equipo docente" : "Personas que acompañan"}</h2>
-      <p>
-        {school
-          ? "Crea la cuenta de cada docente con su correo y una contraseña temporal. Al entrar por primera vez elegirá su propia contraseña y aceptará las condiciones."
-          : "Crea la cuenta de otra persona adulta de la familia con su correo y una contraseña temporal. Al entrar por primera vez elegirá su propia contraseña."}
-      </p>
-      {data.license.active && mailboxPending && (
-        <p className={styles.mailboxNotice}>
-          Confirma tu correo para crear cuentas del equipo.{" "}
-          <Link href="/cuenta?destino=verificar">Verificar mi correo</Link>
+    <div id="equipo" className={styles.teamLayout}>
+      <section className={styles.card} aria-labelledby="personas-con-acceso">
+        <h2 id="personas-con-acceso">Personas con acceso</h2>
+        <p className={styles.muted}>
+          {count.format(members.length)}{" "}
+          {members.length === 1 ? "persona" : "personas"}
         </p>
-      )}
-      {data.license.active && !mailboxPending && (
-        <CreateMemberForm workspaceId={workspace.id} school={school} />
-      )}
-      {!data.license.active && (
-        <p className={styles.notice}>
-          Activa o renueva el plan del espacio para crear cuentas del equipo.
-        </p>
-      )}
-      <h3 className={styles.subheading}>Personas con acceso</h3>
-      <TeamList
-        people={members.map((m) => ({
-          id: m.subject,
-          email: m.email,
-          row: (
-            <>
-              <span>
-                <b id={`member-${m.subject}`}>{m.email}</b>
-                <small>
-                  {roles[m.role]}
-                  {m.firstSignInPending ? " · Aún no ha entrado" : ""}
-                </small>
-              </span>
-              {m.role !== "owner" && (
-                <details>
-                  <summary aria-describedby={`member-${m.subject}`}>
-                    Retirar acceso
-                  </summary>
-                  <PanelForm
-                    operation="remove-member"
-                    label="Confirmar retirada"
-                    descriptionId={`member-${m.subject}`}
-                    subtle
-                  >
-                    <WorkspaceField id={workspace.id} />
-                    <input type="hidden" name="subject" value={m.subject} />
-                  </PanelForm>
-                </details>
-              )}
-            </>
-          ),
-        }))}
-      />
+        <TeamList
+          people={members.map((m) => ({
+            id: m.subject,
+            email: m.email,
+            row: (
+              <>
+                <span className={styles.member}>
+                  <UserRound size={19} aria-hidden="true" />
+                  <span>
+                    <b id={`member-${m.subject}`}>{m.email}</b>
+                    <small>
+                      {roles[m.role]}
+                      {m.firstSignInPending ? " · Aún no ha entrado" : ""}
+                    </small>
+                  </span>
+                </span>
+                {m.role !== "owner" && (
+                  <details>
+                    <summary aria-describedby={`member-${m.subject}`}>
+                      Retirar acceso
+                    </summary>
+                    <PanelForm
+                      operation="remove-member"
+                      label="Confirmar retirada"
+                      descriptionId={`member-${m.subject}`}
+                      subtle
+                    >
+                      <WorkspaceField id={workspace.id} />
+                      <input type="hidden" name="subject" value={m.subject} />
+                    </PanelForm>
+                  </details>
+                )}
+              </>
+            ),
+          }))}
+        />
+      </section>
+      <section className={styles.card} aria-labelledby="crear-acceso">
+        <h2 id="crear-acceso">
+          {school ? "Dar acceso a un docente" : "Añadir acompañante"}
+        </h2>
+        {data.license.active && mailboxPending && (
+          <p className={styles.mailboxNotice}>
+            Confirma tu correo para crear cuentas del equipo.{" "}
+            <Link href="/cuenta?destino=verificar">Verificar mi correo</Link>
+          </p>
+        )}
+        {data.license.active && !mailboxPending && (
+          <CreateMemberForm workspaceId={workspace.id} school={school} />
+        )}
+        {!data.license.active && (
+          <p className={styles.notice}>
+            Activa o renueva el plan del espacio para crear cuentas del equipo.
+          </p>
+        )}
+      </section>
       {invitations && invitations.length > 0 && (
-        <>
-          <h3 className={styles.subheading}>Invitaciones anteriores</h3>
+        <section
+          className={`${styles.card} ${styles.teamArchive}`}
+          aria-labelledby="invitaciones-anteriores"
+        >
+          <h2 id="invitaciones-anteriores">Invitaciones anteriores</h2>
           <p>
             Ya no se crean invitaciones con código. Puedes revocar las que
             siguen pendientes.
@@ -221,9 +244,9 @@ function Membership({
               </li>
             ))}
           </ul>
-        </>
+        </section>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -282,8 +305,120 @@ function PreviousOrders({ orders }: { orders: Order[] }) {
   );
 }
 
+function WorkspaceLicense({ data }: { data: Summary }) {
+  const { workspace, license, usage } = data;
+  const school = workspace.kind === "school";
+  const owner = workspace.role === "owner";
+  const canActivate = owner && !license.source && !license.suspended;
+  const endedAt = !license.active && !license.suspended ? license.endsAt : null;
+  const plan =
+    !license.suspended &&
+    (license.source === "pilot"
+      ? "Licencia de piloto gratuita"
+      : license.active && (usage?.label ?? "Licencia vigente"));
+  const kind = school
+    ? "Institución educativa"
+    : workspace.personal
+      ? "Personal"
+      : "Familia";
+  const Icon = school ? Building2 : UsersRound;
+  const showActions = canActivate || license.active || license.endsAt !== null;
+  return (
+    <section
+      id="licencias"
+      className={styles.feature}
+      aria-labelledby="nombre-del-espacio"
+    >
+      <div className={styles.featureCopy}>
+        <p className={styles.workspaceKind}>
+          <Icon size={17} aria-hidden="true" /> {kind} · {roles[workspace.role]}
+        </p>
+        <h2 id="nombre-del-espacio">{workspace.name}</h2>
+        <div className={styles.licenseStatus}>
+          {plan && <strong className={styles.planTag}>{plan}</strong>}
+          <p>
+            {license.active
+              ? `${count.format(license.used)} de ${count.format(license.capacity)} plazas ocupadas`
+              : license.suspended
+                ? "Espacio suspendido. Contacta con el equipo del piloto."
+                : endedAt !== null
+                  ? "La vigencia terminó el " + date(endedAt)
+                  : "Sin licencia vigente"}
+            {license.active && license.endsAt !== null && (
+              <>
+                {" "}
+                · Vigente hasta el{" "}
+                <time dateTime={new Date(license.endsAt).toISOString()}>
+                  {date(license.endsAt)}
+                </time>
+              </>
+            )}
+          </p>
+        </div>
+        {license.active && license.source === "school-free" && (
+          <p className={styles.licenseDetail}>
+            Conservas tus grupos, docentes y lecturas. Las nuevas altas tienen
+            un límite de {usage?.groups ?? 1} grupo y {usage?.teachers ?? 1}{" "}
+            docente.
+          </p>
+        )}
+      </div>
+      {showActions && (
+        <div className={styles.licenseActions}>
+          {canActivate && (
+            <PanelForm
+              operation="activate-starter"
+              label={
+                school
+                  ? "Activar prueba institucional"
+                  : "Activar plan gratuito"
+              }
+            >
+              <WorkspaceField id={workspace.id} />
+            </PanelForm>
+          )}
+          {(license.active || license.endsAt !== null) && (
+            <Link
+              className={styles.primary}
+              href={"/aula?espacio=" + encodeURIComponent(workspace.id)}
+            >
+              {license.active
+                ? "Abrir el aula de lectura"
+                : "Consultar el avance guardado"}
+              <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          )}
+          {owner && license.active && license.source === "school-free" && (
+            <Link className={styles.secondary} href="/colegios#estimate-title">
+              Cotizar plan escolar
+            </Link>
+          )}
+          {school && owner && endedAt !== null && (
+            <a
+              className={styles.secondary}
+              href={supportLink(
+                "Continuidad del colegio en LeeContigo",
+                "Quisiera revisar la continuidad del acceso de este colegio.\n\nReferencia del espacio: " +
+                  workspace.id,
+              )}
+            >
+              Solicitar continuidad del acceso
+            </a>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 type Section = "inicio" | "equipo" | "plan" | "actividad" | "espacios";
-const sections: Section[] = ["inicio", "equipo", "plan", "actividad", "espacios"];
+const sections: Section[] = [
+  "inicio",
+  "equipo",
+  "plan",
+  "actividad",
+  "espacios",
+];
 const sectionTitles: Record<Section, string> = {
   inicio: "Inicio",
   equipo: "Equipo",
@@ -297,7 +432,7 @@ function sectionIntro(section: Section, institutional: boolean) {
   if (section === "plan")
     return "Consulta cuánto usaste esta semana, qué incluye tu plan y cómo ampliarlo.";
   if (section === "actividad")
-    return "Los últimos cambios del espacio: altas, accesos y licencias.";
+    return "Consulta altas, cambios de acceso y movimientos de la licencia.";
   if (section === "espacios")
     return "Elige con qué espacio trabajar o crea uno nuevo para tu familia o tu colegio.";
   return institutional
@@ -327,15 +462,24 @@ function LimitAlerts({
       limit: data.license.capacity,
     });
   if (data.usage) {
-    items.push({ label: "Asignaciones de esta semana", ...data.usage.assignments });
+    items.push({
+      label: "Asignaciones de esta semana",
+      ...data.usage.assignments,
+    });
     items.push({ label: "Materiales guardados", ...data.usage.materials });
   }
-  if (stories) items.push({ label: "Borradores con IA de esta semana", ...stories });
+  if (stories)
+    items.push({ label: "Borradores con IA de esta semana", ...stories });
   if (allowances) {
     items.push({ label: "Voz natural de esta semana", ...allowances.voice });
-    items.push({ label: "Cuentos ilustrados de esta semana", ...allowances.illustrations });
+    items.push({
+      label: "Cuentos ilustrados de esta semana",
+      ...allowances.illustrations,
+    });
   }
-  const tight = items.filter((item) => item.limit > 0 && item.used / item.limit >= 0.8);
+  const tight = items.filter(
+    (item) => item.limit > 0 && item.used / item.limit >= 0.8,
+  );
   if (!tight.length) return null;
   const full = tight.some((item) => item.used >= item.limit);
   return (
@@ -364,7 +508,10 @@ function LimitAlerts({
           : "Un plan superior amplía estas cuotas; las semanales se renuevan el lunes."}
       </p>
       <div className={styles.limitActions}>
-        <Link className={styles.primary} href={school ? "/colegios" : "/planes#funciones"}>
+        <Link
+          className={styles.primary}
+          href={school ? "/colegios" : "/planes#funciones"}
+        >
           {school ? "Ampliar plazas" : "Mejorar plan"}
         </Link>
         <a href={supportLink("Quiero ampliar mi plan de LeeContigo")}>
@@ -421,34 +568,41 @@ export default async function Panel({
     data &&
     (data.license.active || data.license.endsAt !== null),
   );
-  const termEnded =
-    data && !data.license.active && !data.license.suspended
-      ? data.license.endsAt
-      : null;
+  const summaryView = section === "inicio";
+  const usageView = summaryView || section === "plan";
   const [storyReply, report, account, allowanceReply] = await Promise.all([
-    workspaceRequest("story-usage"),
-    institutional && data && (data.license.active || data.license.endsAt)
+    usageView ? workspaceRequest("story-usage") : null,
+    summaryView && showSchoolProgress && data
       ? adultServiceRequest("learning", {
           operation: "dashboard",
           input: { workspaceId: data.workspace.id },
         })
       : null,
-    workspaceRequest("account-settings"),
-    workspaceRequest("plan-allowances"),
+    section === "equipo" &&
+    data?.workspace.role === "owner" &&
+    data.license.active
+      ? workspaceRequest("account-settings")
+      : null,
+    usageView ? workspaceRequest("plan-allowances") : null,
   ]);
-  const stories: Limit | null = storyReply.ok ? await storyReply.json() : null;
-  const allowances: PlanAllowances | null = allowanceReply.ok
+  const stories: Limit | null = storyReply?.ok ? await storyReply.json() : null;
+  const allowances: PlanAllowances | null = allowanceReply?.ok
     ? await allowanceReply.json().catch(() => null)
     : null;
   const dashboard: Dashboard | null = report?.ok ? await report.json() : null;
   const mailboxPending =
-    account.ok &&
+    account?.ok === true &&
     (await account.json().catch(() => null))?.mailboxVerified === 0;
   return (
     <article className={styles.page}>
       <header className={styles.header}>
-        {data && section !== "inicio" && section !== "espacios" && (
-          <p className={styles.eyebrow}>{data.workspace.name}</p>
+        {data && !summaryView && section !== "espacios" && (
+          <Link
+            className={styles.workspaceBack}
+            href={"/panel?espacio=" + encodeURIComponent(data.workspace.id)}
+          >
+            <Building2 size={16} aria-hidden="true" /> {data.workspace.name}
+          </Link>
         )}
         <h1>
           {section !== "inicio"
@@ -480,115 +634,30 @@ export default async function Panel({
         </nav>
       )}
       {query.espacio && !selected && (
-        <p role="alert">Ese espacio no está disponible para tu cuenta.</p>
+        <p className={styles.notice} role="alert">
+          Ese espacio no está disponible para tu cuenta.
+        </p>
       )}
       {selected && !data && (
-        <p role="alert">
+        <p className={styles.notice} role="alert">
           No se pudo consultar este espacio. Actualiza la página para intentarlo
           de nuevo.
         </p>
       )}
-      {data && data.workspace.role !== "owner" && (section === "equipo" || section === "actividad") && (
-        <p className={styles.notice}>
-          Esta sección está disponible para la persona titular del espacio.
-          <Link href={`/panel?espacio=${data.workspace.id}`}>Volver al resumen</Link>
-        </p>
-      )}
-      {data && (
+      {data &&
+        data.workspace.role !== "owner" &&
+        (section === "equipo" || section === "actividad") && (
+          <p className={styles.notice}>
+            Esta sección está disponible para la persona titular del espacio.
+            <Link href={`/panel?espacio=${data.workspace.id}`}>
+              Volver al resumen
+            </Link>
+          </p>
+        )}
+      {data && summaryView && (
         <>
-          {section === "inicio" && (
-            <>
-          <LimitAlerts
-            data={data}
-            stories={stories}
-            allowances={allowances}
-          />
-          <section id="licencias" className={styles.feature}>
-            <div>
-              <span>
-                {roles[data.workspace.role]} ·{" "}
-                {data.workspace.kind === "school"
-                  ? "Institución educativa"
-                  : data.workspace.personal
-                    ? "Personal"
-                    : "Familia"}
-              </span>
-              <h2>{data.workspace.name}</h2>
-              {(data.license.source === "starter" || data.license.source === "school-free" || data.license.source === "paid") && (
-                <strong>
-                  {data.usage?.label ??
-                    (data.license.suspended
-                      ? "Espacio suspendido"
-                      : "Sin licencia vigente")}
-                </strong>
-              )}
-              {data.license.source === "pilot" && (
-                <strong>Licencia de piloto gratuita</strong>
-              )}
-              {!data.license.source &&
-                !data.license.suspended &&
-                data.workspace.role === "owner" && (
-                  <PanelForm
-                    operation="activate-starter"
-                    label={
-                      institutional
-                        ? "Activar prueba institucional"
-                        : "Activar plan gratuito"
-                    }
-                  >
-                    <WorkspaceField id={data.workspace.id} />
-                  </PanelForm>
-                )}
-              <p>
-                {data.license.active
-                  ? `${data.license.used} de ${data.license.capacity} plazas ocupadas`
-                  : data.license.suspended
-                    ? "Espacio suspendido. Contacta con el equipo del piloto."
-                    : termEnded !== null
-                      ? "La vigencia terminó el " + date(termEnded)
-                      : "Sin licencia vigente"}
-                {data.license.active && data.license.endsAt
-                  ? " · Vigente hasta el " + date(data.license.endsAt)
-                  : ""}
-              </p>
-              {data.license.active && data.license.source === "school-free" && (
-                <p>
-                  La prueba terminó. Tus grupos, docentes y lecturas se conservan.
-                  El plan admite hasta {data.usage?.groups ?? 1} grupo y{" "}
-                  {data.usage?.teachers ?? 1} docente para nuevas altas.
-                </p>
-              )}
-            </div>
-            {(data.license.active || data.license.endsAt !== null) && (
-              <div className={styles.licenseActions}>
-                <Link
-                  className={styles.primary}
-                  href={"/aula?espacio=" + data.workspace.id}
-                >
-                  {data.license.active
-                    ? "Abrir el aula de lectura"
-                    : "Consultar el avance guardado"}
-                </Link>
-                {data.license.active && data.license.source === "school-free" && data.workspace.role === "owner" && (
-                  <Link className={styles.secondary} href="/colegios#estimate-title">
-                    Cotizar plan escolar
-                  </Link>
-                )}
-                {institutional && termEnded !== null && (
-                  <a
-                    className={styles.secondary}
-                    href={supportLink(
-                      "Continuidad del colegio en LeeContigo",
-                      "Quisiera revisar la continuidad del acceso de este colegio.\n\nReferencia del espacio: " +
-                        data.workspace.id,
-                    )}
-                  >
-                    Solicitar continuidad del acceso
-                  </a>
-                )}
-              </div>
-            )}
-          </section>
+          <LimitAlerts data={data} stories={stories} allowances={allowances} />
+          <WorkspaceLicense data={data} />
           {institutional && data.license.active && dashboard?.active && (
             <InstitutionSetup
               data={dashboard}
@@ -606,31 +675,18 @@ export default async function Panel({
               capacity={data.license.capacity}
             />
           )}
-            </>
-          )}
-          {section === "equipo" && data.workspace.role === "owner" && (
-            <Membership
-              key={"miembros-" + data.workspace.id}
-              data={data}
-              mailboxPending={mailboxPending}
-            />
-          )}
-          {section === "actividad" &&
-            data.workspace.role === "owner" &&
-            data.activity && <RecentActivity events={data.activity} />}
-          {section === "plan" && data.workspace.role === "owner" && (
-            <div className={styles.grid}>
-              <PaymentPreview
-                key={data.workspace.id}
-                kind={
-                  data.workspace.personal ? "personal" : data.workspace.kind
-                }
-              />
-              <PreviousOrders orders={data.orders} />
-            </div>
-          )}
         </>
       )}
+      {section === "equipo" && data?.workspace.role === "owner" && (
+        <Membership
+          key={data.workspace.id}
+          data={data}
+          mailboxPending={mailboxPending}
+        />
+      )}
+      {section === "actividad" &&
+        data?.workspace.role === "owner" &&
+        data.activity && <RecentActivity events={data.activity} />}
       {section === "plan" && data && (
         <LimitAlerts data={data} stories={stories} allowances={allowances} />
       )}
@@ -683,8 +739,8 @@ export default async function Panel({
                 month: "long",
                 timeZone: "America/Lima",
               }).format(allowances.resetAt)}
-              . Al agotarlas, la lectura sigue con la voz del dispositivo y
-              las escenas dibujadas.
+              . Al agotarlas, la lectura sigue con la voz del dispositivo y las
+              escenas dibujadas.
             </p>
           )}
           <p>
@@ -695,34 +751,43 @@ export default async function Panel({
           <Link href="/planes">Comparar planes y ver ampliaciones</Link>
         </section>
       )}
-      {(section === "espacios" || workspaces.length === 0) && (
-      <section className={styles.grid}>
-        <div className={styles.card}>
-          <h2>Crear un espacio</h2>
-          <p>
-            Elige quién acompañará al grupo. El plan gratuito admite un espacio
-            familiar y una prueba institucional por cuenta.
-          </p>
-          <PanelForm operation="create" label="Crear espacio">
-            <label>
-              Nombre del espacio
-              <input
-                name="name"
-                maxLength={60}
-                required
-                placeholder="Por ejemplo, Club del bosque"
-              />
-            </label>
-            <label>
-              Tipo de espacio
-              <select name="kind">
-                <option value="family">Familia</option>
-                <option value="school">Colegio o academia</option>
-              </select>
-            </label>
-          </PanelForm>
+      {section === "plan" && data?.workspace.role === "owner" && (
+        <div className={styles.grid}>
+          <PaymentPreview
+            key={data.workspace.id}
+            kind={data.workspace.personal ? "personal" : data.workspace.kind}
+          />
+          <PreviousOrders orders={data.orders} />
         </div>
-      </section>
+      )}
+      {(section === "espacios" || workspaces.length === 0) && (
+        <section className={styles.grid}>
+          <div className={styles.card}>
+            <h2>Crear un espacio</h2>
+            <p>
+              Elige quién acompañará al grupo. El plan gratuito admite un
+              espacio familiar y una prueba institucional por cuenta.
+            </p>
+            <PanelForm operation="create" label="Crear espacio">
+              <label>
+                Nombre del espacio
+                <input
+                  name="name"
+                  maxLength={60}
+                  required
+                  placeholder="Por ejemplo, Club del bosque"
+                />
+              </label>
+              <label>
+                Tipo de espacio
+                <select name="kind">
+                  <option value="family">Familia</option>
+                  <option value="school">Colegio o academia</option>
+                </select>
+              </label>
+            </PanelForm>
+          </div>
+        </section>
       )}
     </article>
   );

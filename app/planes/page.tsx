@@ -215,7 +215,7 @@ export default function Plans() {
           mantiene. Las actividades ya asignadas y el historial siguen
           disponibles al alcanzar una cuota.
         </p>
-        <Link href="/panel#uso">Ver el uso de mi cuenta y mis espacios</Link>
+        <Link href="/panel?seccion=plan#uso">Ver el uso de mi cuenta y mis espacios</Link>
       </section>
       <section
         className={p.allowances}
@@ -386,7 +386,7 @@ export default function Plans() {
             ampliarla, indica al equipo el plan y el número de plazas. El equipo
             revisa la solicitud antes de cualquier cambio.
           </p>
-          <Link className={styles.primary} href="/panel#uso">
+          <Link className={styles.primary} href="/panel?seccion=plan#uso">
             Abrir mi espacio
           </Link>
           <p>
