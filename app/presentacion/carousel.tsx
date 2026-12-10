@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { BookOpen } from "lucide-react";
+import { BookOpen, Pause, Play } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import lectores from "./ilustraciones/lectores.webp";
 import semilla from "./ilustraciones/semilla.webp";
@@ -65,9 +65,9 @@ export function PresentationHero({ children }: { children: ReactNode }) {
   }, [paused]);
 
   return (
-    <>
-      <header className={styles.hero}>
-        {children}
+    <header className={styles.hero}>
+      {children}
+      <div className={styles.illustrationPanel}>
         <figure
           className={styles.book}
           id="ilustraciones-portada"
@@ -83,7 +83,7 @@ export function PresentationHero({ children }: { children: ReactNode }) {
                   alt={active ? item.alt : ""}
                   aria-hidden={!active}
                   fill
-                  sizes="(max-width: 760px) 93vw, (max-width: 1450px) 50vw, 724px"
+                  sizes="(max-width: 760px) 92vw, (max-width: 1450px) 49vw, 700px"
                   loading="eager"
                   fetchPriority={index === 0 ? "high" : undefined}
                   placeholder="blur"
@@ -97,16 +97,23 @@ export function PresentationHero({ children }: { children: ReactNode }) {
             <span>{illustrations[current].title}</span>
           </figcaption>
         </figure>
-      </header>
-      <div className={styles.motionControls}>
         <button
+          className={styles.motionControl}
           type="button"
           aria-controls="ilustraciones-portada"
+          aria-label={
+            paused ? "Reanudar ilustraciones" : "Pausar ilustraciones"
+          }
           onClick={() => setPaused((value) => !value)}
         >
-          {paused ? "Reanudar ilustraciones" : "Pausar ilustraciones"}
+          {paused ? (
+            <Play size={15} aria-hidden="true" />
+          ) : (
+            <Pause size={15} aria-hidden="true" />
+          )}
+          {paused ? "Reanudar" : "Pausar"}
         </button>
       </div>
-    </>
+    </header>
   );
 }

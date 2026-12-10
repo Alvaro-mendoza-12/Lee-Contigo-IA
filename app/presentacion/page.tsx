@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { shareMetadata } from "@/lib/site";
 import Link from "next/link";
-import { ArrowRight, BookOpen, School } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Demo } from "./demo";
-import { PresentationHero } from "./carousel";
+import { ReadingLanding } from "./landing";
 import s from "./presentacion.module.css";
 
 export const metadata: Metadata = shareMetadata({
@@ -24,62 +24,7 @@ export default async function Presentacion({
       ? Number(paso) - 1
       : 0;
   return (
-    <article className={s.page}>
-      <PresentationHero>
-        <div className={s.heroCopy}>
-          <p className={s.eyebrow}>Lectura acompañada de 6 a 12 años</p>
-          <h1>¿Qué leer después?</h1>
-          <p>
-            Cuentos ilustrados, pistas de comprensión y seguimiento de la
-            lectura en casa y en el aula.
-          </p>
-          <div className={s.actions}>
-            <Link className={s.primary} href="/biblioteca">
-              Comenzar <ArrowRight size={18} aria-hidden="true" />
-            </Link>
-            <Link className={s.secondary} href="/planes">
-              Consultar planes
-            </Link>
-          </div>
-        </div>
-      </PresentationHero>
-      <section aria-labelledby="family-school" className={s.people}>
-        <h2 id="family-school">Lectura para familias y colegios</h2>
-        <div className={s.paths}>
-          <section>
-            <span className={s.pathIcon}>
-              <BookOpen size={22} aria-hidden="true" />
-            </span>
-            <div>
-              <h3>En familia</h3>
-              <p>
-                Elijan un cuento por etapa, conversen sobre la lectura y sigan
-                una meta semanal.
-              </p>
-              <Link href="/cuenta?accion=alta&tipo=familia">
-                Crear una cuenta familiar{" "}
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            </div>
-          </section>
-          <section>
-            <span className={s.pathIcon}>
-              <School size={22} aria-hidden="true" />
-            </span>
-            <div>
-              <h3>En el colegio</h3>
-              <p>
-                Organiza tus grupos, asigna lecturas y revisa quién ha terminado
-                o necesita refuerzo.
-              </p>
-              <Link href="/colegios">
-                Conocer LeeContigo para colegios{" "}
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            </div>
-          </section>
-        </div>
-      </section>
+    <ReadingLanding>
       <section
         id="demostracion"
         className={s.demo}
@@ -105,6 +50,6 @@ export default async function Presentacion({
           Consultar planes <ArrowRight size={16} aria-hidden="true" />
         </Link>
       </section>
-    </article>
+    </ReadingLanding>
   );
 }

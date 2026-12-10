@@ -10,6 +10,8 @@ test("la portada muestra la ilustración entera y conserva el acceso", async ({
   await page.goto("/");
   const heading = page.getByRole("heading", { name: "¿Qué leer después?" });
   await expect(heading).toBeVisible();
+  const brand = page.getByRole("link", { name: "LeeContigo IA, inicio" });
+  await expect(brand.getByText("LeeContigo IA")).toBeVisible();
   const hero = page.locator("article > header").filter({ has: heading });
   const carousel = page.getByRole("figure", { name: "Historias ilustradas" });
   const first = carousel.getByRole("img", { name: /semilla brota/ });
@@ -65,6 +67,39 @@ test("la portada muestra la ilustración entera y conserva el acceso", async ({
   await expect(
     page.getByRole("link", { name: "Empezar en Personal gratis" }),
   ).toHaveAttribute("href", "/cuenta?accion=alta&tipo=personal");
+});
+
+test("desde la portada se llega al plan escolar, al alta familiar y al aula de ejemplo", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Ver opciones para colegios" }).click();
+  await expect(page).toHaveURL(/\/colegios$/);
+
+  await page.goBack();
+  await page.getByRole("link", { name: "Crear una cuenta familiar" }).click();
+  await expect(page).toHaveURL(/\/cuenta\?accion=alta&tipo=familia$/);
+  await expect(page.getByRole("radio", { name: "Familia" })).toBeChecked();
+
+  await page.goBack();
+  const sample = page.getByRole("region", { name: "Un aula de ejemplo" });
+  const moments = page.getByRole("navigation", {
+    name: "Momentos de la demostración",
+  });
+  await expect(moments).toHaveCount(0);
+  await sample.getByRole("link", { name: "Ver la demostración" }).click();
+  await expect(page).toHaveURL(/\/presentacion#demostracion$/);
+  await expect(moments.getByRole("link").first()).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
+
+  await page.goto("/?paso=10");
+  await expect(page).toHaveURL(/\/presentacion\?paso=10#demostracion$/);
+  await expect(moments.getByRole("link").nth(9)).toHaveAttribute(
+    "aria-current",
+    "step",
+  );
 });
 
 async function loadCarouselWithClock(
