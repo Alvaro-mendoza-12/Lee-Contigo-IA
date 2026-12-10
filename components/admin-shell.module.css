@@ -1,5 +1,6 @@
 :global(body):has(.shell) {
-  --management-width: min(80rem, calc(100% - clamp(2rem, 5vw, 5rem)));
+  --management-width: min(96rem, calc(100% - clamp(2rem, 5vw, 4.5rem)));
+  --admin-menu-width: 16rem;
   background: #f3f6f2;
 }
 
@@ -15,66 +16,91 @@
 .shell {
   --admin-ink: #173b33;
   --admin-paper: #f8fcf8;
-  --admin-nav: #183b32;
+  --admin-nav: #15382f;
   --admin-nav-text: #f1f8f1;
   --admin-nav-muted: #c3d9cc;
   --admin-nav-rule: #466557;
-  --admin-selected: #dbede0;
-  display: grid;
-  grid-template-columns: clamp(14rem, 18vw, 15.75rem) minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(1.25rem, 2.7vw, 2rem);
+  --admin-selected: #dcece0;
   width: var(--management-width);
-  margin: clamp(1rem, 2.6vw, 2rem) auto 3rem;
+  margin: clamp(1rem, 2.4vw, 2rem) auto 3rem;
 }
 
-.sidebar {
-  position: sticky;
-  top: 1rem;
+.content {
   min-width: 0;
-  max-height: calc(100dvh - 2rem);
-  overflow: auto;
-  scrollbar-width: thin;
-  border: 1px solid var(--admin-nav);
-  border-radius: 0.85rem;
+}
+
+.sidebar,
+.drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 20;
+  min-width: 0;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  border: 0;
+  border-right: 1px solid #21493d;
+  border-radius: 0;
   background: var(--admin-nav);
   color: var(--admin-nav-text);
 }
 
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: var(--admin-menu-width);
+}
+
+.sideTop {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 72px;
+  padding: 0.72rem 0.65rem;
+  border-bottom: 1px solid var(--admin-nav-rule);
+}
+
 .identity {
   display: flex;
+  flex: 1;
   align-items: center;
-  gap: 0.7rem;
-  min-height: 5.25rem;
-  padding: 1rem 0.85rem;
-  border-bottom: 1px solid var(--admin-nav-rule);
+  gap: 0.55rem;
+  min-width: 0;
 }
 
 .mark {
   display: grid;
   place-items: center;
   flex: none;
-  width: 2.55rem;
+  width: 2.5rem;
   aspect-ratio: 1;
-  border-radius: 0.6rem;
-  background: #325b4b;
+  border: 0;
+  border-radius: 0.58rem;
+  background: #2d5648;
   color: var(--admin-nav-text);
+}
+
+button.mark {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .identityText {
   display: grid;
-  gap: 0.15rem;
-  min-width: 0;
+  gap: 0.16rem;
   flex: 1;
+  min-width: 0;
 }
 
 .identityText small {
   color: var(--admin-nav-muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   line-height: 1.3;
 }
 
 .identityText strong {
+  font-size: 0.93rem;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -85,7 +111,7 @@
   min-height: 44px;
   padding: 0.35rem 0.4rem;
   border: 1px solid #8eaa9f;
-  border-radius: 0.4rem;
+  border-radius: 0.46rem;
   color: var(--admin-ink);
   background: var(--admin-paper);
   font: inherit;
@@ -94,19 +120,48 @@
   text-overflow: ellipsis;
 }
 
-.menuToggle {
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #719185;
+  border-radius: 0.52rem;
+  background: transparent;
+  color: var(--admin-nav-text);
+}
+
+.iconButton:hover,
+button.mark:hover {
+  background: #315b4c;
+}
+
+.menuToggle,
+.drawer {
   display: none;
 }
 
 .nav {
-  display: grid;
-  padding: 0.85rem 0.55rem 0.75rem;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-.group + .group,
-.footer {
-  margin-top: 0.55rem;
-  padding-top: 0.55rem;
+.navBody {
+  flex: 1;
+  min-height: 0;
+  padding: 0.8rem 0.6rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+
+.group + .group {
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--admin-nav-rule);
 }
 
@@ -119,10 +174,10 @@
 }
 
 .groupTitle {
-  margin: 0.15rem 0 0.35rem;
+  margin: 0.12rem 0 0.35rem;
   padding-inline: 0.65rem;
   color: var(--admin-nav-muted);
-  font-size: 0.84rem;
+  font-size: 0.81rem;
   font-weight: 800;
 }
 
@@ -132,11 +187,11 @@
   gap: 0.65rem;
   min-height: 44px;
   padding: 0.45rem 0.65rem;
-  border-radius: 0.55rem;
+  border-radius: 0.52rem;
   color: var(--admin-nav-text);
-  font-size: 0.94rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: 0.91rem;
+  font-weight: 730;
+  line-height: 1.28;
   text-decoration: none;
   overflow-wrap: anywhere;
 }
@@ -147,7 +202,7 @@
 }
 
 .nav a:hover {
-  background: #2d5547;
+  background: #295143;
 }
 
 .nav a[aria-current] {
@@ -160,17 +215,87 @@
   color: #225947;
 }
 
-.sidebar :is(a, button, select):focus-visible {
+.footer {
+  flex: none;
+  padding: 0.65rem 0.6rem;
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--admin-nav-rule);
+}
+
+.sidebar :is(a, button, select):focus-visible,
+.drawer :is(a, button, select):focus-visible,
+.menuToggle:focus-visible {
   outline: 2px solid #ffdd87;
   outline-offset: 2px;
 }
 
-.identityText select:focus-visible {
-  outline-color: #fff;
+@media (min-width: 861px) {
+  :global(body):has(.shell) {
+    padding-inline-start: var(--admin-menu-width);
+  }
+
+  :global(body):has(.shell) :global(.site-header) {
+    height: 72px;
+  }
+
+  :global(body):has(.sidebar[data-compact]) {
+    --admin-menu-width: 4.5rem;
+  }
+
+  .sidebar[data-compact] .sideTop {
+    flex-direction: column;
+    gap: 0.45rem;
+    padding: 0.65rem 0.4rem;
+  }
+
+  .sidebar[data-compact] .groupTitle {
+    display: none;
+  }
+
+  .sidebar[data-compact] .nav a {
+    justify-content: center;
+    width: 44px;
+    margin-inline: auto;
+    padding: 0;
+  }
+
+  .sidebar[data-compact] .linkLabel {
+    position: fixed;
+    inset-inline-start: calc(var(--admin-menu-width) + 0.45rem);
+    z-index: 3;
+    width: max-content;
+    max-width: 16rem;
+    padding: 0.42rem 0.66rem;
+    border: 1px solid #416758;
+    border-radius: 0.44rem;
+    background: var(--admin-nav);
+    color: var(--admin-nav-text);
+    font-size: 0.83rem;
+    visibility: hidden;
+  }
+
+  .sidebar[data-compact] .linkLabel::before {
+    content: "";
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: 1.5rem;
+  }
+
+  .sidebar[data-compact]:not([data-dismissed-hint])
+    a:is(:hover, :focus-visible)
+    .linkLabel {
+    visibility: visible;
+  }
 }
 
-.content {
-  min-width: 0;
+@media (min-width: 861px) and (prefers-reduced-motion: no-preference) {
+  :global(body):has(.shell) {
+    transition: padding-inline-start 180ms ease;
+  }
+
+  .sidebar {
+    transition: width 180ms ease;
+  }
 }
 
 @media (max-width: 860px) {
@@ -178,16 +303,16 @@
     --management-width: min(calc(100% - clamp(1.5rem, 5vw, 3rem)), 46rem);
   }
 
+  :global(body):has(.drawer[open]) {
+    overflow: hidden;
+  }
+
   .shell {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.8rem;
     margin-top: 0.75rem;
   }
 
   .sidebar {
-    position: static;
-    max-height: none;
-    overflow: visible;
+    display: none;
   }
 
   .menuToggle {
@@ -196,41 +321,55 @@
     align-items: center;
     gap: 0.65rem;
     min-height: 48px;
+    margin-bottom: 0.85rem;
     padding: 0.55rem 0.8rem;
     border: 0;
-    border-radius: inherit;
-    background: transparent;
+    border-radius: 0.65rem;
+    background: var(--admin-nav);
     color: var(--admin-nav-text);
     text-align: start;
     font: inherit;
     font-weight: 800;
-    cursor: pointer;
   }
 
   .menuToggle span {
     flex: 1;
   }
 
-  .menuToggle[aria-expanded="true"] > svg:last-child {
-    transform: rotate(180deg);
+  .drawer[open] {
+    display: flex;
+    max-width: none;
+    max-height: none;
+    width: min(86vw, 19rem);
+    padding: 0;
+    overflow: hidden;
   }
 
-  .sidebar:not([data-open]) .menu {
-    display: none;
+  .drawer::backdrop {
+    background: rgb(16 42 33 / 52%);
   }
 
-  .menu .identity {
-    min-height: 4.25rem;
+  .drawerContent {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
   }
 }
 
 @media print {
-  .sidebar {
+  :global(body):has(.shell) {
+    padding-inline-start: 0;
+  }
+
+  .sidebar,
+  .menuToggle,
+  .drawer[open] {
     display: none;
   }
 
   .shell {
-    display: block;
     width: 100%;
     margin: 0;
   }

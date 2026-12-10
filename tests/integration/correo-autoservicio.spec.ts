@@ -452,7 +452,9 @@ test("un colegio verifica su correo y crea la cuenta docente sin enviar invitaci
     await teacher.getByRole("link", { name: "Mi panel", exact: true }).click();
     await expect(teacher).toHaveURL(panel);
     await expect(
-      teacher.getByText("Docente · Institución educativa"),
+      teacher
+        .locator("#licencias")
+        .getByText("Institución educativa · Docente", { exact: true }),
     ).toBeVisible();
     await expect(
       teacher.getByRole("heading", { name: "Equipo docente" }),

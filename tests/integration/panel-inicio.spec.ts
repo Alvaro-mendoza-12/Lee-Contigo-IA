@@ -44,6 +44,9 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   const sidebar = page.getByRole("navigation", { name: "Menú del panel" });
   await expect(menu).toHaveAttribute("aria-expanded", "false");
   await menu.click();
+  const drawer = page.getByRole("dialog", { name: "Menú del panel" });
+  await expect(drawer).toBeVisible();
+  expect(await drawer.boundingBox()).toMatchObject({ x: 0, y: 0, height: 844 });
   await expect(
     sidebar.getByRole("link", { name: "Resumen", exact: true }),
   ).toHaveAttribute("aria-current", "page");
@@ -53,7 +56,7 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   });
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
-  await expect(sidebar).toBeHidden();
+  await expect(drawer).toBeHidden();
   await menu.click();
   await sidebar
     .getByRole("link", { name: "Equipo docente", exact: true })
@@ -136,6 +139,9 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
     name: "Administración del colegio",
   });
   await expect(sidebar).toBeVisible();
+  const rail = sidebar.locator("..");
+  expect(await rail.boundingBox()).toMatchObject({ x: 0, y: 0, height: 1000 });
+  await expect(rail).toHaveCSS("width", "256px");
   expect((await sidebar.boundingBox())!.x).toBeLessThan(
     (await summary.boundingBox())!.x,
   );
@@ -160,11 +166,51 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
     path: info.outputPath("panel-izquierdo-1440.png"),
     style: "nextjs-portal { display: none; }",
   });
+  const expandedLeft = (await summary.boundingBox())!.x;
+  await page.getByRole("button", { name: "Plegar menú" }).click();
+  const expand = page.getByRole("button", { name: "Expandir menú" });
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expect(rail).toHaveCSS("width", "72px");
+  await expect
+    .poll(async () => (await summary.boundingBox())!.x)
+    .toBeLessThan(expandedLeft - 120);
+
+  const home = sidebar.getByRole("link", { name: "Resumen", exact: true });
+  const hint = home.getByText("Resumen", { exact: true });
+  await expect(hint).toBeHidden();
+  await page.keyboard.press("Tab");
+  await expect(home).toBeFocused();
+  await expect(hint).toBeVisible();
+  expect((await hint.boundingBox())!.x).toBeGreaterThan(72);
+  await page.keyboard.press("Escape");
+  await expect(hint).toBeHidden();
+  await home.hover();
+  await expect(hint).toBeVisible();
+  await page.screenshot({
+    path: info.outputPath("panel-etiqueta-1440.png"),
+    style: "nextjs-portal { display: none; }",
+  });
+  await page.keyboard.press("Escape");
+  await page.mouse.move(320, 10);
+  await page.screenshot({
+    path: info.outputPath("panel-iconos-1440.png"),
+    style: "nextjs-portal { display: none; }",
+  });
+  await page.evaluate(() =>
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
+  );
+  expect(await rail.boundingBox()).toMatchObject({ x: 0, y: 0, height: 1000 });
   const activities = sidebar.getByRole("link", {
     name: "Actividades y materiales",
   });
   await activities.click();
   await expect(activities).toHaveAttribute("aria-current", "page");
+  await expect(expand).toBeVisible();
+  await page.reload();
+  await expect(expand).toHaveAttribute("aria-expanded", "false");
+  await expand.click();
+  await expect(page.getByRole("button", { name: "Plegar menú" })).toBeVisible();
+  await expect(rail).toHaveCSS("width", "256px");
   await expect(
     page.getByRole("heading", { name: "Lectores y grupos" }),
   ).toHaveCount(0);

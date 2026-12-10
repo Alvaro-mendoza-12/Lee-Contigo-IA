@@ -1,23 +1,40 @@
 import { Suspense, type ReactNode } from "react";
+import { cookies } from "next/headers";
+import { adminMenuCookie, compactMenuValue } from "@/lib/admin-menu-preference";
 import { listAdultWorkspaces } from "@/lib/workspace-client";
 import { AdminSidebar, OperationsSidebar } from "./admin-sidebar";
 import styles from "./admin-shell.module.css";
 
-/**
- * Shared frame for the adult administration area (/panel and /aula): a
- * vertical menu on the left and one section at a time on the right.
- */
 export async function AdminShell({ children }: { children: ReactNode }) {
-  const { workspaces } = await listAdultWorkspaces();
+  const [{ workspaces }, initialCompact] = await Promise.all([
+    listAdultWorkspaces(),
+    readMenuPreference(),
+  ]);
   return (
-    <AdminFrame navigation={<AdminSidebar workspaces={workspaces} />}>
+    <AdminFrame
+      navigation={
+        <AdminSidebar workspaces={workspaces} initialCompact={initialCompact} />
+      }
+    >
       {children}
     </AdminFrame>
   );
 }
 
-export function OperationsShell({ children }: { children: ReactNode }) {
-  return <AdminFrame navigation={<OperationsSidebar />}>{children}</AdminFrame>;
+export async function OperationsShell({ children }: { children: ReactNode }) {
+  return (
+    <AdminFrame
+      navigation={
+        <OperationsSidebar initialCompact={await readMenuPreference()} />
+      }
+    >
+      {children}
+    </AdminFrame>
+  );
+}
+
+async function readMenuPreference() {
+  return (await cookies()).get(adminMenuCookie)?.value === compactMenuValue;
 }
 
 function AdminFrame({

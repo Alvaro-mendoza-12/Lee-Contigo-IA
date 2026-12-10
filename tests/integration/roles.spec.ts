@@ -215,7 +215,10 @@ test("los cinco perfiles acceden a su panel; el selector y los informes comprueb
       const teamLink = workspaceMenu.getByRole("link", { name: "Equipo docente", exact: true });
       if (role === "centro") {
         await expect(teamLink).toBeVisible();
-        const switcher = page.getByLabel("Cambiar espacio");
+        const switcher = page.getByRole("combobox", { name: "Cambiar espacio" });
+        await page.getByRole("button", { name: "Plegar menú" }).click();
+        await page.getByRole("button", { name: "Cambiar espacio" }).click();
+        await expect(switcher).toBeFocused();
         await switcher.selectOption(family);
         await expect(page).toHaveURL(new RegExp(`/panel\\?espacio=${family}$`));
         await expect(switcher).toHaveValue(family);
