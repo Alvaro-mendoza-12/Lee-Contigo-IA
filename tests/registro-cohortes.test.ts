@@ -38,6 +38,12 @@ const follow = {
   cuentas_mes: 1,
   captacion: 0,
 };
+test("la cohorte escolar anual vence en enero aunque la primera compra fuera en julio", () => {
+  const first = { ...baseline, plan: "school-reader-year", mes: "2026-07", cohorte: "2026-07" };
+  const renewal = { ...follow, plan: first.plan, cohorte: first.cohorte, mes: "2027-01" };
+  assert.equal(registry.validate([first, renewal], "2027-02")[1].vencen, 2);
+  assert.throws(() => registry.validate([first, { ...renewal, mes: "2026-12" }], "2027-02"));
+});
 test("Los indicadores vacíos distinguen falta de evidencia de una tasa cero", () => {
   const report = registry.summarize([]);
   assert.equal(report.altas, 0);
@@ -137,14 +143,15 @@ test("Un cierre requiere costos medidos, adquisiciones compatibles y renovacione
   );
 });
 test("La evidencia de dos cohortes, tres vencimientos y margen admite revisión y detecta faltantes", () => {
-  const plan = "school-month",
+  // Two schools of 25 readers on the monthly offer: 2 × 25 × S/ 4,90.
+  const plan = "school-reader-month",
     start = {
       ...baseline,
       plan,
       altas: 2,
       ofertas: 3,
-      bruto: 240,
-      ingreso: 204,
+      bruto: 245,
+      ingreso: 208,
       cuentas_mes: 2,
       captacion: 35,
     };
@@ -201,6 +208,14 @@ test("El control local elimina referencias privadas y agrupa los céntimos por m
   );
   assert.throws(() => summarizeLedger([record, record]));
   assert.throws(() => summarizeLedger([{ ...record, currency: "USD" }]));
+  // Per-reader school orders and historical blocks of 25 are both summarised.
+  assert.equal(
+    summarizeLedger([
+      { ...record, planId: "school-reader-year", amountMinor: 378000 },
+      { ...record, orderId: "orden-b", planId: "school-month", amountMinor: 12000 },
+    ]),
+    "mes,plan,pagos,bruto_centimos\n2026-01,school-month,1,12000\n2026-01,school-reader-year,1,378000\n",
+  );
   assert.ok(!csv.includes("privad"));
   const ctrl = registry.controlCsv(csv, latest);
   assert.deepEqual(

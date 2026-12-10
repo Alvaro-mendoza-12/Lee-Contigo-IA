@@ -19,6 +19,8 @@ const errors: Record<string, string> = {
   workspace_suspended:
     "El espacio está suspendido. Contacta con el equipo del piloto.",
   already_member: "Esta persona ya pertenece al espacio.",
+  teacher_limit:
+    "El plan alcanzó su cupo de docentes. Revisa el equipo y sus invitaciones o cotiza más capacidad en Planes.",
   rate_limited:
     "Alcanzaste el límite de altas por ahora. Inténtalo de nuevo más tarde.",
   mailbox_unverified:

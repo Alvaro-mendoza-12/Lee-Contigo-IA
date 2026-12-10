@@ -1,5 +1,13 @@
 import { pathToFileURL } from "node:url";
-const plans = new Set(["family-month", "family-year", "school-month"]);
+// school-month (blocks of 25) only appears in historical ledgers.
+const plans = new Set([
+  "individual-month",
+  "family-month",
+  "family-year",
+  "school-reader-month",
+  "school-reader-year",
+  "school-month",
+]);
 const formatter = new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Lima",
   year: "numeric",

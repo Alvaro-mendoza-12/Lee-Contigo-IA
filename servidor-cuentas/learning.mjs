@@ -271,6 +271,14 @@ export function createLearning(
     ON CONFLICT(profile_id) DO UPDATE SET username=excluded.username,salt=excluded.salt,
     password_hash=excluded.password_hash,set_by=excluded.set_by,updated_at=excluded.updated_at`,
   );
+  const groupCount = db.prepare(
+    "SELECT count(*) AS n FROM learning_groups WHERE workspace_id=?",
+  );
+  // «Colegio gratuito» allows one group. Existing groups are never removed.
+  function groupsFull(ws, access) {
+    const { groups } = workspacePlan(access, access.kind);
+    return groups !== undefined && groupCount.get(ws).n >= groups;
+  }
   function storeCredential(profileId, credential, subject) {
     const taken = credentialByUsername.get(credential.username);
     if (taken && taken.profile_id !== profileId) fail(409, "username_taken");
@@ -845,6 +853,7 @@ export function createLearning(
           personal: access.personal,
           active: access.active,
           ...(school && { booksEnabled: true }),
+          ...(school && groupsFull(ws, access) && { groupsFull: true }),
           realReadersEnabled: parentConsent.canCreate(subject, access),
           schoolReadersEnabled: Boolean(
             school &&
@@ -972,14 +981,8 @@ export function createLearning(
             fail(409, "creation_conflict");
           return { id };
         }
-        if (
-          db
-            .prepare(
-              "SELECT count(*) AS n FROM learning_groups WHERE workspace_id=?",
-            )
-            .get(ws).n >= 120
-        )
-          fail(409, "limit_reached");
+        if (groupsFull(ws, access)) fail(409, "group_limit");
+        if (groupCount.get(ws).n >= 120) fail(409, "limit_reached");
         db.prepare("INSERT INTO learning_groups VALUES(?,?,?,?,?)").run(
           id,
           ws,

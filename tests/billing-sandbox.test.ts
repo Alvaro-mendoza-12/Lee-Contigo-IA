@@ -110,16 +110,18 @@ test("el laboratorio cotiza según catálogo, concilia exactamente una vez y emi
 });
 
 test("una compra escolar de prueba activa sus plazas y deja cero ingresos registrados", () => {
+  // 84 readers (1.º a 3.º, three classrooms of 28) on the school-year offer.
   const schoolQuote = {
     ...quote,
     client: "TEST-COLEGIO-1",
-    plan: "school-month",
-    quantity: 2,
+    plan: "school-reader-year",
+    quantity: 84,
   };
-  const schoolConfirm = { ...confirm, amountMinor: 24000 };
+  const schoolConfirm = { ...confirm, amountMinor: 378000 };
   const pending = simulateBilling([schoolQuote]).orders[0];
   assert.equal(pending.activeSeats, 0);
-  assert.equal(pending.seats, 50);
+  assert.equal(pending.seats, 84);
+  assert.equal(pending.amountMinor, 84 * 4500);
   assert.throws(
     () => simulateBilling([schoolQuote, confirm]),
     /importe_o_moneda_distintos/,
@@ -130,16 +132,70 @@ test("una compra escolar de prueba activa sus plazas y deja cero ingresos regist
   assert.equal(result.mode, "sandbox");
   assert.equal(result.registersSales, false);
   assert.equal(result.orders.length, 1);
-  const activated = result.orders[0];
-  assert.equal(activated.amountMinor, 24000);
-  assert.equal(activated.activeSeats, 50);
+  const scheduled = result.orders[0];
+  assert.equal(scheduled.subscriptionStatus, "scheduled");
+  assert.equal(scheduled.activeSeats, 0);
+  assert.equal(new Date(scheduled.startsAt).toISOString(), "2028-03-01T05:00:00.000Z");
+  const activated = simulateBilling([
+    ...steps,
+    { op: "inspect", order, at: "2028-03-01T05:00:00.000Z" },
+  ]).orders[0];
+  assert.equal(activated.amountMinor, 378000);
+  assert.equal(activated.activeSeats, 84);
   assert.equal(activated.receipt?.fiscal, false);
+  assert.equal(
+    new Date(activated.endsAt).toISOString(),
+    "2029-01-01T05:00:00.000Z",
+  );
 
   const expired = simulateBilling([
     ...steps,
     { op: "inspect", order, at: new Date(activated.endsAt).toISOString() },
   ]).orders[0];
   assert.equal(expired.activeSeats, 0);
+
+  const renewalOrder = "TEST-COLEGIO-NEXT";
+  const renewAt = "2028-12-15T12:00:00.000Z";
+  const renewal = [
+    ...steps,
+    { ...schoolQuote, at: renewAt, order: renewalOrder, previous: order, quantity: 101 },
+    { ...schoolConfirm, at: renewAt, order: renewalOrder, ref: "TEST-NUEVO-PAGO", amountMinor: 454000 },
+  ];
+  const december = simulateBilling(renewal).orders;
+  assert.deepEqual(december.map(({ activeSeats }) => activeSeats), [84, 0]);
+  assert.equal(new Date(december[1].startsAt).toISOString(), "2029-03-01T05:00:00.000Z");
+  const march = simulateBilling([
+    ...renewal,
+    { op: "inspect", order: renewalOrder, at: "2029-03-01T05:00:00.000Z" },
+  ]).orders;
+  assert.deepEqual(march.map(({ activeSeats }) => activeSeats), [0, 101]);
+});
+
+test("el laboratorio cotiza los colegios por lector, con mínimo de 25 y tramos anuales", () => {
+  const school = (plan: string, quantity: number) =>
+    simulateBilling([
+      { ...quote, client: "TEST-COLEGIO-2", plan, quantity },
+    ]).orders[0];
+  // Below the minimum a school is billed 25 seats.
+  const small = school("school-reader-month", 12);
+  assert.equal(small.seats, 25);
+  assert.equal(small.amountMinor, 25 * 490);
+  assert.equal(small.period, "monthly");
+  assert.equal(school("school-reader-month", 84).amountMinor, 84 * 490);
+  assert.equal(school("school-reader-year", 25).amountMinor, 25 * 4500);
+  // Graduated tiers: 100 × S/ 45 + 50 × S/ 40.
+  assert.equal(school("school-reader-year", 150).amountMinor, 650000);
+  assert.equal(
+    school("school-reader-year", 400).amountMinor,
+    100 * 4500 + 200 * 4000 + 100 * 3500,
+  );
+  for (const quantity of [0, 2501, 1.5])
+    assert.throws(
+      () => school("school-reader-year", quantity),
+      /plan_o_cantidad_invalida/,
+    );
+  // The former block offer is no longer in the catalogue.
+  assert.throws(() => school("school-month", 1), /plan_o_cantidad_invalida/);
 });
 
 test("cancelar un pedido y dejarlo expirar impiden confirmación; el vencimiento de una licencia termina sus plazas", () => {
@@ -197,7 +253,12 @@ test("la renovación explícita conserva el día de aniversario y respeta client
     /renovacion_invalida/,
   );
   assert.throws(
-    () => simulateBilling([quote, confirm, { ...next, plan: "school-month" }]),
+    () =>
+      simulateBilling([
+        quote,
+        confirm,
+        { ...next, plan: "school-reader-month", quantity: 25 },
+      ]),
     /segmento_distinto/,
   );
   assert.throws(

@@ -20,6 +20,8 @@ const errors: Record<string, string> = {
   forbidden: "Tu cuenta carece de permiso para esta acción.",
   license_inactive: "Necesitas una licencia vigente para continuar.",
   capacity_exceeded: "La solicitud supera las plazas disponibles.",
+  teacher_limit:
+    "El plan alcanzó su cupo de docentes. La dirección puede revisar el equipo y sus invitaciones o cotizar más capacidad en Planes.",
   not_found: "El registro ya no está disponible.",
   invalid_code:
     "Revisa el código y entra con el correo que recibió la invitación.",

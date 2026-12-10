@@ -127,7 +127,7 @@ test("inicio gratuito limita perfiles y materiales, y conserva la lectura al alc
   );
 });
 
-test("cuota de IA persiste por cuenta, y la prueba institucional vence sin volver a empezar", async (t) => {
+test("cuota de IA persiste por cuenta, y la prueba institucional vence sin volver a empezar ni perder el acceso", async (t) => {
   const { rpc, tick } = await setup(t);
   const { workspaceId } = await rpc("create", {
     name: "Escuela de prueba",
@@ -152,8 +152,16 @@ test("cuota de IA persiste por cuenta, y la prueba institucional vence sin volve
   assert.equal((await rpc("story-usage")).used, 2);
   await tick(Date.UTC(2026, 8, 15, 15));
   assert.equal((await rpc("story-usage")).used, 0);
+  const trial = (await rpc("summary", { workspaceId })).license;
+  assert.equal(trial.source, "starter");
+  assert.equal(trial.active, true);
+  // Six weeks after the sign-up the trial ends; activating it again does not
+  // restart it, and the school continues on «Colegio gratuito».
+  await tick(Date.UTC(2026, 8, 1, 15) + limits.schoolTrial.days * 86_400_000);
   await rpc("activate-starter", { workspaceId });
   const result = await rpc("summary", { workspaceId });
-  assert.equal(result.license.active, false);
-  assert.equal(result.license.source, "starter");
+  assert.equal(result.license.source, "school-free");
+  assert.equal(result.license.active, true);
+  assert.equal(result.license.capacity, limits.schoolFree.seats);
+  assert.equal(result.usage.label, limits.schoolFree.label);
 });

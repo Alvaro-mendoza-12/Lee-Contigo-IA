@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { supportEmail, supportLink } from "@/lib/support";
 import { registrationPolicies } from "@/servidor-cuentas/registration-policies.mjs";
+import limits from "@/servidor-cuentas/plan-limits.json";
 
 export const metadata = { title: "Condiciones de la beta de LeeContigo" };
 
@@ -20,9 +21,10 @@ export default function BetaTerms() {
         El panel muestra las plazas, la vigencia y el uso. Las cuotas semanales
         se renuevan el lunes a las 00:00 en Lima. Agotar una cuota limita nuevas
         asignaciones o borradores y conserva el historial. La prueba
-        institucional termina a los 14 días. La persona titular puede invitar o
-        retirar a otros adultos. El pago de los planes publicados está
-        deshabilitado.
+        institucional dura {limits.schoolTrial.days / 7} semanas para nuevas
+        activaciones. Al terminar se aplican las cuotas de {limits.schoolFree.label}.
+        El panel muestra la fecha de fin de cada prueba. La persona titular puede
+        invitar o retirar a otros adultos. El pago está en demostración.
       </p>
       <h2>Actividades y materiales</h2>
       <p>

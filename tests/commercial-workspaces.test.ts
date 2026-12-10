@@ -72,7 +72,7 @@ test("solo el operador concede un piloto con fecha y cupos; los reintentos no am
     reference: "EDU-001",
   };
   await assert.rejects(
-    rpc("order", { workspaceId, planId: "school-month", quantity: 1 }),
+    rpc("order", { workspaceId, planId: "school-reader-year", quantity: 25 }),
     /invalid_input/,
   );
   await assert.rejects(
@@ -410,8 +410,8 @@ test("solo un adulto con el correo invitado puede ingresar, los permisos se apli
   await assert.rejects(
     f.request(teacher.sessionToken, "order", {
       workspaceId,
-      planId: "school-month",
-      quantity: 1,
+      planId: "school-reader-month",
+      quantity: 25,
     }),
     /invalid_input/,
   );

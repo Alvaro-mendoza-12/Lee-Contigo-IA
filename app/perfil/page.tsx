@@ -32,7 +32,7 @@ type Summary = {
   license: {
     active: boolean;
     suspended: boolean;
-    source: "starter" | "pilot" | "paid" | null;
+    source: "starter" | "pilot" | "paid" | "school-free" | null;
     capacity: number;
     used: number;
     endsAt: number | null;

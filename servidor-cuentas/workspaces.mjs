@@ -3,8 +3,10 @@ import {
   allowanceSummary,
   personalUsage,
   reserveFeature,
+  schoolFreePlan,
   startPlan,
   starterPlan,
+  workspacePlan,
   workspaceUsage,
 } from "./plan-usage.mjs";
 import offers from "./offers.json" with { type: "json" };
@@ -150,8 +152,20 @@ export function createWorkspaces(db, now, write) {
     const last = term ?? previousTerm.get(id, t);
     const starter = !last && starterTerm.get(id);
     if (starter) {
-      const active =
-        !space.suspended && (starter.ends_at === null || t < starter.ends_at);
+      const running = starter.ends_at === null || t < starter.ends_at;
+      // A school whose trial ended keeps its data and keeps working on
+      // «Colegio gratuito». A paid or pilot term always takes precedence.
+      if (!running && starter.kind === "school")
+        return {
+          source: "school-free",
+          active: !space.suspended,
+          capacity: space.suspended ? 0 : schoolFreePlan.seats,
+          planId: null,
+          endsAt: null,
+          trialEndedAt: starter.ends_at,
+          suspended: Boolean(space.suspended),
+        };
+      const active = !space.suspended && running;
       return {
         source: "starter",
         active,
@@ -199,6 +213,21 @@ export function createWorkspaces(db, now, write) {
       .get(id, now()).n;
     if (value.used >= Math.min(value.capacity, min ?? value.capacity))
       fail(409, "capacity_exceeded");
+  }
+  // «Colegio gratuito» admits one teacher besides the owner. When an adult is
+  // added, pending invitations to other addresses count as taken places.
+  function requireTeacherPlace(id, kind, email, countInvitations = true) {
+    if (kind !== "school") return;
+    const { teachers } = workspacePlan(license(id), kind);
+    if (teachers === undefined) return;
+    const taken = db
+      .prepare(
+        `SELECT (SELECT COUNT(*) FROM workspace_members WHERE workspace_id=? AND role='teacher')
+        + (SELECT COUNT(*) FROM workspace_invitations WHERE ?=1 AND workspace_id=? AND role='teacher'
+        AND expires_at>? AND email<>?) AS n`,
+      )
+      .get(id, Number(countInvitations), id, now(), email).n;
+    if (taken >= teachers) fail(409, "teacher_limit");
   }
   const pilotFields = `workspace_id AS workspaceId,reference,seats,days,operator,
     starts_at AS startsAt,ends_at AS endsAt,'pilot' AS source,
@@ -372,6 +401,7 @@ export function createWorkspaces(db, now, write) {
       )
       .get(email, space.id);
     if (existing) fail(409, "already_member");
+    requireTeacherPlace(space.id, space.kind, email);
     const count = db
       .prepare(
         "SELECT COUNT(*) AS n FROM workspace_invitations WHERE workspace_id=? AND expires_at>? AND email<>?",
@@ -402,6 +432,7 @@ export function createWorkspaces(db, now, write) {
         .get(email, space.id)
     )
       fail(409, "already_member");
+    requireTeacherPlace(space.id, space.kind, email);
     // Accounts that never signed in count like pending invitations.
     const waiting = db
       .prepare(
@@ -479,7 +510,7 @@ export function createWorkspaces(db, now, write) {
         const space = requireMember(subject, input.workspaceId, true);
         if (space.suspended) fail(409, "workspace_suspended");
         const current = license(space.id);
-        if (current.source && current.source !== "starter")
+        if (current.source && !["starter", "school-free"].includes(current.source))
           fail(409, "existing_license");
         startPlan(db, space, subject, now());
         return { workspaceId: space.id };
@@ -521,13 +552,14 @@ export function createWorkspaces(db, now, write) {
           fail(400, "invalid_code");
         const invite = db
           .prepare(
-            `SELECT i.* FROM workspace_invitations i JOIN accounts a ON a.email=i.email JOIN workspaces w ON w.id=i.workspace_id
+            `SELECT i.*,w.kind FROM workspace_invitations i JOIN accounts a ON a.email=i.email JOIN workspaces w ON w.id=i.workspace_id
           WHERE a.id=? AND i.digest=? AND i.expires_at>? AND w.suspended=0`,
           )
           .get(subject, digest(input.code), now());
         if (!invite) fail(400, "invalid_code");
         const term = license(invite.workspace_id);
         if (term.source && !term.active) fail(400, "invalid_code");
+        requireTeacherPlace(invite.workspace_id, invite.kind, invite.email, false);
         db.prepare(
           "INSERT INTO workspace_members VALUES(?,?,?) ON CONFLICT(workspace_id,subject) DO NOTHING",
         ).run(invite.workspace_id, subject, invite.role);

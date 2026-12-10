@@ -18,7 +18,7 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
     page.getByText(/39[.,]80 menos que 12 mensualidades/),
   ).toBeVisible();
   await expect(
-    page.getByText(/4[.,]80 por lector al mes.*26 lectores.*240[.,]00/),
+    page.getByText(/336[.,]00 menos que 10 mensualidades/),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Pagar · solo demostración" }),
@@ -27,10 +27,14 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
   await page.getByLabel("Plan de muestra").selectOption("family-year");
   await expect(payment).toContainText(/199[.,]00/);
   await expect(payment).toContainText("3 plazas · por año");
-  await page.getByLabel("Plan de muestra").selectOption("school-month");
-  await page.getByLabel("Bloques de 25 lectores").fill("2");
-  await expect(payment).toContainText(/240[.,]00/);
-  await expect(payment).toContainText("50 plazas · por mes");
+  await page.getByLabel("Plan de muestra").selectOption("school-reader-month");
+  const readers = page.getByLabel("Lectores del colegio");
+  await readers.fill("26");
+  await expect(payment).toContainText(/127[.,]40/);
+  await expect(payment).toContainText("26 plazas · por mes");
+  await page.getByLabel("Plan de muestra").selectOption("school-reader-year");
+  await readers.fill("101");
+  await expect(payment).toContainText(/4[,.\s]?540[.,]00/);
   await expect(payment.getByRole("button", { name: /Pagar/ })).toBeDisabled();
   await expect(
     page.getByRole("link", { name: /Consultar a administracion/ }),
@@ -48,7 +52,7 @@ test("una familia puede comparar condiciones y abrir su alta desde móvil o escr
     /19[.,]90.*199[.,]00/,
   );
   expect(new URL(schoolDraft!).searchParams.get("body")).toMatch(
-    /120[.,]00 al mes por bloque de 25 plazas/,
+    /4[.,]90 por lector al mes.*45[.,]00 por lector al año lectivo.*25 lectores/,
   );
   expect(
     await page.evaluate(

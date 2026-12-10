@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import offers from "./offers.json" with { type: "json" };
+import { billedSeats, schoolAnnualId, schoolPriceMinor, schoolYearTerm, validReaders } from "./school-pricing.mjs";
 
 const day = 86_400_000;
 const fields = {
@@ -99,12 +100,11 @@ export function simulateBilling(steps) {
       if (step.op === "quote") {
         const offer = offers.find((item) => item.id === step.plan);
         const client = testId(step.client);
+        // Families buy one plan; a school quotes its readers (seats per school).
         const qty = step.quantity;
+        const school = offer?.kind === "school";
         requireValue(
-          offer &&
-            Number.isInteger(qty) &&
-            qty >= 1 &&
-            qty <= (offer.kind === "family" ? 1 : 100),
+          offer && (school ? validReaders(offer, qty) : qty === 1),
           "plan_o_cantidad_invalida",
         );
         const previous =
@@ -152,8 +152,10 @@ export function simulateBilling(steps) {
           kind: offer.kind,
           period: offer.period,
           quantity: qty,
-          seats: offer.unitSeats * qty,
-          amountMinor: offer.unitPriceMinor * qty,
+          seats: school ? billedSeats(offer, qty) : offer.unitSeats * qty,
+          amountMinor: school
+            ? schoolPriceMinor(offer, qty)
+            : offer.unitPriceMinor * qty,
           currency: offer.currency,
           previous,
           createdAt: now,
@@ -213,7 +215,12 @@ export function simulateBilling(steps) {
         order.anchor = contiguous
           ? previous.anchor
           : new Date(now).getUTCDate();
-        order.endsAt = calendarEnd(order.startsAt, order.period, order.anchor);
+        if (order.plan === schoolAnnualId) {
+          const annual = offers.find((offer) => offer.id === order.plan);
+          Object.assign(order, schoolYearTerm(annual, order.startsAt));
+        } else {
+          order.endsAt = calendarEnd(order.startsAt, order.period, order.anchor);
+        }
         order.confirmedAt = now;
         order.confirmation = ref;
       } else if (step.op === "receipt") {

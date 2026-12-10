@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { expect, test } from "@playwright/test";
 import { confirmAdultRegistration, operator } from "./helpers/comercial";
 
@@ -20,6 +21,12 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   await expect(
     page.getByRole("heading", { name: "Colegio Nube" }),
   ).toBeVisible();
+  await expect(page.locator("#licencias")).toContainText(
+    "Prueba institucional",
+  );
+  await expect(page.locator("#licencias")).toContainText(
+    "0 de 30 plazas ocupadas",
+  );
   await page.screenshot({
     path: info.outputPath("inicio-390.png"),
     fullPage: true,
@@ -154,4 +161,35 @@ test("la dirección avanza de su primer grupo a una lectura y verifica el correo
   expect(new URL(page.url()).searchParams.get("espacio")).toBe(
     new URL(panel).searchParams.get("espacio"),
   );
+
+  const space = new URL(panel).searchParams.get("espacio")!;
+  const db = new DatabaseSync(process.env.LEECONTIGO_E2E_DB!);
+  try {
+    expect(
+      db
+        .prepare(
+          "UPDATE workspace_starter_terms SET ends_at=? WHERE workspace_id=?",
+        )
+        .run(Date.now() - 1, space).changes,
+    ).toBe(1);
+  } finally {
+    db.close();
+  }
+  await page.goto(panel);
+  const plan = page.locator("#licencias");
+  await expect(plan).toContainText("Colegio gratuito");
+  await expect(plan).toContainText("1 de 30 plazas ocupadas");
+  await expect(
+    plan.getByRole("link", { name: "Cotizar plan escolar" }),
+  ).toHaveAttribute("href", "/colegios#estimate-title");
+  await plan.getByRole("link", { name: "Abrir el aula de lectura" }).click();
+  await expect(
+    page.getByText("El plan alcanzó su cupo de grupos", { exact: false }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Guardar grupo" })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByText("Grupo Colibrí", { exact: true }).first(),
+  ).toBeVisible();
 });

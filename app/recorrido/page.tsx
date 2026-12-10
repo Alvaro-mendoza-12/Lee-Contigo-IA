@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BookOpen, School, UsersRound } from "lucide-react";
 import { samples } from "@/lib/learning";
+import limits from "@/servidor-cuentas/plan-limits.json";
 import sampleStyles from "../muestra/muestra.module.css";
 import styles from "./recorrido.module.css";
 
@@ -109,8 +110,8 @@ export default function Tour() {
           <h2 id="acceso">Empezar con una cuenta adulta</h2>
           <p>
             Crea tu espacio familiar gratuito o elige la prueba institucional de
-            14 días. Después puedes asignar actividades y consultar sus
-            resultados con perfiles ficticios.
+            {limits.schoolTrial.days / 7} semanas. Puedes asignar actividades
+            y consultar sus resultados con perfiles ficticios.
           </p>
           <p>
             Los planes muestran precios de ejemplo. El pago está deshabilitado.

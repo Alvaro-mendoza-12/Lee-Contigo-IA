@@ -40,11 +40,11 @@ type PlanAllowances = {
   printableSummary: boolean;
 };
 type Summary = {
-  usage: { label: string; assignments: Limit; materials: Limit } | null;
+  usage: { label: string; assignments: Limit; materials: Limit; groups?: number | null; teachers?: number | null } | null;
   workspace: AdultWorkspace;
   license: {
     active: boolean;
-    source: "paid" | "pilot" | "starter" | null;
+    source: "paid" | "pilot" | "starter" | "school-free" | null;
     suspended: boolean;
     capacity: number;
     used: number;
@@ -514,12 +514,12 @@ export default async function Panel({
                     : "Familia"}
               </span>
               <h2>{data.workspace.name}</h2>
-              {data.license.source === "starter" && (
+              {(data.license.source === "starter" || data.license.source === "school-free" || data.license.source === "paid") && (
                 <strong>
                   {data.usage?.label ??
                     (data.license.suspended
                       ? "Espacio suspendido"
-                      : "Prueba institucional finalizada")}
+                      : "Sin licencia vigente")}
                 </strong>
               )}
               {data.license.source === "pilot" && (
@@ -551,6 +551,13 @@ export default async function Panel({
                   ? " · Vigente hasta el " + date(data.license.endsAt)
                   : ""}
               </p>
+              {data.license.active && data.license.source === "school-free" && (
+                <p>
+                  La prueba terminó. Tus grupos, docentes y lecturas se conservan.
+                  El plan admite hasta {data.usage?.groups ?? 1} grupo y{" "}
+                  {data.usage?.teachers ?? 1} docente para nuevas altas.
+                </p>
+              )}
             </div>
             {(data.license.active || data.license.endsAt !== null) && (
               <div className={styles.licenseActions}>
@@ -562,6 +569,11 @@ export default async function Panel({
                     ? "Abrir el aula de lectura"
                     : "Consultar el avance guardado"}
                 </Link>
+                {data.license.active && data.license.source === "school-free" && data.workspace.role === "owner" && (
+                  <Link className={styles.secondary} href="/colegios#estimate-title">
+                    Cotizar plan escolar
+                  </Link>
+                )}
                 {institutional && termEnded !== null && (
                   <a
                     className={styles.secondary}

@@ -7,6 +7,10 @@ import { openAccounts } from "../servidor-cuentas/store.mjs";
 import { registrationPolicies } from "../servidor-cuentas/registration-policies.mjs";
 import plans from "../servidor-cuentas/plan-limits.json" with { type: "json" };
 import offers from "../servidor-cuentas/offers.json" with { type: "json" };
+import {
+  schoolOffers,
+  schoolPriceMinor,
+} from "../servidor-cuentas/school-pricing.mjs";
 
 // Cost hypotheses from docs/mercado-beta.md («Costos del recorrido») and
 // docs/negocio-empresarial.md: Eleven Flash v2.5 at USD 0.04 per 1,000
@@ -17,26 +21,37 @@ const netOfTax = (minor: number) => minor / 100 / 1.18;
 const monthlyVoiceCost = (weeklyCharacters: number) =>
   ((weeklyCharacters * weeksPerMonth) / 1000) * penPerThousandCharacters;
 const price = (id: string) => offers.find((offer) => offer.id === id)!.unitPriceMinor;
+// The smallest school contract: 25 readers on the monthly offer (S/ 122,50).
+const schoolMinimumMonth = schoolPriceMinor(
+  schoolOffers(offers).monthly,
+  plans.school.seats,
+);
 
 test("la voz de cada plan de pago cuesta como máximo un 25 % de su ingreso neto", () => {
   // Adults per contract that may use their whole allowance: allowances are per
-  // adult and never grow with school blocks, as with story drafts.
+  // adult and never grow with school seats, as with story drafts.
+  assert.equal(schoolMinimumMonth, 25 * 490);
   const paid = [
     { plan: plans.individual, adults: 1, minor: price("individual-month") },
     { plan: plans.family, adults: 1, minor: price("family-month") },
-    { plan: plans.school, adults: 3, minor: price("school-month") },
+    { plan: plans.school, adults: 3, minor: schoolMinimumMonth },
   ];
   for (const { plan, adults, minor } of paid)
     assert.ok(
       monthlyVoiceCost(plan.voiceCharacters) * adults <= netOfTax(minor) * 0.25,
       plan.label,
     );
-  // Free and trial voice are acquisition costs with a fixed ceiling.
-  assert.ok(monthlyVoiceCost(plans.free.voiceCharacters) <= 1);
-  const trialWeeks = plans.schoolTrial.days / 7;
-  assert.ok(
-    monthlyVoiceCost(plans.schoolTrial.voiceCharacters) * (trialWeeks / weeksPerMonth) <= 2,
-  );
+  // Free voice is an acquisition cost with a fixed monthly ceiling, also on
+  // the free school plan that follows the trial.
+  for (const plan of [plans.free, plans.schoolFree])
+    assert.ok(monthlyVoiceCost(plan.voiceCharacters) <= 1, plan.label);
+  // The six-week trial costs at most S/ 6 of voice per adult, and with three
+  // adults stays within 25 % of one net month of the minimum school contract.
+  const trialVoice =
+    monthlyVoiceCost(plans.schoolTrial.voiceCharacters) *
+    (plans.schoolTrial.days / 7 / weeksPerMonth);
+  assert.ok(trialVoice <= 6);
+  assert.ok(trialVoice * 3 <= netOfTax(schoolMinimumMonth) * 0.25);
 });
 
 test("un plan más caro nunca ofrece menos y no se ilustran más libros de los que se crean", () => {
@@ -47,6 +62,8 @@ test("un plan más caro nunca ofrece menos y no se ilustran más libros de los q
     "historyWeeks",
   ] as const;
   const ladder = [
+    [plans.free, plans.schoolFree],
+    [plans.schoolFree, plans.schoolTrial],
     [plans.free, plans.schoolTrial],
     [plans.free, plans.individual],
     [plans.individual, plans.family],
@@ -166,7 +183,7 @@ test("el piloto escolar amplía voz, ilustraciones, historial y resumen imprimib
   assert.equal(school.plan, plans.school.label);
   assert.equal(school.printableSummary, true);
   assert.equal(school.historyWeeks, plans.school.historyWeeks);
-  // Per adult, it does not multiply by the two blocks of the pilot.
+  // Per adult, it does not grow with the 50 seats of the pilot.
   assert.equal(school.voice.limit, plans.school.voiceCharacters);
   assert.deepEqual(school.illustrations, {
     used: 1,

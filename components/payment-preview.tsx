@@ -2,7 +2,19 @@
 
 import { useId, useState } from "react";
 import offers from "@/servidor-cuentas/offers.json";
+import {
+  schoolOffers,
+  schoolQuote,
+  schoolYearOnMonthlyMinor,
+  seatFromMonthPriceMinor,
+  validReaders,
+} from "@/servidor-cuentas/school-pricing.mjs";
 import styles from "@/app/panel/panel.module.css";
+
+const { monthly: schoolMonth, annual: schoolYear } = schoolOffers(offers);
+const count = new Intl.NumberFormat("es-PE");
+// July is the usual example of a reader who joins once the year has started.
+const july = 7;
 
 export function PaymentPreview({
   kind,
@@ -16,16 +28,27 @@ export function PaymentPreview({
     return !individual && offer.kind === kind;
   });
   const [planId, setPlan] = useState(available[0].id);
-  const [blocks, setBlocks] = useState("1");
+  const [readers, setReaders] = useState(String(schoolMonth.minimumSeats));
   const selected = available.find((o) => o.id === planId) ?? available[0];
-  const units = selected.kind === "school" ? Number(blocks) : 1;
-  const valid = Number.isInteger(units) && units >= 1 && units <= 100;
-  const seats = selected.unitSeats * units;
+  const school = selected.kind === "school";
+  const quantity = Number(readers);
+  const valid = !school || validReaders(selected, quantity);
+  const quote = school && valid ? schoolQuote(selected, quantity) : null;
+  const totalMinor = quote ? quote.totalMinor : selected.unitPriceMinor;
+  const seats = quote ? quote.seats : selected.unitSeats;
   const summary = useId();
+  const hint = useId();
   const amount = new Intl.NumberFormat("es-PE", {
     style: "currency",
     currency: selected.currency,
   });
+  const money = (minor: number) => amount.format(minor / 100);
+  const period =
+    selected.period !== "annual"
+      ? "por mes"
+      : school
+        ? "por año lectivo (marzo a diciembre)"
+        : "por año";
   return (
     <section className={styles.card} aria-labelledby={summary}>
       <h2 id={summary}>Muestra de pago</h2>
@@ -53,32 +76,64 @@ export function PaymentPreview({
             <strong>{selected.label}</strong>
           </p>
         )}
-        {selected.kind === "school" && (
-          <label>
-            Bloques de 25 lectores
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={blocks}
-              onChange={(e) => setBlocks(e.target.value)}
-              aria-invalid={!valid}
-            />
-          </label>
+        {school && (
+          <>
+            <label>
+              Lectores del colegio
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={schoolYear.maximumSeats}
+                step={1}
+                value={readers}
+                onChange={(e) => setReaders(e.target.value)}
+                aria-invalid={!valid}
+                aria-describedby={hint}
+              />
+            </label>
+            <p id={hint}>
+              Plazas para todo el colegio, compartidas por grados, grupos y
+              docentes. Los docentes no ocupan plaza. Mínimo{" "}
+              {schoolMonth.minimumSeats} lectores.
+            </p>
+          </>
         )}
         <div aria-live="polite">
           {valid ? (
             <>
-              <div className={styles.price}>
-                {amount.format((selected.unitPriceMinor * units) / 100)}
-              </div>
+              <div className={styles.price}>{money(totalMinor)}</div>
               <p>
-                {seats} {seats === 1 ? "plaza" : "plazas"} ·{" "}
-                {selected.period === "annual" ? "por año" : "por mes"}
+                {count.format(seats)} {seats === 1 ? "plaza" : "plazas"} ·{" "}
+                {period}
               </p>
+              {quote?.minimumApplied && (
+                <p>
+                  Se cotizan {count.format(quote.seats)} plazas: es el mínimo
+                  por colegio.
+                </p>
+              )}
+              {quote && selected.period === "annual" && (
+                <p>
+                  Equivale a {money(quote.perReaderMinor)} por lector. Pagando
+                  mes a mes, el año lectivo costaría{" "}
+                  {money(schoolYearOnMonthlyMinor(offers, quantity))}. Ampliar
+                  una plaza desde julio cuesta{" "}
+                  {money(seatFromMonthPriceMinor(offers, july, 1, seats))}.
+                </p>
+              )}
+              {quote && selected.period !== "annual" && (
+                <p>
+                  En los {schoolYear.schoolYear.months} meses del año lectivo:{" "}
+                  {money(schoolYearOnMonthlyMinor(offers, quantity))}.
+                </p>
+              )}
             </>
           ) : (
-            <p>Escribe entre 1 y 100 bloques.</p>
+            <p>
+              Escribe un número entero entre 1 y{" "}
+              {count.format(schoolYear.maximumSeats)} lectores.
+            </p>
           )}
         </div>
         <button type="button" className={styles.primary} disabled>

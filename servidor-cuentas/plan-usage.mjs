@@ -54,13 +54,36 @@ export function starterPlan(kind) {
   return kind === "school" ? plans.schoolTrial : plans.free;
 }
 
+// When the school trial ends the school keeps working on this plan.
+export const schoolFreePlan = plans.schoolFree;
+
 // The plan that applies to one workspace (its readers' history, its quotas).
 export function workspacePlan(license, kind) {
   return limitsFor(license, kind);
 }
 
+// Workspace quotas grow with each reader seat (never below the contract
+// minimum). Per-adult allowances do not grow with the school's capacity.
+export function schoolPlanFor(seats) {
+  const { weeklyAssignmentsPerSeat, materialsPerSeat, maxMaterials, ...plan } =
+    plans.school;
+  return {
+    ...plan,
+    weeklyAssignments: Math.max(
+      plan.weeklyAssignments,
+      weeklyAssignmentsPerSeat * seats,
+    ),
+    materials: Math.min(
+      maxMaterials,
+      Math.max(plan.materials, materialsPerSeat * seats),
+    ),
+  };
+}
+
 function limitsFor(license, kind) {
   if (license.source === "starter") return starterPlan(kind);
+  if (license.source === "school-free")
+    return license.active ? schoolFreePlan : plans.free;
   if (
     !license.active ||
     license.personal ||
@@ -68,12 +91,13 @@ function limitsFor(license, kind) {
   )
     return license.active ? plans.individual : plans.free;
   if (kind === "family") return plans.family;
-  const blocks = Math.max(1, Math.ceil(license.capacity / plans.school.seats));
-  return {
-    ...plans.school,
-    weeklyAssignments: plans.school.weeklyAssignments * blocks,
-    materials: Math.min(500, plans.school.materials * blocks),
-  };
+  // Separately granted pilot terms and historical block contracts keep their
+  // original material and assignment allowances.
+  if (license.source === "pilot" || license.planId === "school-month") {
+    const block = plans.school.seats;
+    return schoolPlanFor(Math.ceil(license.capacity / block) * block);
+  }
+  return schoolPlanFor(license.capacity);
 }
 
 export function startPlan(db, workspace, subject, now) {
@@ -116,6 +140,9 @@ export function workspaceUsage(db, id, kind, license, now) {
         .get(id).n,
       limit: limits.materials,
     },
+    // Only «Colegio gratuito» limits groups and teachers.
+    groups: limits.groups ?? null,
+    teachers: limits.teachers ?? null,
   };
 }
 
@@ -195,7 +222,8 @@ export function personalUsage(
 }
 
 const maxFields = ["weeklyStories", "voiceCharacters", "illustratedBooks", "historyWeeks"];
-// Catalogue order is the plan ladder: free, school trial, individual, family, school.
+// Catalogue order is the plan ladder: free, free school, school trial,
+// individual, family, school.
 const ladder = Object.values(plans).map((plan) => plan.label);
 
 // What one adult account can do this week. Several workspaces never add up:

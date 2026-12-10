@@ -110,6 +110,7 @@ export type Dashboard = {
   kind: "school" | "family";
   personal?: boolean;
   active: boolean;
+  groupsFull?: boolean;
   realReadersEnabled?: boolean;
   schoolReadersEnabled?: boolean;
   booksEnabled?: boolean;

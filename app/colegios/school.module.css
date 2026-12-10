@@ -92,7 +92,8 @@
   gap: 4px;
   font-weight: 800;
 }
-.field input {
+.field input,
+.field select {
   width: 7rem;
   min-height: 44px;
   border: 1px solid #657668;
@@ -100,6 +101,26 @@
   padding: 4px 12px;
   font: inherit;
   background: white;
+}
+.field select {
+  width: auto;
+  max-width: 100%;
+}
+.expansion {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.expansion summary {
+  padding-block: 0.65rem;
+  cursor: pointer;
+  font-weight: 800;
+  color: var(--forest-dark);
+}
+.expansionFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.85rem;
 }
 .result {
   display: grid;
@@ -141,4 +162,35 @@
     border: none;
     padding: 0;
   }
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 800;
+}
+.choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.choice input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--forest-dark);
+}
+.steps {
+  padding-left: 1.4rem;
+}
+.steps li {
+  margin-block: 8px;
 }

@@ -3,6 +3,13 @@ import { shareMetadata } from "@/lib/site";
 import offers from "@/servidor-cuentas/offers.json";
 import limits from "@/servidor-cuentas/plan-limits.json";
 import { PaymentPreview } from "@/components/payment-preview";
+import {
+  annualTiers,
+  schoolOffers,
+  schoolPriceMinor,
+  schoolYearOnMonthlyMinor,
+  seatFromMonthPriceMinor,
+} from "@/servidor-cuentas/school-pricing.mjs";
 import { supportEmail, supportLink } from "@/lib/support";
 import styles from "@/app/panel/panel.module.css";
 import p from "./planes.module.css";
@@ -20,16 +27,38 @@ const money = (minor: number) =>
 const monthly = offers.find((o) => o.id === "family-month")!;
 const individual = offers.find((o) => o.id === "individual-month")!;
 const annual = offers.find((o) => o.id === "family-year")!;
-const school = offers.find((o) => o.id === "school-month")!;
+const { monthly: schoolMonth, annual: schoolYear } = schoolOffers(offers);
 const annualSavings = monthly.unitPriceMinor * 12 - annual.unitPriceMinor;
-const firstReaderOverCapacity = school.unitSeats + 1;
-const doubleBlockPrice = school.unitPriceMinor * 2;
+const count = new Intl.NumberFormat("es-PE");
+// A reader who joins in July pays the six remaining months of the school year.
+const july = 7;
+const schoolExamples = [
+  { readers: 25, example: "Un grupo o un colegio pequeño" },
+  { readers: 84, example: "1.º a 3.º, tres aulas de 28" },
+  { readers: 150, example: "1.º a 6.º, una sección de 25" },
+].map((row) => ({
+  ...row,
+  month: schoolPriceMinor(schoolMonth, row.readers),
+  yearOnMonthly: schoolYearOnMonthlyMinor(offers, row.readers),
+  year: schoolPriceMinor(schoolYear, row.readers),
+}));
+const featured = schoolExamples[1];
+const tiers = annualTiers(schoolYear).map(
+  ({ from, to, unitPriceMinor }) =>
+    (to === null
+      ? "desde el lector " + count.format(from)
+      : "del lector " + count.format(from) + " al " + count.format(to)) +
+    ", " +
+    money(unitPriceMinor),
+);
+const trialWeeks = limits.schoolTrial.days / 7;
 // A narrated page of the catalogue or of a created book is about 300 characters.
 const charactersPerPage = 300;
 const narratedPages = (characters: number) =>
   Math.floor(characters / charactersPerPage);
 const featurePlans = [
   limits.free,
+  limits.schoolFree,
   limits.schoolTrial,
   limits.individual,
   limits.family,
@@ -69,10 +98,15 @@ const options = [
   },
   {
     plan: limits.school,
-    price: money(school.unitPriceMinor),
-    period: "Total propuesto al mes por bloque",
+    price: money(schoolMonth.unitPriceMinor),
+    period:
+      "Por lector al mes · " +
+      money(schoolYear.unitPriceMinor) +
+      " por lector al año lectivo",
     benefit:
-      "Organiza grupos y docentes, entrega códigos a estudiantes y revisa informes de lectura por grupo y por lector.",
+      "Plazas para todo el colegio, compartidas por grados y grupos. Docentes y grupos ilimitados; los docentes no ocupan plaza. Empieza con " +
+      trialWeeks +
+      " semanas de prueba gratuita.",
     href: schoolSignup,
     action: "Crear cuenta institucional",
   },
@@ -88,9 +122,9 @@ export default function Plans() {
         <h1>Planes de lectura</h1>
         <p>
           Elige Personal para un lector, Familia para acompañar en casa o
-          Institución para organizar aulas. El alta es gratuita. Los precios
-          muestran posibles ampliaciones en soles. Los cobros están
-          deshabilitados.
+          Colegio para todos los grados de tu institución. El alta es gratuita.
+          Los precios muestran posibles ampliaciones en soles, con IGV incluido.
+          Los cobros están deshabilitados.
         </p>
         <div className={p.actions}>
           <Link className={styles.primary} href={personalSignup}>
@@ -114,9 +148,9 @@ export default function Plans() {
             )}
             <p>
               <strong>
-                {plan.seats}{" "}
-                {plan.seats === 1 ? "perfil lector" : "plazas lectoras"}
-                {plan === limits.school ? " por bloque" : ""}
+                {plan === limits.school
+                  ? `Plazas de lector por colegio · mínimo ${schoolYear.minimumSeats}`
+                  : `${plan.seats} ${plan.seats === 1 ? "perfil lector" : "plazas lectoras"}`}
               </strong>
             </p>
             <p className={p.when}>{benefit}</p>
@@ -144,49 +178,65 @@ export default function Plans() {
               </tr>
             </thead>
             <tbody>
-              {[
-                limits.free,
-                limits.schoolTrial,
-                limits.individual,
-                limits.family,
-                limits.school,
-              ].map((plan) => (
-                <tr key={plan.label}>
-                  <th scope="row">
-                    {plan.label}
-                    {plan === limits.school ? " (1 bloque)" : ""}
-                  </th>
-                  <td>{plan.seats}</td>
-                  <td>{plan.weeklyAssignments}</td>
-                  <td>{plan.materials}</td>
-                  <td>{plan.weeklyStories}</td>
-                </tr>
-              ))}
+              {featurePlans.map((plan) =>
+                plan === limits.school ? (
+                  <tr key={plan.label}>
+                    <th scope="row">{plan.label}</th>
+                    <td>Desde {limits.school.seats}, por lector</td>
+                    <td>
+                      {limits.school.weeklyAssignmentsPerSeat} por plaza (mín.{" "}
+                      {limits.school.weeklyAssignments})
+                    </td>
+                    <td>
+                      {limits.school.materialsPerSeat} por plaza (
+                      {limits.school.materials} a {limits.school.maxMaterials})
+                    </td>
+                    <td>{plan.weeklyStories}</td>
+                  </tr>
+                ) : (
+                  <tr key={plan.label}>
+                    <th scope="row">{plan.label}</th>
+                    <td>{plan.seats}</td>
+                    <td>{plan.weeklyAssignments}</td>
+                    <td>{plan.materials}</td>
+                    <td>{plan.weeklyStories}</td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
         <p>
           Las cuotas semanales se restablecen el lunes a las 00:00 de Lima. En
-          colegios, plazas, asignaciones y materiales crecen por bloque. El
+          Colegio, asignaciones y materiales crecen con cada plaza: con{" "}
+          {featured.readers} lectores son{" "}
+          {featured.readers * limits.school.weeklyAssignmentsPerSeat}{" "}
+          asignaciones por semana y{" "}
+          {featured.readers * limits.school.materialsPerSeat} materiales. El
           máximo de {limits.school.weeklyStories} borradores por adulto se
           mantiene. Las actividades ya asignadas y el historial siguen
           disponibles al alcanzar una cuota.
         </p>
         <Link href="/panel#uso">Ver el uso de mi cuenta y mis espacios</Link>
       </section>
-      <section className={p.allowances} id="funciones" aria-labelledby="features-title">
+      <section
+        className={p.allowances}
+        id="funciones"
+        aria-labelledby="features-title"
+      >
         <h2 id="features-title">Funciones de cada plan</h2>
         <p>
           Leer, practicar con pistas, crear cuentos con escenas dibujadas y
-          escuchar con la voz del dispositivo es gratuito y no tiene límite.
-          Los planes amplían lo que tiene un coste por uso y añaden
-          herramientas para el adulto. El lector nunca ve precios ni avisos
-          de compra: si se agota una cuota, la lectura sigue con la alternativa
-          gratuita.
+          escuchar con la voz del dispositivo es gratuito y no tiene límite. Los
+          planes amplían lo que tiene un coste por uso y añaden herramientas
+          para el adulto. El lector nunca ve precios ni avisos de compra: si se
+          agota una cuota, la lectura sigue con la alternativa gratuita.
         </p>
         <div className={p.tableWrap}>
           <table>
-            <caption>Qué incluye cada modalidad por persona adulta y semana</caption>
+            <caption>
+              Qué incluye cada modalidad por persona adulta y semana
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Función</th>
@@ -201,7 +251,9 @@ export default function Plans() {
               <tr>
                 <th scope="row">Voz natural para leer juntos</th>
                 {featurePlans.map((plan) => (
-                  <td key={plan.label}>≈ {narratedPages(plan.voiceCharacters)} páginas</td>
+                  <td key={plan.label}>
+                    ≈ {narratedPages(plan.voiceCharacters)} páginas
+                  </td>
                 ))}
               </tr>
               <tr>
@@ -217,9 +269,13 @@ export default function Plans() {
                 ))}
               </tr>
               <tr>
-                <th scope="row">Resumen semanal para imprimir o guardar en PDF</th>
+                <th scope="row">
+                  Resumen semanal para imprimir o guardar en PDF
+                </th>
                 {featurePlans.map((plan) => (
-                  <td key={plan.label}>{plan.printableSummary ? "Incluido" : "—"}</td>
+                  <td key={plan.label}>
+                    {plan.printableSummary ? "Incluido" : "—"}
+                  </td>
                 ))}
               </tr>
               <tr>
@@ -232,52 +288,95 @@ export default function Plans() {
           </table>
         </div>
         <p>
-          Una página narrada equivale a unos {charactersPerPage} caracteres.
-          Las cuotas de voz e ilustraciones son de cada persona adulta y no se
-          multiplican por bloque. Con varios espacios se aplica el plan más
+          Una página narrada equivale a unos {charactersPerPage} caracteres. Las
+          cuotas de voz e ilustraciones son de cada persona adulta y no crecen
+          con las plazas del colegio. Con varios espacios se aplica el plan más
           amplio, sin sumar cuotas.
         </p>
       </section>
-      <section className={p.capacity} aria-labelledby="school-capacity">
+      <section
+        className={p.capacity}
+        id="colegios"
+        aria-labelledby="school-capacity"
+      >
         <div>
-          <h2 id="school-capacity">¿Cuántas plazas necesita tu colegio?</h2>
+          <h2 id="school-capacity">¿Cuánto cuesta para un colegio?</h2>
           <p>
-            Dirección organiza grupos e invita a docentes con correo verificado.
-            Los estudiantes entran con un código temporal. Los informes reúnen
-            las actividades completadas y las pistas que necesitó cada lector.
+            El colegio compra{" "}
+            <strong>plazas de lector para todo el centro</strong>, compartidas
+            por todos los grados, aulas y grupos. Los docentes no ocupan plaza.
           </p>
+          <ul className={p.rules}>
+            <li>
+              <strong>Mensual:</strong> {money(schoolMonth.unitPriceMinor)} por
+              lector al mes.
+            </li>
+            <li>
+              <strong>Año lectivo</strong> (marzo a diciembre), con tramos
+              acumulativos. {tiers.join(" · ")}.
+            </li>
+            <li>
+              <strong>Mínimo {schoolYear.minimumSeats} lectores</strong> por
+              colegio.
+            </li>
+            <li>
+              <strong>Un lector a mitad de año:</strong>{" "}
+              {money(schoolMonth.unitPriceMinor)} por cada mes restante del año
+              lectivo, hasta el precio anual que corresponda a esa plaza. Desde
+              julio son {money(seatFromMonthPriceMinor(offers, july))}.
+            </li>
+            <li>
+              <strong>Al llegar al límite</strong>, los lectores actuales siguen
+              leyendo; solo hace falta ampliar plazas para dar de alta a uno
+              nuevo.
+            </li>
+          </ul>
+          <h3>Prueba gratuita y después</h3>
           <p>
-            Prueba {limits.schoolTrial.seats} plazas durante{" "}
-            {limits.schoolTrial.days} días. La oferta de muestra crece en
-            bloques de {school.unitSeats} plazas.
+            El alta es gratuita y abre una prueba completa de {trialWeeks}{" "}
+            semanas con hasta {limits.schoolTrial.seats} lectores ficticios. Al terminar,
+            el colegio sigue en <strong>{limits.schoolFree.label}</strong>:
+            hasta {limits.schoolFree.seats} lectores, {limits.schoolFree.groups}{" "}
+            grupo y {limits.schoolFree.teachers} docente además de dirección,
+            historial de {limits.schoolFree.historyWeeks} semanas y sin resumen
+            imprimible. El trabajo ya registrado se conserva.
           </p>
           <p className={p.comparison}>
-            Con {school.unitSeats} lectores, un bloque equivale a{" "}
-            {money(school.unitPriceMinor / school.unitSeats)} por lector al mes.
-            Con {firstReaderOverCapacity} lectores necesitarías dos bloques por{" "}
-            {money(doubleBlockPrice)} al mes en total.
+            Con {featured.readers} lectores ({featured.example}), el año lectivo
+            cuesta {money(featured.year)}:{" "}
+            {money(featured.yearOnMonthly - featured.year)} menos que{" "}
+            {schoolYear.schoolYear.months} mensualidades.
           </p>
           <Link href="/colegios">Preparar una propuesta institucional</Link>
         </div>
-        <table>
-          <caption>Importes mensuales propuestos para un colegio</caption>
-          <thead>
-            <tr>
-              <th scope="col">Plazas</th>
-              <th scope="col">Bloques</th>
-              <th scope="col">Total al mes</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[1, 2, 4].map((n) => (
-              <tr key={n}>
-                <th scope="row">{n * school.unitSeats}</th>
-                <td>{n}</td>
-                <td>{money(n * school.unitPriceMinor)}</td>
+        <div className={p.capacityTable}>
+          <table>
+            <caption>Importes propuestos para un colegio</caption>
+            <thead>
+              <tr>
+                <th scope="col">Lectores</th>
+                <th scope="col">Al mes</th>
+                <th scope="col">
+                  {schoolYear.schoolYear.months} meses pagando mensual
+                </th>
+                <th scope="col">Año lectivo</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {schoolExamples.map((row) => (
+                <tr key={row.readers}>
+                  <th scope="row">
+                    {row.readers}
+                    <span className={p.example}>{row.example}</span>
+                  </th>
+                  <td>{money(row.month)}</td>
+                  <td>{money(row.yearOnMonthly)}</td>
+                  <td>{money(row.year)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
       <div className={styles.grid}>
         <PaymentPreview />
@@ -320,7 +419,7 @@ export default function Plans() {
               <a
                 href={supportLink(
                   "Opinión sobre el precio escolar de LeeContigo",
-                  `El precio de muestra es ${money(school.unitPriceMinor)} al mes por bloque de ${school.unitSeats} plazas.\n\n¿Cuántas plazas usarían?\n¿Qué alternativa elegiría el colegio y por qué?`,
+                  `Los precios de muestra son ${money(schoolMonth.unitPriceMinor)} por lector al mes o ${money(schoolYear.unitPriceMinor)} por lector al año lectivo, con un mínimo de ${schoolYear.minimumSeats} lectores.\n\n¿Cuántos lectores tendría el colegio?\n¿Qué alternativa elegiría el colegio y por qué?`,
                 )}
               >
                 Opinar como colegio por correo

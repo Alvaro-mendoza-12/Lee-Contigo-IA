@@ -437,7 +437,13 @@ export default async function Classroom({
                   space={space.id}
                 />
               )}
-              {data.active && !family && (
+              {data.active && !family && data.groupsFull && (
+                <p id="crear-grupo">
+                  El plan alcanzó su cupo de grupos. Los grupos existentes
+                  siguen disponibles. <Link href="/colegios#estimate-title">Cotizar plan escolar</Link>
+                </p>
+              )}
+              {data.active && !family && !data.groupsFull && (
                 <details
                   className={styles.disclosure}
                   id="crear-grupo"

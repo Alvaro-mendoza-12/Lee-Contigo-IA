@@ -1,54 +1,45 @@
-# Modelo comercial para colegios: alta, pago y plazas
+# Modelo comercial de LeeContigo para colegios
 
-Análisis del 8 de diciembre de 2026 a partir del [informe internacional](../reports/) de programas y productos de lectura, del [estudio empresarial](negocio-empresarial.md) y del catálogo vigente. Los importes son **propuestas en soles con IGV incluido**; el cobro sigue deshabilitado hasta que el titular habilite un comercio.
+10 de diciembre de 2026. Propuesta para el mercado peruano. Los importes son referenciales en soles, con el IGV incluido como supuesto para comparar y modelar el margen. Las cotizaciones y el simulador no registran ventas.
 
-## Qué fallaba en el modelo actual
+## Mercado y cliente inicial
 
-El colegio compra bloques de 25 plazas a S/ 120 al mes, y en la práctica cada bloque se entiende como «un aula». Un colegio que quiere 1.º, 2.º y 3.º de primaria con tres aulas de 28 alumnos (84 lectores) necesita **4 bloques, S/ 480 al mes, y paga 16 plazas que no usa**. Además, la prueba de 14 días es más corta que el bimestre que necesita un docente para ver una tendencia de fluidez (6 a 8 mediciones), y al vencer el colegio pierde el acceso sin un camino gratuito para seguir.
+El primer segmento son colegios privados de Lima con 25 a 150 lectores de 1.º a 3.º de primaria que ya hacen lecturas semanales. Dirección decide el presupuesto y necesita ver avances por grupo. Los docentes necesitan asignar lecturas, usar material autorizado y saber a quién dar refuerzo. INEI publica matrícula privada de primaria por departamento para dimensionar el segmento. La ENLA 2025 aporta contexto educativo y una referencia nacional para 4.º de primaria. [INEI, estadísticas de educación](https://www.inei.gob.pe/estadisticas/indice-tematico/education/) · [MINEDU, ENLA 2025](https://umc.minedu.gob.pe/wp-content/uploads/2026/05/Resumen-ejecutivo-ENLA-2025.pdf)
 
-## Propuesta
-
-| Pregunta | Respuesta propuesta | Por qué |
+| Referencia | Precio y forma de compra | Implicación para LeeContigo |
 | --- | --- | --- |
-| ¿Hay que comprar para crear la cuenta del colegio? | **No.** El alta es gratuita y abre una **prueba completa de 6 semanas** con hasta 30 lectores y todas las funciones. | Epic School, Newsela Lite y Beanstack captan colegios con acceso gratuito; la tendencia de fluidez necesita al menos 6 semanas. |
-| ¿Qué pasa al terminar la prueba? | Pasa a **Colegio gratuito**: 1 docente, 1 grupo, hasta 30 lectores, historial de 4 semanas, sin resumen imprimible. **No se borra nada.** | Un docente que ya usa la herramienta trae a las familias (en Perú el 67 % elige colegio por recomendación) y a la dirección. |
-| ¿Qué se compra? | **Plazas de lector por colegio**, compartidas entre todos los grados, aulas y grupos. Grupos y docentes ilimitados; los docentes no ocupan plaza. | Elimina el «una cuenta, un aula» y el desperdicio de plazas. |
-| ¿Cuánto cuesta? | **S/ 45 por lector al año lectivo** (marzo a diciembre) o **S/ 4,90 por lector al mes**. Mínimo 25 lectores. Tramos anuales: 1–100 lectores S/ 45; 101–300 S/ 40; más de 300 S/ 35. | Mantiene el precio actual por plaza llena (S/ 4,80) y premia el compromiso anual con un ahorro del 8 % frente al mensual. |
-| ¿Y si llega un alumno más a mitad de año? | Se añade una plaza a **S/ 4,90 por cada mes restante** del año lectivo, sin comprar un bloque entero. | Responde a la idea de «unos 5 soles por niño más» sin penalizar al colegio. |
-| ¿Cuándo se paga? | Al convertir la prueba o al inicio del año lectivo, por transferencia con factura; la renovación es anual. Las altas a mitad de año se prorratean. | Los colegios privados compran por año escolar, no por mes. |
-| ¿Qué pasa al llegar al límite de plazas? | Los lectores actuales siguen leyendo; solo se bloquea dar de alta a uno nuevo, y el panel ofrece **Ampliar plazas** a la dirección. | Nunca se bloquea una lectura ya asignada (queja documentada contra Epic). |
+| [Tizako Biblioteca Escolar](https://tizako.com/modulos/biblioteca-escolar) | S/ 1,90 al mes por estudiante en el primer tramo, pago mínimo mensual de S/ 250, más IGV. | Es una referencia local por estudiante y cubre catálogo, préstamos y plan lector. Dirección debe poder comprobar el valor del refuerzo y seguimiento por grupos para pagar más. |
+| [Kole](https://kole.pe/pricing/?plan=esencial) | S/ 0,90 por estudiante al mes en Esencial y S/ 1,90 en Integral, con impuestos incluidos según su página. | Es un ancla de presupuesto para software de gestión escolar. El producto compite por el presupuesto con herramientas que ya cubren asistencia, notas y comunicación. |
+| [MakeMake para colegios](https://info.makemake.com.co/es/planes/colegios) | Licencia institucional anual cotizada según colección y tamaño de la comunidad. | El catálogo editorial y la incorporación del colegio forman parte del valor. En LeeContigo el presupuesto inicial se puede estimar sin esperar una cotización comercial. |
+| [Fiction Express Starter](https://info.fictionexpress.com/centro-de-ayuda/fiction-express/starter-la-base-pedag%C3%B3gica-de-fiction-express) | Programa de lectura y comprensión. Las páginas consultadas describen el trabajo docente y sus materiales. | El ensayo debe mostrar una secuencia de uso docente completa con actividad, evidencia y refuerzo. [Guía de implementación](https://info.fictionexpress.com/centro-de-ayuda/fe-plan-de-implementaci%C3%B3n-de-fiction-express-en-el-centro-educativo) |
 
-### El ejemplo: 1.º a 3.º de primaria, 84 lectores
+## Oferta y reglas aplicadas
 
-| Modelo | Cálculo | Año lectivo (10 meses) |
-| --- | --- | ---: |
-| Actual, bloques de 25 | 4 bloques × S/ 120 × 10 | S/ 4.800 (16 plazas sin usar) |
-| Propuesto, mensual | 84 × S/ 4,90 × 10 | S/ 4.116 |
-| Propuesto, anual | 84 × S/ 45 | **S/ 3.780 (−21 %)** |
+- **Prueba institucional.** Las nuevas activaciones duran 42 días e incluyen hasta 30 lectores ficticios. Las pruebas anteriores conservan su fecha de vencimiento registrada. La versión de ensayo conserva el requisito de cuentas adultas y el control de alta de lectores reales.
+- **Colegio gratuito.** Al terminar una prueba sin otra licencia, el espacio sigue activo con 30 plazas, 30 asignaciones semanales, 10 materiales propios y 4 semanas de historial en el resumen semanal. Las nuevas altas tienen un tope de un grupo y un docente además de dirección. Los grupos, docentes, lecturas y avances existentes se conservan. Al alcanzar un cupo se pueden usar los recursos ya registrados. Solo dirección gestiona el equipo.
+- **Colegio mensual y año lectivo.** Mínimo facturable de 25 plazas y estimación de hasta 2.500. Cada plaza corresponde a un lector activo, compartida por la institución. Los adultos no ocupan plazas y los lectores en uso pueden continuar cuando se llena el cupo. Las cuotas de trabajo del colegio crecen con las plazas contratadas. Las de IA, ilustraciones y voz se asignan a cada persona adulta y no se multiplican por el número de lectores.
+- **Tramos acumulativos.** S/ 4,90 al mes por lector o S/ 45 por cada una de las primeras 100 plazas del año lectivo, S/ 40 por cada una de la 101 a la 300 y S/ 35 desde la 301. La plaza 101 agrega S/ 40 al total para 100 plazas. El año completo abarca marzo a diciembre. Se muestra el importe completo como referencia y el mensual sigue disponible para un periodo más corto.
+- **Plazas adicionales en año lectivo.** Solo se incluyen las plazas nuevas. El importe es S/ 4,90 por cada mes restante, incluido el de alta, hasta el límite anual de su tramo. En abril, con 100 plazas ya contratadas, la siguiente plaza cuesta S/ 40 por el resto del año. Desde julio cuesta S/ 29,40. El cotizador prepara un borrador de correo de presupuesto sin enviarlo.
+- **Renovación de prueba.** El simulador cierra el año lectivo el 1 de enero a medianoche de Lima. Una renovación anticipada para el siguiente año se programa para el 1 de marzo. Ninguna transición del simulador abre plazas reales. Continúan vigentes las concesiones de piloto y las reglas de permisos existentes.
 
-Con un 18 % de IGV incluido, 8 prácticas al mes por lector a S/ 0,08 de coste técnico y S/ 0,40 de soporte prorrateado, el margen bruto por lector queda alrededor del **73 % (anual) y 75 % (mensual)**. Son supuestos del modelo financiero: hay que sustituirlos por costes observados en el piloto.
+| Comparación para 84 lectores | Importe total |
+| --- | ---: |
+| Modelo anterior, cuatro bloques de 25 durante 10 meses | S/ 4.800 |
+| Modelo propuesto, 84 plazas durante 10 mensualidades | S/ 4.116 |
+| Modelo propuesto, 84 plazas por el año lectivo | **S/ 3.780** |
 
-### Comparación con el mercado (por alumno y año, en soles)
+La propuesta anual ahorra S/ 336 frente a diez mensualidades y ocupa las 84 plazas requeridas. Para hogares, Individual sigue como opción de un lector a S/ 12,90 al mes. Familia sigue con hasta tres lectores a S/ 19,90 al mes o S/ 199 al año. Las cifras de hogar también permanecen en demostración. [Catálogo](../servidor-cuentas/offers.json) · [Cuotas](../servidor-cuentas/plan-limits.json)
 
-| Producto | Referencia pública | Por alumno y año |
-| --- | --- | ---: |
-| Beanstack Starter | USD 295, hasta 100 alumnos | ≈ 11 |
-| Raz-Plus | USD 248 por aula (28 alumnos) | ≈ 33 |
-| **LeeContigo propuesto** | S/ 45 | **45** |
-| Amira | ≈ USD 20 por alumno | ≈ 74 |
-| Lexia Core5 | £ 27,91 por alumno (EEF, Reino Unido) | ≈ 131 |
+## Economía por plaza y validación comercial
 
-Tipo de cambio supuesto: 1 USD = S/ 3,70 y 1 GBP = S/ 4,70. LeeContigo queda en el rango medio. Su diferencia es lectura acompañada en español con medición de fluidez, informe para la familia y apoyo al Plan Lector y la Hora de la Lectura (RM 679 y 680-2026), que desde 2026 obligan también a los colegios privados.
+| Escenario anual por lector | Supuesto de coste directo durante 10 meses | Contribución a S/ 45 | Contribución a S/ 35 |
+| --- | ---: | ---: | ---: |
+| Base, 8 prácticas al mes a S/ 0,08 más S/ 0,40 de soporte mensual imputado | S/ 10,40 | 73 % | 65 % |
+| Uso y soporte caros, 8 prácticas al mes a S/ 0,16 más S/ 0,80 de soporte mensual imputado | S/ 20,80 | 45 % | 30 % |
 
-## Familias: cuándo se ofrece mejorar el plan
+La contribución usa el ingreso sin IGV, estimado al dividir el precio por 1,18, y descuenta tecnología y soporte. Antes de medir rentabilidad hay que añadir incorporación, adquisición, comisiones, contenidos, devoluciones y costes fijos. El precio y el margen son hipótesis. En el tramo de S/ 35 conviene comprobar el coste por plaza antes de ofrecer descuentos adicionales.
 
-- El plan gratuito funciona sin límite de tiempo. Cuando una cuota se agota, el panel del adulto muestra qué se agotó, cuándo se renueva y el botón **Mejorar plan**, que lleva a la comparación con el plan sugerido.
-- El niño nunca ve el aviso: si se agota la voz natural, sigue con la voz del dispositivo, y si se agotan las ilustraciones, con los dibujos.
-- Al añadir un segundo lector en el plan gratuito o Individual, la respuesta sugiere Familia (3 perfiles) en lugar de un error genérico.
-
-## Riesgos y cómo validarlo
-
-1. **El precio es una hipótesis.** Validar con 6 a 10 directores en Lima: presupuesto anual de lectura, cuántos grados y alumnos, y qué precio por alumno consideran razonable frente al plan lector en papel.
-2. **La conversión de la versión gratuita** puede ser baja si el docente no ve valor para la dirección. Medir cuántos colegios gratuitos con uso semanal piden presupuesto en 60 días.
-3. **Facturación y vendedor**: antes de cobrar hay que definir la entidad vendedora, la facturación electrónica (SUNAT) y la pasarela. Hasta entonces, las licencias se conceden como pilotos.
-4. **Abogado**: confirmar condiciones de renovación y cancelación según el Código de Protección y Defensa del Consumidor.
+1. Entrevistar a 6–10 responsables de colegios privados de Lima. Pedir presupuesto actual, quién aprueba la compra, tamaño del grupo y qué resultado justificaría contratar. Mostrar el mismo recorrido y precio a cada participante. Registrar por separado interés, solicitud de propuesta y compra.
+2. Medir por colegio los grupos activados, la primera lectura asignada y terminada, el uso semanal docente, la revisión del informe y la asignación de refuerzo. Usar perfiles ficticios mientras el alta real siga cerrada. Medir minutos de incorporación y soporte, y coste tecnológico por lector activo.
+3. Revisar tras seis semanas cuántos colegios volvieron a usar la herramienta y cuántos pidieron cotización. Comparar esos datos con los costes observados antes de ampliar el piloto o negociar tarifas. Una solicitud de presupuesto no cuenta como venta.
+4. Antes de vender, aprobar vendedor, facturación, condiciones de renovación y cancelación, proveedor de cobro y procedimiento de conciliación. [Laboratorio comercial](sandbox-comercial.md) · [Registro comercial](validacion-comercial.md)

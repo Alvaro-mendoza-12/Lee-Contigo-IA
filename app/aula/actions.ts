@@ -228,6 +228,8 @@ export async function updateLearning(
       };
     if (result?.error === "book_too_long")
       return { message: "Acorta el cuento hasta que quepa en 15 páginas." };
+    if (result?.error === "group_limit")
+      return { message: "El plan alcanzó su cupo de grupos. Puedes seguir trabajando con los existentes o cotizar un plan en Mi espacio." };
     if (response.status === 409)
       return {
         message:

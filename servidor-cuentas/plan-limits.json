@@ -1,6 +1,7 @@
 {
   "free": {
     "label": "Gratuito",
+    "description": "Un lector en casa, sin límite de tiempo.",
     "seats": 1,
     "weeklyAssignments": 5,
     "materials": 3,
@@ -10,20 +11,36 @@
     "historyWeeks": 4,
     "printableSummary": false
   },
+  "schoolFree": {
+    "label": "Colegio gratuito",
+    "description": "Sigue a la prueba institucional sin límite de tiempo y sin borrar nada: hasta 30 lectores, un grupo y un docente además de la dirección.",
+    "seats": 30,
+    "groups": 1,
+    "teachers": 1,
+    "weeklyAssignments": 30,
+    "materials": 10,
+    "weeklyStories": 2,
+    "voiceCharacters": 1500,
+    "illustratedBooks": 1,
+    "historyWeeks": 4,
+    "printableSummary": false
+  },
   "schoolTrial": {
     "label": "Prueba institucional",
-    "seats": 5,
-    "weeklyAssignments": 25,
-    "materials": 15,
+    "description": "Alta gratuita del colegio: seis semanas con todas las funciones y hasta 30 lectores. Las cuotas del espacio siguen la regla por plaza del plan Colegio.",
+    "seats": 30,
+    "weeklyAssignments": 180,
+    "materials": 120,
     "weeklyStories": 2,
     "voiceCharacters": 6000,
     "illustratedBooks": 2,
-    "historyWeeks": 4,
+    "historyWeeks": 12,
     "printableSummary": true,
-    "days": 14
+    "days": 42
   },
   "individual": {
     "label": "Individual",
+    "description": "Un lector con más preparación y guardado.",
     "seats": 1,
     "weeklyAssignments": 15,
     "materials": 15,
@@ -36,6 +53,7 @@
   },
   "family": {
     "label": "Familia",
+    "description": "Hasta tres lectores con seguimiento individual.",
     "seats": 3,
     "weeklyAssignments": 35,
     "materials": 40,
@@ -47,9 +65,13 @@
   },
   "school": {
     "label": "Colegio",
+    "description": "Plazas de lector por colegio, compartidas por todos los grados, grupos y docentes. seats, weeklyAssignments y materials son los mínimos del contrato de 25 lectores; el espacio recibe weeklyAssignmentsPerSeat asignaciones y materialsPerSeat materiales por plaza, hasta maxMaterials. Las cuotas de cada adulto no crecen con las plazas.",
     "seats": 25,
     "weeklyAssignments": 150,
     "materials": 100,
+    "weeklyAssignmentsPerSeat": 6,
+    "materialsPerSeat": 4,
+    "maxMaterials": 500,
     "weeklyStories": 15,
     "voiceCharacters": 12000,
     "illustratedBooks": 10,

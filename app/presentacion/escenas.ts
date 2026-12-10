@@ -1,3 +1,17 @@
+import offers from "@/servidor-cuentas/offers.json";
+import limits from "@/servidor-cuentas/plan-limits.json";
+import {
+  schoolOffers,
+  schoolPriceMinor,
+} from "@/servidor-cuentas/school-pricing.mjs";
+
+const { monthly, annual } = schoolOffers(offers);
+const money = new Intl.NumberFormat("es-PE", {
+  style: "currency",
+  currency: annual.currency,
+});
+const schoolPrice = (minor: number) => money.format(minor / 100);
+
 export type Escena = {
   menu: string;
   title: string;
@@ -165,13 +179,12 @@ export const escenas: Escena[] = [
     menu: "Planes",
     title: "Calcular el precio que se desea validar",
     actor: "Equipo comprador",
-    evidence:
-      "Para Perú se propone S/ 120 mensuales por cada bloque de 25 plazas. Una institución puede empezar con cinco plazas gratuitas durante catorce días. Los cobros de los planes están deshabilitados.",
+    evidence: `El precio de referencia en Perú empieza en ${schoolPrice(monthly.unitPriceMinor)} por lector al mes. El colegio puede ensayar durante ${limits.schoolTrial.days / 7} semanas con hasta ${limits.schoolTrial.seats} lectores ficticios.`,
     question: "¿Cuánto supondría el plan escolar?",
     options: ["50 plazas", "100 plazas"],
     replies: [
-      "Dos bloques darían S/ 240 mensuales propuestos. Con 50 plazas ocupadas equivaldría a S/ 4,80 por lector.",
-      "Cuatro bloques darían S/ 480 mensuales propuestos. Si se ocupan solo 60 plazas, el importe por lector utilizado sería S/ 8.",
+      `Para 50 plazas, ${schoolPrice(schoolPriceMinor(monthly, 50))} al mes o ${schoolPrice(schoolPriceMinor(annual, 50))} por el año lectivo completo.`,
+      `Para 100 plazas, ${schoolPrice(schoolPriceMinor(monthly, 100))} al mes o ${schoolPrice(schoolPriceMinor(annual, 100))} por el año lectivo completo.`,
     ],
     href: "/planes",
     link: "Comparar todos los planes",

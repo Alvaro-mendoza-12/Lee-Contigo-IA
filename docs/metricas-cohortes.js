@@ -2,9 +2,12 @@
 (function () {
   "use strict";
   const plans = {
+    "individual-month": "Individual mensual",
     "family-month": "Familia mensual",
     "family-year": "Familia anual",
-    "school-month": "Colegio mensual",
+    "school-reader-month": "Colegio mensual por lector",
+    "school-reader-year": "Colegio anual por lector",
+    "school-month": "Colegio por bloque (histórico)",
   };
   const channels = {
     referencia: "Recomendación adulta",
@@ -122,11 +125,7 @@
       throw Error(
         "Las renovaciones deben pertenecer a los vencimientos registrados.",
       );
-    if (
-      row.vencen > 0 &&
-      indexOfMonth(row.mes) - indexOfMonth(row.cohorte) <
-        (row.plan === "family-year" ? 12 : 1)
-    )
+    if (row.vencen > 0 && indexOfMonth(row.cohorte) > eligibilityCutoff(row.plan, row.mes))
       throw Error("El vencimiento aún no puede pertenecer a esta cohorte.");
     if (row.cierre === "cerrado" && row.pagos > 0 !== row.bruto > 0)
       throw Error("Comprueba que los abonos y su importe bruto coincidan.");
@@ -160,8 +159,7 @@
         throw Error(
           "Las altas conciliadas superan las primeras ofertas cerradas de su cohorte.",
         );
-      const threshold =
-        indexOfMonth(row.mes) - (row.plan === "family-year" ? 12 : 1);
+      const threshold = eligibilityCutoff(row.plan, row.mes);
       const mature = total.altasPorMes.reduce(
         (sum, entry) => (entry.month <= threshold ? sum + entry.count : sum),
         0,
@@ -176,6 +174,10 @@
       });
     }
     return rows;
+  }
+  function eligibilityCutoff(plan, month) {
+    if (plan === "school-reader-year" && !month.endsWith("-01")) return -Infinity;
+    return indexOfMonth(month) - (plan === "family-year" ? 12 : 1);
   }
   function toCsv(rows) {
     return (
@@ -319,7 +321,7 @@
       ),
       summary = summarize(selected),
       closed = selected.filter((r) => r.cierre === "cerrado");
-    const school = plan === "school-month",
+    const school = plan.startsWith("school-"),
       min = school ? 2 : 10;
     const cohorts = new Map(),
       eligible = new Set(),

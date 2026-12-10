@@ -20,9 +20,9 @@ export default function SchoolsPage() {
         <p className={styles.kicker}>Para dirección y docentes</p>
         <h1>Una lectura para todo el grupo. Una ruta para cada lector.</h1>
         <p>
-          Reúne las actividades de tus aulas en un espacio institucional. Cada
-          docente acompaña a sus grupos y dirección consulta quién participa y
-          cuántas plazas están ocupadas.
+          Reúne las actividades de todos tus grados en un espacio institucional.
+          Cada docente acompaña a sus grupos y dirección consulta quién
+          participa y cuántas plazas de lector están ocupadas.
         </p>
         <div className={styles.actions}>
           <Link className="button" href="/cuenta?accion=alta&tipo=institucion">
@@ -60,15 +60,33 @@ export default function SchoolsPage() {
           </div>
         </div>
       </section>
-      <section>
-        <h2>Empezar con un grupo pequeño</h2>
+      <section aria-labelledby="empezar">
+        <h2 id="empezar">Empezar sin pagar</h2>
+        <ol className={styles.steps}>
+          <li>
+            <strong>
+              Prueba completa de {limits.schoolTrial.days / 7} semanas.
+            </strong>{" "}
+            El alta del colegio es gratuita y admite hasta{" "}
+            {limits.schoolTrial.seats} lectores ficticios para probar las
+            actividades, los grupos y los informes.
+          </li>
+          <li>
+            <strong>Después, {limits.schoolFree.label}.</strong> Al terminar la
+            prueba el colegio sigue sin coste con hasta{" "}
+            {limits.schoolFree.seats} lectores, {limits.schoolFree.groups} grupo
+            y {limits.schoolFree.teachers} docente además de dirección. El
+            trabajo ya registrado se conserva.
+          </li>
+          <li>
+            <strong>Cuando quieras ampliar,</strong> calcula un presupuesto
+            para todo el colegio. Las plazas se pueden distribuir entre varios
+            grupos y los docentes no ocupan plaza.
+          </li>
+        </ol>
         <p>
-          El registro institucional incluye una prueba de{" "}
-          {limits.schoolTrial.days} días con {limits.schoolTrial.seats} plazas
-          para perfiles ficticios. Puedes comprobar su vigencia y solicitar
-          continuidad desde el panel del colegio. Para ensayar, elige un grupo y
-          una lectura autorizada, invita a su docente y revisen juntos los
-          resultados de esa actividad.
+          Para ensayar, elige un grupo y una lectura autorizada, crea la cuenta
+          de su docente y revisen juntos los resultados de esa actividad.
         </p>
       </section>
       <SchoolProposal />

@@ -27,12 +27,32 @@
     "currency": "PEN"
   },
   {
-    "id": "school-month",
-    "label": "Colegio por aula",
+    "id": "school-reader-month",
+    "label": "Colegio mensual por lector",
     "kind": "school",
     "period": "monthly",
-    "unitSeats": 25,
-    "unitPriceMinor": 12000,
+    "unitSeats": 1,
+    "unitPriceMinor": 490,
+    "minimumSeats": 25,
+    "maximumSeats": 2500,
+    "currency": "PEN"
+  },
+  {
+    "id": "school-reader-year",
+    "label": "Colegio anual por lector",
+    "kind": "school",
+    "period": "annual",
+    "unitSeats": 1,
+    "unitPriceMinor": 4500,
+    "minimumSeats": 25,
+    "maximumSeats": 2500,
+    "schoolYear": { "firstMonth": 3, "lastMonth": 12, "months": 10 },
+    "tiers": [
+      { "upTo": 100, "unitPriceMinor": 4500 },
+      { "upTo": 300, "unitPriceMinor": 4000 },
+      { "upTo": null, "unitPriceMinor": 3500 }
+    ],
+    "midYearSeat": { "offer": "school-reader-month", "per": "remaining-month" },
     "currency": "PEN"
   }
 ]
