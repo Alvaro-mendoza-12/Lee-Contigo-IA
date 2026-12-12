@@ -1,0 +1,135 @@
+.welcomeLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 1.1rem;
+}
+@media (max-width: 640px) {
+  .welcomeLinks {
+    justify-content: center;
+  }
+}
+.collections {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.65rem;
+  margin: 0.8rem 0 1.25rem;
+}
+.collections button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem;
+  border-radius: 1rem;
+  border: 2px solid #ddd5ef;
+  background: #fff;
+  color: #302452;
+  min-height: 54px;
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.25;
+  text-align: start;
+  cursor: pointer;
+}
+.collections button strong {
+  overflow-wrap: anywhere;
+}
+.collections button[aria-pressed="true"] {
+  border-color: #6b42b2;
+  background: #f0e8ff;
+  box-shadow: 0 2px 0 #6b42b2;
+}
+.collections button:last-child svg {
+  color: #675026;
+}
+.thumb {
+  display: block;
+  position: relative;
+  width: clamp(1.75rem, 7vw, 3rem);
+  height: clamp(1.75rem, 7vw, 2.5rem);
+  overflow: hidden;
+  border-radius: 0.6rem;
+}
+.thumb :global(.story-art) {
+  height: 100%;
+  width: 100%;
+}
+.trail {
+  margin-block: 0.85rem 1.2rem;
+  padding: 0.4rem clamp(0.65rem, 2.5vw, 1.15rem);
+  background: #f0f6eb;
+  border: 1px solid #b7cdb5;
+  border-radius: 1rem;
+}
+.trail summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 850;
+  color: var(--forest-dark);
+}
+.readerLevel {
+  justify-self: start;
+  padding: 0.28rem 0.6rem;
+  border-radius: 0.8rem;
+  background: #dbead8;
+  font-size: 0.78rem;
+  line-height: 1.22;
+}
+.trail summary::after {
+  content: "＋";
+}
+.trail[open] summary::after {
+  content: "−";
+}
+.trail[open] {
+  padding-bottom: 1rem;
+}
+@container biblioteca (min-width: 17.5rem) {
+  .collections {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container biblioteca (min-width: 46rem) {
+  .collections {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .collections button {
+    font-size: 1rem;
+  }
+}
+@container biblioteca (max-width: 22rem) {
+  .trail summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.35rem 0.65rem;
+    padding-block: 0.35rem;
+  }
+  .readerLevel {
+    grid-column: 2;
+  }
+  .trail summary::after {
+    grid-area: 1 / 3;
+  }
+}
+.timedChoice {
+  margin-block-end: 1rem;
+  padding: clamp(1rem, 4vw, 2rem);
+  color: var(--forest-dark);
+  background: var(--mint);
+  border-radius: 1.35rem;
+}
+
+.timedChoice h1 {
+  margin: 0;
+  font-size: clamp(1.85rem, 6vw, 3.1rem);
+  line-height: 1.12;
+}
+
+.timedChoice p {
+  margin: 0.5rem 0 0;
+}

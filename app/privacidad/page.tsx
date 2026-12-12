@@ -11,11 +11,7 @@ export default function Privacy() {
       </p>
       <h2>Qué ocurre durante una lectura</h2>
       <p>
-        El nivel y las respuestas seleccionadas se usan en memoria para mostrar
-        el recorrido. No guardamos perfiles ni respuestas en una base de datos o
-        en el almacenamiento del navegador. Al recargar o salir de la sesión se
-        reinicia el progreso de las preguntas. Los libros creados tienen un
-        guardado temporal independiente, descrito más abajo.
+        Este navegador guarda marcadores, avance, actividades, materiales y observaciones del aula. Usa solo apodos ficticios y textos autorizados. Cualquier persona con acceso al navegador puede verlos. Puedes borrar los datos del aula en Aula o eliminar todo el almacenamiento del sitio desde el navegador. El modo de ejemplo mantiene los resultados del aula solo en memoria.
       </p>
       <h2>Qué se envía al solicitar una pista</h2>
       <p>

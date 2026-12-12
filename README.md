@@ -1,14 +1,17 @@
-# LeeContigo IA
+# LeeContigo IA · Prototipo V2
 
-Tutor web de comprensión lectora con una interfaz orientada a niños de aproximadamente 6 a 10 años y niveles según su habilidad lectora. MVP del desafío de lectura de la Hackathon futurX 2026. Requiere acompañamiento adulto y validación pedagógica con usuarios reales.
+Esta rama ofrece acceso directo, sin autenticación, suscripciones ni pagos. Se puede iniciar con Node 22.13 o posterior mediante `npm ci`, `npm run build` y `npm start -- --hostname 127.0.0.1 --port 4242`.
 
-- **Web:** https://lee-contigo-ia.vercel.app
-- **Repositorio:** https://github.com/Alvaro-mendoza-12/Lee-Contigo-IA
-- **Carpeta local:** `D:\LeeContigo IA`
+## Recorrido de prueba
 
-## Qué incluye
+- Abre `/?demo=1` para explorar el catálogo sin bloqueos de XP. Vuelve con `/?demo=0`.
+- Abre `/crear/escenas` para inventar una historia sin servicios externos. La generación libre de `/crear` requiere un proveedor de IA.
+- En `/herramientas` hay ejercicios de vocabulario, secuencias, ortografía y fluidez. El taller combina comprensión, escritura y problemas.
+- En `/aula` selecciona «Probar con ejemplos» para ver datos ficticios temporales. Cambia a Materiales para asignar lecturas a un lector, un grupo o toda el aula. Elige Mi camino para responderlas y revisa Informe y Piloto.
+- Las fichas se identifican con apodos y solo organizan prácticas locales. Cualquier persona que abra el mismo navegador puede ver esos datos. Usa información inventada. Los datos del aula se eliminan con «Borrar aula local». El progreso XP, cuentos y ejercicios de biblioteca son comunes al navegador e independientes del aula.
+- Prueba la aplicación instalable con una compilación de producción. La pantalla de desconexión no sustituye el acceso a internet.
 
-**Inicio infantil:** portada de libro con lomo verde, papel soleado y portadas que cambian. Una acción principal para leer y dos destinos con iconos: Más cuentos y Crear un cuento. Se quitaron lemas y etiquetas repetidas; las voces y la animación están en Ajustes. En móvil, el texto visible fuera del cuento pasó de 45 a 17 palabras en el inicio y de 61 a 34 en el lector. Ver `documentacion_tutor_lectura_ia/27_minimalismo_6_a_10_y_carrusel.md` para el método y sus límites.
+## Otros detalles del prototipo original
 
 **Lector rediseñado:** libro abierto a todo el ancho, pliegue y hojas con volumen, giro de 180 grados, texto e ilustración que alternan de lado y ocho escenas interiores en los cuatro cuentos iniciales y cuatro escenas en cada cuento nuevo. En teléfonos se usa una hoja vertical legible. Los controles se simplificaron y la caja permanece estable al avanzar. Ver `documentacion_tutor_lectura_ia/18_lector_editorial_y_validacion.md`.
 

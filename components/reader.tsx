@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -14,13 +20,13 @@ import {
   Square,
   Volume2,
 } from "lucide-react";
-import { levels, type Story, type Level } from "@/lib/stories";
+import { levels, type Story, type Level } from "@/lib/story-metadata";
+import { fontSteps, paginateStory, readingGoals } from "@/lib/reading";
 import {
-  fontSteps,
-  paginateStory,
-  readingGoals,
-  type ReadingGoal,
-} from "@/lib/reading";
+  activityReturn,
+  storyActivityHref,
+  type ReadingActivity,
+} from "@/lib/reading-activity";
 import { StoryArt } from "./art";
 import { BookSpread } from "./book-spread";
 import { Journey } from "./journey";
@@ -31,27 +37,48 @@ import { useNarration } from "./use-narration";
 import { ReadingHelp } from "./reading-help";
 import { ReadingSettings } from "./reading-settings";
 import { reproducir } from "@/lib/sonidos";
+import { LumaCompanion } from "./luma-companion";
 import { terminarCuento } from "@/lib/progreso";
+import {
+  cataloguePracticeId,
+  readPracticeProgress,
+  subscribeToPracticeProgress,
+} from "@/lib/practice-progress";
+import {
+  catalogueReadingBook,
+  readReadingPlace,
+  removeReadingPlace,
+  saveReadingPlace,
+} from "@/lib/reading-place";
+import { usePageAnimation } from "./use-page-animation";
+import type { ReadingDuration } from "@/lib/reading-duration";
+import { ReadingSession } from "./reading-session";
 
 export function Reader({
+  scope,
   story,
   initialLevel,
-  accompanied = false,
-  goal = "imaginar",
+  activity,
+  duration,
+  fromPractice,
 }: {
+  scope: string;
   story: Story;
   initialLevel: Level;
-  accompanied?: boolean;
-  goal?: ReadingGoal;
+  activity?: ReadingActivity;
+  duration?: ReadingDuration;
+  fromPractice: boolean;
 }) {
   const level = initialLevel;
   const [size, setSize] = useReadingFont();
   const [position, setPosition] = useState({ paragraph: 0, word: 0 });
+  const [restored, setRestored] = useState(false);
   const [fullText, setFullText] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLElement>(null);
   const expandControlRef = useRef<HTMLButtonElement>(null);
-  const [animate, setAnimate] = useState(true);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [animate, setAnimate] = usePageAnimation();
   const [compact, setCompact] = useState(false);
   const {
     speaking,
@@ -74,10 +101,47 @@ export function Reader({
   const index = matchedIndex < 0 ? 0 : matchedIndex;
   const current = pages[index];
   const lastPage = index === pages.length - 1;
-  const conversation =
-    readingGoals[goal].prompts[
-      getIllustrationScene(current.paragraph, version.paragraphs.length)
-    ];
+  const canFinishReading = lastPage || fullText;
+  const practiceId = cataloguePracticeId(story.id, level);
+  const practiceStep = useSyncExternalStore(
+    subscribeToPracticeProgress,
+    () => readPracticeProgress(scope, practiceId),
+    () => 0,
+  );
+  const canReturnToPractice = !duration && (fromPractice || practiceStep > 0);
+  const practiceLabel =
+    practiceStep >= version.questions.length
+      ? "Ver mis descubrimientos"
+      : practiceStep > 0
+        ? "Retomar las preguntas"
+        : canReturnToPractice
+          ? "Volver a las preguntas"
+          : "Vamos a pensar";
+  const practiceHref = storyActivityHref(
+    "practicar",
+    story.id,
+    level,
+    activity,
+  );
+  const back = !duration
+    ? activityReturn(activity, story.id, level)
+    : undefined;
+  const backHref =
+    back?.href ??
+    `/biblioteca?nivel=${level}${duration ? `&tiempo=${duration}` : ""}`;
+  const accompanied = activity?.kind === "companion";
+  const goal = accompanied ? activity.goal : "imaginar";
+  const questionOnPage =
+    accompanied && goal === "evidencia"
+      ? version.questions.find(
+          (question) => question.paragraph === current.paragraph,
+        )
+      : undefined;
+  const conversation = questionOnPage
+    ? `${questionOnPage.prompt} Señalen una frase de esta página que les dé una pista.`
+    : readingGoals[goal].prompts[
+        getIllustrationScene(current.paragraph, version.paragraphs.length)
+      ];
 
   useEffect(() => {
     const compactPreference = window.matchMedia("(max-width: 900px)");
@@ -159,18 +223,36 @@ export function Reader({
   }, [expanded]);
 
   useEffect(() => {
-    setPosition({ paragraph: 0, word: 0 });
+    const saved = readReadingPlace(
+      catalogueReadingBook(story.id, level),
+      version.paragraphs,
+    );
+    setPosition(
+      saved
+        ? { paragraph: saved.paragraph, word: saved.word }
+        : { paragraph: 0, word: 0 },
+    );
+    setRestored(true);
     stopNarration();
-  }, [level, story.id, stopNarration]);
+  }, [level, story.id, version.paragraphs, stopNarration]);
 
   function stopVoice() {
     stopNarration();
+  }
+
+  function finishStory() {
+    removeReadingPlace(catalogueReadingBook(story.id, level));
+    terminarCuento(story.id, level);
   }
   function turnPage(next: number) {
     stopVoice();
     const targetIndex = Math.max(0, Math.min(next, pages.length - 1));
     const target = pages[targetIndex];
     if (targetIndex !== index) reproducir("pagina");
+    saveReadingPlace(catalogueReadingBook(story.id, level), {
+      paragraph: target.paragraph,
+      word: target.start,
+    });
     setPosition({ paragraph: target.paragraph, word: target.start });
   }
   function resize(next: number) {
@@ -203,10 +285,15 @@ export function Reader({
   return (
     <div className="container reader-page book-reader">
       <Journey current={2} />
-      <Link href={`/biblioteca?nivel=${level}`} className="back-link">
+      <Link href={backHref} className="back-link">
         <ArrowLeft size={16} aria-hidden="true" />
-        Volver a las historias
+        {back?.label ?? "Volver a las historias"}
       </Link>
+      <LumaCompanion
+        context="reader"
+        reaction={index > 0 ? "leer" : undefined}
+        cue={index}
+      />
       <div
         className={`reading-layout${expanded ? " reading-layout-expanded" : ""}`}
       >
@@ -222,9 +309,24 @@ export function Reader({
           tabIndex={expanded ? -1 : undefined}
         >
           <div className="reading-content">
+            {duration && (
+              <ReadingSession
+                storyId={story.id}
+                duration={duration}
+                practiceHref={canFinishReading ? practiceHref : undefined}
+                onPractice={finishStory}
+                onContinue={() => titleRef.current?.focus()}
+              />
+            )}
             <div className="reader-book-heading">
               <div>
-                <h1 id="reader-title">{story.title}</h1>
+                <h1
+                  id="reader-title"
+                  ref={titleRef}
+                  tabIndex={duration ? -1 : undefined}
+                >
+                  {story.title}
+                </h1>
               </div>
               {expanded ? (
                 <button
@@ -296,6 +398,21 @@ export function Reader({
                   expanded={expanded}
                   onExpandedChange={setExpanded}
                   mostrarNivel={level}
+                  pageJump={
+                    fullText || pages.length < 2
+                      ? undefined
+                      : {
+                          index,
+                          total: pages.length,
+                          onJump: turnPage,
+                        }
+                  }
+                  onRestart={() => {
+                    stopVoice();
+                    setFullText(false);
+                    setPosition({ paragraph: 0, word: 0 });
+                    removeReadingPlace(catalogueReadingBook(story.id, level));
+                  }}
                 >
                   <button
                     type="button"
@@ -362,7 +479,7 @@ export function Reader({
                   onNavigate={(offset) => turnPage(index + offset)}
                   page={{
                     id: `${story.id}-${level}-${size}-${compact}-${index}`,
-                    book: `${story.id}-${level}-${size}-${compact}`,
+                    book: `${story.id}-${level}-${size}-${compact}-${restored}`,
                     number: index + 1,
                     text: current.text,
                     paragraph: current.paragraph,
@@ -423,13 +540,13 @@ export function Reader({
               </>
             )}
             <div className="reader-next-step">
-              {lastPage || fullText ? (
+              {canFinishReading || canReturnToPractice ? (
                 <Link
                   className="button"
-                  href={`/practicar/${story.id}?nivel=${level}`}
-                  onClick={() => terminarCuento(story.id, level)}
+                  href={practiceHref}
+                  onNavigate={canFinishReading ? finishStory : undefined}
                 >
-                  Vamos a pensar
+                  {practiceLabel}
                   <ArrowRight size={19} aria-hidden="true" />
                 </Link>
               ) : null}

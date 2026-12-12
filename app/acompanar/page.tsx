@@ -1,6 +1,8 @@
+import { storyCatalogue } from "@/lib/story-catalogue";
 import Link from "next/link";
 import { CompanionPlanner } from "@/components/companion-planner";
-import { stories } from "@/lib/stories";
+import { getConversationMoment, getReadingGoal } from "@/lib/reading";
+import { stories, getLevel } from "@/lib/stories";
 import {
   ArrowRight,
   ShieldCheck,
@@ -11,7 +13,13 @@ import {
   Leaf,
 } from "lucide-react";
 export const metadata = { title: "Acompañar" };
-export default function Guide() {
+export default async function Guide({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string>>;
+}) {
+  const q = await searchParams;
+  const selected = stories.find((a) => a.id === q.cuento)?.id;
   return (
     <div className="container guide-page">
       <header className="page-heading">
@@ -28,8 +36,15 @@ export default function Guide() {
           de una persona adulta cuando haga falta.
         </p>
       </header>
+      <Link className="button" href="/aula">
+        Abrir el aula y ver el progreso →
+      </Link>
       <CompanionPlanner
-        stories={stories.map(({ id, title }) => ({ id, title }))}
+        initialStory={selected}
+        initialLevel={getLevel(q.nivel)}
+        initialGoal={getReadingGoal(q.objetivo)}
+        initialMoment={getConversationMoment(q.momento)}
+        stories={storyCatalogue(stories)}
       />
       <section className="guide-intro">
         <span className="guide-intro-icon">

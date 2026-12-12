@@ -1,3 +1,4 @@
+import {version} from "@/package.json";
 import { getOpenRouterKeys } from "@/lib/openrouter";
 import { hasCloudflareText } from "@/lib/cloudflare-text";
 
@@ -14,7 +15,7 @@ export function GET() {
   return Response.json(
     {
       status: "ok",
-      version: "0.1.0",
+      version,
       tutorAuth: authMode,
       tutorAvailability: "not_checked",
       storage: "local_books_7_days",

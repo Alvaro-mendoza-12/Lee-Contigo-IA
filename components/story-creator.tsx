@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -25,15 +26,25 @@ import {
   type FormEvent,
 } from "react";
 import { fontSteps, paginateStory } from "@/lib/reading";
-import { levels, type Level, type StoryArtVariant } from "@/lib/stories";
+import { levels, type Level, type StoryArtVariant } from "@/lib/story-metadata";
 import { StoryArt } from "./art";
-import { ReadingFriend } from "./reading-friend";
+import { StoryWorkbench } from "./story-workbench";
+import { readingStorageScope } from "@/lib/reading-storage";
+import { LumaCompanion } from "./luma-companion";
 import { BotonTutorial } from "./tutorial";
 import { BookSpread } from "./book-spread";
 import { ReadingPause } from "./reading-pause";
 import { useNarration } from "./use-narration";
 import { ReadingSettings } from "./reading-settings";
 import { useReadingFont } from "./use-reading-font";
+import { usePageAnimation } from "./use-page-animation";
+import { ReadingReflection } from "./reading-reflection";
+import {
+  clearReadingPlaces,
+  readReadingPlace,
+  removeReadingPlace,
+  saveReadingPlace,
+} from "@/lib/reading-place";
 import { ReadingHelp } from "./reading-help";
 import { GeneratedScene } from "./generated-scene";
 import {
@@ -52,6 +63,7 @@ import {
   type IllustrationPolicy,
 } from "@/lib/illustration-policy";
 import { BookShelf } from "./book-shelf";
+import styles from "./learning-support.module.css";
 import {
   listSavedBooks,
   makeSavedBook,
@@ -74,7 +86,7 @@ import {
 } from "@/lib/filtro-palabras";
 
 type Screen = "form" | "preparing" | "book" | "questions" | "complete";
-type CoverState = "idle" | "loading" | "ready" | "unavailable";
+type CoverState = "idle" | "loading" | "ready" | "unavailable" | "allowance";
 const ideaStarters = [
   {
     label: "Una tortuga",
@@ -94,6 +106,13 @@ const ideaStarters = [
 ] satisfies { label: string; idea: string; art: StoryArtVariant }[];
 
 export function StoryCreator() {
+  const router = useRouter();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    // Keep SSR controls disabled until React can preserve the child's input.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Browser initialization after hydration.
+    setReady(true);
+  }, []);
   const [screen, setScreen] = useState<Screen>("form");
   const [workspace, setWorkspace] = useState<"create" | "shelf">("create");
   const [books, setBooks] = useState<SavedBook[]>([]);
@@ -123,10 +142,11 @@ export function StoryCreator() {
   const [coverFromCollection, setCoverFromCollection] = useState(false);
   const [error, setError] = useState("");
   const [gatewayUnavailable, setGatewayUnavailable] = useState(false);
+
   const [creating, setCreating] = useState(false);
   const [fontSize, setFontSize] = useReadingFont();
   const [position, setPosition] = useState({ paragraph: 0, word: 0 });
-  const [animate, setAnimate] = useState(true);
+  const [animate, setAnimate] = usePageAnimation();
   const [compact, setCompact] = useState(false);
   const {
     speaking,
@@ -152,6 +172,8 @@ export function StoryCreator() {
   const previousScreen = useRef<Screen>("form");
   const currentBook = useRef<SavedBook | null>(null);
   const storageQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const bookExitDialog = useRef<HTMLDialogElement>(null);
+  const pendingBookExit = useRef<(() => void) | null>(null);
 
   const pages = useMemo(
     () => (story ? paginateStory(story.paragraphs, fontSize, compact) : []),
@@ -193,7 +215,6 @@ export function StoryCreator() {
     setStory(null);
     setIllustrationPlan(null);
     setAudioTokens([]);
-    setAnimate(true);
     setCover(null);
     setPageImages(undefined);
     setCoverState("idle");
@@ -261,15 +282,16 @@ export function StoryCreator() {
   function persistBook(book: SavedBook) {
     setSaveState("saving");
     // Serialize the text and illustration writes so a slower initial save cannot erase the cover.
+    const scope = readingStorageScope();
     storageQueue.current = storageQueue.current
       .catch(() => undefined)
       .then(async () => {
         try {
-          const saved = await saveBook(book);
+          const saved = await saveBook(book, scope);
           setBooks(saved);
-          if (currentBook.current?.id === book.id) setSaveState("saved");
+          if (currentBook.current === book) setSaveState("saved");
         } catch {
-          setSaveState("unavailable");
+          if (currentBook.current === book) setSaveState("unavailable");
         }
       });
   }
@@ -301,7 +323,15 @@ export function StoryCreator() {
     setCoverIsAtlas(book.atlas);
     setCoverFromCollection(book.collection);
     setCoverState(book.cover ? "ready" : "unavailable");
-    setPosition({ paragraph: 0, word: 0 });
+    const saved = readReadingPlace(
+      { source: "created", id: book.id, level: book.level },
+      book.story.paragraphs,
+    );
+    setPosition(
+      saved
+        ? { paragraph: saved.paragraph, word: saved.word }
+        : { paragraph: 0, word: 0 },
+    );
     setQuestionIndex(0);
     setWrongAttempts(0);
     setSelectedAnswer(null);
@@ -312,13 +342,17 @@ export function StoryCreator() {
   async function deleteSavedBooks(id?: string) {
     await storageQueue.current.catch(() => undefined);
     try {
-      if (id) setBooks(await removeBook(id));
-      else {
+      if (id) {
+        setBooks(await removeBook(id));
+        clearReadingPlaces("created", id);
+      } else {
         await clearBooks();
+        clearReadingPlaces("created");
         setBooks([]);
       }
     } catch {
       setSaveState("unavailable");
+      throw new Error("No se pudieron borrar los libros");
     }
   }
 
@@ -328,6 +362,28 @@ export function StoryCreator() {
     void listSavedBooks()
       .then(setBooks)
       .catch(() => setSaveState("unavailable"));
+  }
+
+  function requestBookExit(exit: () => void) {
+    if (saveState === "saved") {
+      exit();
+      return;
+    }
+    pendingBookExit.current = exit;
+    bookExitDialog.current?.showModal();
+  }
+
+  function closeBookExit(confirm: boolean) {
+    const exit = pendingBookExit.current;
+    pendingBookExit.current = null;
+    bookExitDialog.current?.close();
+    if (confirm) exit?.();
+  }
+
+  function guardLibraryExit(event: { preventDefault: () => void }) {
+    if (!currentBook.current || saveState === "saved") return;
+    event.preventDefault();
+    requestBookExit(() => router.push("/biblioteca"));
   }
 
   async function createCover(createdStory: GeneratedStory) {
@@ -374,6 +430,7 @@ export function StoryCreator() {
         error?: string;
         illustrationPlan?: ScenePlan;
         pageImages?: (string | null)[];
+        illustrationAllowance?: "used";
       };
       if (!response.ok || (!data.cover && !data.illustrationPlan))
         throw new Error(data.error ?? "cover");
@@ -390,7 +447,11 @@ export function StoryCreator() {
       setCoverIsAtlas(data.layout === "atlas");
       setCoverFromCollection(data.source === "collection");
       setCoverState(
-        images?.length === 6 && images.every(Boolean) ? "ready" : "unavailable",
+        images?.length === 6 && images.every(Boolean)
+          ? "ready"
+          : data.illustrationAllowance === "used"
+            ? "allowance"
+            : "unavailable",
       );
       if (currentBook.current?.story === createdStory) {
         const updated = {
@@ -423,6 +484,7 @@ export function StoryCreator() {
     }
     setError("");
     setGatewayUnavailable(false);
+
     setCreating(true);
     creationAbort.current?.abort();
     const controller = new AbortController();
@@ -447,9 +509,11 @@ export function StoryCreator() {
         code?: string;
         audioTokens?: string[];
         illustrationPolicy?: IllustrationPolicy;
+
       };
       if (controller.signal.aborted) return;
       if (!response.ok || !data.story) {
+
         setGatewayUnavailable(data.code === "AI_SERVICE_ACCESS_UNAVAILABLE");
         throw new Error(data.error ?? "No pudimos crear el cuento.");
       }
@@ -504,6 +568,11 @@ export function StoryCreator() {
     const target = pages[targetIndex];
     if (target) {
       if (targetIndex !== currentPageIndex) reproducir("pagina");
+      if (currentBook.current)
+        saveReadingPlace(
+          { source: "created", id: currentBook.current.id, level },
+          { paragraph: target.paragraph, word: target.start },
+        );
       setPosition({ paragraph: target.paragraph, word: target.start });
     }
   }
@@ -516,6 +585,17 @@ export function StoryCreator() {
         word: currentPage.start,
       });
     setFontSize(next);
+  }
+
+  function restartReading() {
+    stopSpeaking();
+    setPosition({ paragraph: 0, word: 0 });
+    if (currentBook.current)
+      removeReadingPlace({
+        source: "created",
+        id: currentBook.current.id,
+        level,
+      });
   }
 
   function readCurrentPage() {
@@ -580,21 +660,55 @@ export function StoryCreator() {
   return (
     <div className="container creator-page">
       <div className="creator-toolbar">
-        <Link href="/biblioteca" className="back-link">
+        <Link href="/biblioteca" className="back-link" onNavigate={guardLibraryExit}>
           <ArrowLeft size={16} aria-hidden="true" /> Volver a las historias
         </Link>
         <InterruptorAudio compacto />
       </div>
+      <dialog
+        ref={bookExitDialog}
+        className={styles.confirmDialog}
+        aria-labelledby="book-exit-title"
+        aria-describedby="book-exit-message"
+        onCancel={() => {
+          pendingBookExit.current = null;
+        }}
+      >
+        <h2 id="book-exit-title">¿Salir de este cuento?</h2>
+        <p id="book-exit-message">
+          Tu cuento aún no está guardado. Si sales, puedes perderlo.
+        </p>
+        <div className={styles.confirmActions}>
+          <button
+            className="button button-outline"
+            type="button"
+            onClick={() => closeBookExit(false)}
+          >
+            Seguir leyendo
+          </button>
+          <button
+            className="button"
+            type="button"
+            onClick={() => closeBookExit(true)}
+          >
+            Salir del cuento
+          </button>
+        </div>
+      </dialog>
 
       {screen === "form" ? (
         <>
           <header className="creator-heading">
-            <ReadingFriend />
             <h1 ref={activeHeading} tabIndex={-1}>
               Crea tu cuento
             </h1>
             <BotonTutorial />
           </header>
+          <LumaCompanion
+            context="creator"
+            reaction={creating ? "pensar" : undefined}
+            loop={creating}
+          />
           <div
             className="creator-workspace-tabs"
             role="group"
@@ -632,6 +746,15 @@ export function StoryCreator() {
             />
           ) : (
             <form className="creator-form" onSubmit={submitIdea}>
+              <StoryWorkbench
+                disabled={!ready || creating}
+                onUse={(text) => {
+                  setIdea(text);
+                  setAdultReviewed(false);
+                  setError("");
+                  ideaField.current?.focus();
+                }}
+              />
               <label className="creator-label" htmlFor="story-idea">
                 Mi idea
               </label>
@@ -643,9 +766,11 @@ export function StoryCreator() {
                 id="story-idea"
                 ref={ideaField}
                 name="idea"
+                disabled={!ready || creating}
                 value={idea}
                 onChange={(event) => {
                   setIdea(event.target.value.slice(0, 220));
+                  setAdultReviewed(false);
                   if (error) setError("");
                 }}
                 maxLength={220}
@@ -680,12 +805,13 @@ export function StoryCreator() {
                       className="idea-starter"
                       type="button"
                       key={starter.art}
-                      disabled={creating}
+                      disabled={!ready || creating}
                       aria-pressed={idea === starter.idea}
                       aria-labelledby={`idea-starter-${index}-title`}
                       aria-describedby={`idea-starter-${index}-description`}
                       onClick={() => {
                         setIdea(starter.idea);
+                        setAdultReviewed(false);
                         ideaField.current?.focus();
                       }}
                     >
@@ -727,10 +853,14 @@ export function StoryCreator() {
                     >
                       <input
                         type="radio"
+                        disabled={!ready || creating}
                         name="create-level"
                         value={id}
                         checked={level === id}
-                        onChange={() => setLevel(id)}
+                        onChange={() => {
+                          setLevel(id);
+                          setAdultReviewed(false);
+                        }}
                       />
                       <span className="creator-level-icon">
                         {id === "paso" ? (
@@ -764,6 +894,7 @@ export function StoryCreator() {
               <label className="creator-adult-check">
                 <input
                   type="checkbox"
+                  disabled={!ready || creating}
                   checked={adultReviewed}
                   onChange={(event) => setAdultReviewed(event.target.checked)}
                   required
@@ -776,6 +907,7 @@ export function StoryCreator() {
                   <p className="creator-error" role="alert">
                     {error}
                   </p>
+
                   {gatewayUnavailable ? (
                     <Link className="creator-error-link" href="/biblioteca">
                       Leer un cuento de la biblioteca <ArrowRight size={16} />
@@ -787,7 +919,7 @@ export function StoryCreator() {
               <button
                 className="button creator-submit"
                 type="submit"
-                disabled={creating || Boolean(ideaSafetyIssue)}
+                disabled={!ready || creating || Boolean(ideaSafetyIssue)}
               >
                 {creating ? (
                   <>
@@ -873,13 +1005,18 @@ export function StoryCreator() {
               </h1>
             </div>
             <div className="creator-book-links">
-              <button className="text-button" type="button" onClick={showShelf}>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => requestBookExit(showShelf)}
+              >
                 <BookOpen size={17} aria-hidden="true" />
                 Mis libros
               </button>
               <button
                 className="text-button creator-new-button"
-                onClick={resetCreator}
+                type="button"
+                onClick={() => requestBookExit(resetCreator)}
               >
                 <RotateCcw size={16} aria-hidden="true" /> Crear otro cuento
               </button>
@@ -943,6 +1080,7 @@ export function StoryCreator() {
                 onVoiceChange={changeVoice}
                 animate={animate}
                 onAnimateChange={setAnimate}
+                onRestart={restartReading}
               />
             </div>
           </div>
@@ -991,7 +1129,11 @@ export function StoryCreator() {
                   paragraph={currentPage?.paragraph ?? 0}
                   frame={currentPageIndex}
                   showFallback={true}
-                  status={coverState === "idle" ? "unavailable" : coverState}
+                  status={
+                    coverState === "idle" || coverState === "allowance"
+                      ? "unavailable"
+                      : coverState
+                  }
                 />
               ) : cover ? (
                 <div
@@ -1064,8 +1206,14 @@ export function StoryCreator() {
                 className="button"
                 onClick={() => {
                   stopSpeaking();
-                  if (currentBook.current)
+                  if (currentBook.current) {
+                    removeReadingPlace({
+                      source: "created",
+                      id: currentBook.current.id,
+                      level,
+                    });
                     sumarXP("cuento-terminado", currentBook.current.id, level);
+                  }
                   setScreen("questions");
                 }}
               >
@@ -1083,6 +1231,11 @@ export function StoryCreator() {
                   aria-hidden="true"
                 />
                 Preparando las ilustraciones…
+              </p>
+            ) : coverState === "allowance" ? (
+              <p role="status" data-testid="illustration-allowance">
+                Este libro usa los dibujos de cada página. Las ilustraciones
+                nuevas de esta semana ya se usaron y vuelven el lunes.
               </p>
             ) : coverState === "unavailable" ? (
               <p role="status">
@@ -1282,7 +1435,7 @@ export function StoryCreator() {
               className="button button-outline"
               type="button"
               onClick={() => {
-                setPosition({ paragraph: 0, word: 0 });
+                restartReading();
                 setQuestionIndex(0);
                 setSelectedAnswer(null);
                 setWrongAttempts(0);
@@ -1291,11 +1444,16 @@ export function StoryCreator() {
             >
               <BookOpen size={17} /> Leer otra vez
             </button>
-            <button className="button" type="button" onClick={resetCreator}>
+            <button
+              className="button"
+              type="button"
+              onClick={() => requestBookExit(resetCreator)}
+            >
               <Sparkles size={17} /> Crear otro cuento
             </button>
           </div>
-          <Link className="inline-link" href="/biblioteca">
+          <ReadingReflection level={level} />
+          <Link className="inline-link" href="/biblioteca" onNavigate={guardLibraryExit}>
             Explorar los cuentos de la biblioteca <ArrowRight size={16} />
           </Link>
         </section>

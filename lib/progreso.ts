@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { readingStorageKey } from "./reading-storage.ts";
 import type { Level, StoryId } from "./stories.ts";
 
 // Reparto de cuentos por nivel de lector. El equipo puede editarlo aquí.
@@ -81,15 +82,16 @@ export function modoDemo() {
       parametro = new URLSearchParams(window.location.search).get("demo");
   } catch {}
   try {
-    if (parametro === "1") sessionStorage.setItem(MARCA_DEMO, "1");
-    else if (parametro === "0") sessionStorage.removeItem(MARCA_DEMO);
-    else return sessionStorage.getItem(MARCA_DEMO) === "1";
+    const demoKey = readingStorageKey(MARCA_DEMO);
+    if (parametro === "1") sessionStorage.setItem(demoKey, "1");
+    else if (parametro === "0") sessionStorage.removeItem(demoKey);
+    else return sessionStorage.getItem(demoKey) === "1";
   } catch {}
   return parametro === "1";
 }
 
 function claveActiva() {
-  return modoDemo() ? CLAVE_DEMO : CLAVE;
+  return readingStorageKey(modoDemo() ? CLAVE_DEMO : CLAVE);
 }
 
 function leer(clave: string): Progreso {
@@ -206,14 +208,23 @@ export function cuentoDesbloqueado(id: string) {
   return !requerido || nivelActual().numero >= requerido.numero;
 }
 
+export function lecturasTerminadas() {
+  const lecturas: { id: string; level: Level }[] = [];
+  for (const recompensa of leer(claveActiva()).recompensas) {
+    const [motivo, id, level] = recompensa.split(":");
+    if (
+      motivo === "cuento-terminado" &&
+      id &&
+      (level === "paso" || level === "reto")
+    )
+      lecturas.push({ id, level });
+  }
+  return lecturas;
+}
+
 // Cuentos terminados en cualquier nivel, según las recompensas ya guardadas.
 export function cuentosLeidos() {
-  const leidos = new Set<string>();
-  for (const recompensa of leer(claveActiva()).recompensas) {
-    const [motivo, id] = recompensa.split(":");
-    if (motivo === "cuento-terminado" && id) leidos.add(id);
-  }
-  return leidos;
+  return new Set(lecturasTerminadas().map(({ id }) => id));
 }
 
 // Mensaje de candado para cada cuento que el nivel indicado aún no abre.

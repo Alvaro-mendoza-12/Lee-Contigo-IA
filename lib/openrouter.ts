@@ -20,16 +20,21 @@ export function getOpenRouterKeys(
         Number(a.replace("OPENROUTER_API_KEY", "").slice(1) || 1) -
         Number(b.replace("OPENROUTER_API_KEY", "").slice(1) || 1),
     );
-  let pool: unknown[] = [];
-  try {
-    const parsed: unknown = JSON.parse(environment.OPENROUTER_API_KEYS ?? "[]");
-    if (Array.isArray(parsed)) pool = parsed;
-  } catch {
-    // A malformed optional pool must not disable the existing credentials.
-  }
+  const pools = [
+    "OPENROUTER_API_KEYS",
+    "OPENROUTER_API_KEYS_ADDITIONAL",
+  ].flatMap((name) => {
+    try {
+      const parsed: unknown = JSON.parse(environment[name] ?? "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      // A malformed optional pool must not disable the other credentials.
+      return [];
+    }
+  });
   return [
     ...new Set(
-      [...names.map((name) => environment[name]), ...pool]
+      [...names.map((name) => environment[name]), ...pools]
         .filter((key): key is string => typeof key === "string")
         .map((key) => key.trim())
         .filter(Boolean),

@@ -1,0 +1,83 @@
+:root {
+  --reader-canvas: #f8f7fc;
+  --reader-surface: #fffefe;
+  --reader-ink: #292241;
+  --reader-muted: #534964;
+  --reader-accent: #5944b9;
+  --reader-strong: #49349a;
+  --reader-tint: #eeeafd;
+  --reader-selected: #e3dcfa;
+  --reader-border: #d7d0ed;
+  --reader-control: #8575a8;
+  --reader-cream: #fff4da;
+}
+
+body:has([data-student-area], [data-reading-kind="student"]) {
+  --paper: var(--reader-canvas);
+  --white: var(--reader-surface);
+  --ink: var(--reader-ink);
+  --muted: var(--reader-muted);
+  --forest: var(--reader-accent);
+  --forest-dark: var(--reader-strong);
+  --sage: var(--reader-tint);
+  --mint: var(--reader-tint);
+  --line: var(--reader-border);
+  background: var(--reader-canvas);
+}
+
+body:has([data-student-area], [data-reading-kind="student"])
+  :is(.site-header, .site-footer) {
+  background: var(--reader-surface);
+  border-color: var(--reader-border);
+  border-width: 1px;
+}
+
+body:has([data-student-area], [data-reading-kind="student"]) .brand-mark {
+  background: var(--reader-accent);
+}
+
+body:has([data-student-area], [data-reading-kind="student"]) .brand {
+  color: var(--reader-ink);
+}
+
+body:has([data-student-area], [data-reading-kind="student"])
+  .header-inner
+  nav.kid-nav
+  a {
+  border-radius: 0.6rem;
+  background: var(--reader-tint);
+  color: var(--reader-strong);
+  box-shadow: none;
+}
+
+body:has([data-student-area], [data-reading-kind="student"])
+  .header-inner
+  nav.kid-nav
+  a:hover {
+  background: var(--reader-selected);
+}
+
+body:has([data-student-area], [data-reading-kind="student"])
+  .header-inner
+  nav.kid-nav
+  a[aria-current="page"] {
+  background: var(--reader-accent);
+  color: #fff;
+}
+
+body:has([data-student-area], [data-reading-kind="student"]) .button-outline {
+  border-color: var(--reader-control);
+}
+
+body:has([data-student-area], [data-reading-kind="student"])
+  :where(
+    a,
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+  outline-color: var(--reader-strong);
+}

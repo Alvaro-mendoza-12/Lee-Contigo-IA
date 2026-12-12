@@ -1,0 +1,53 @@
+.bar,
+.next {
+  margin-block-end: 1rem;
+  border: 1px solid #b5cdbd;
+  border-radius: 1rem;
+  background: var(--mint);
+  color: var(--forest-dark);
+}
+
+.bar {
+  position: sticky;
+  z-index: 3;
+  top: 0.35rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.4rem 0.65rem;
+}
+
+.time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.3rem;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar button {
+  min-height: 44px;
+}
+
+.next {
+  padding: 1rem;
+  scroll-margin-top: 1rem;
+}
+
+.next h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 4.5vw, 1.55rem);
+}
+
+.next p {
+  margin: 0.35rem 0 0.65rem;
+}
+
+.nextActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

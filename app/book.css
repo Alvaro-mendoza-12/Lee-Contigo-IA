@@ -794,3 +794,17 @@ body:has(.book-reader) #contenido {
     gap: 6px;
   }
 }
+
+/* «Letras más separadas» in Ajustes: one rule for every reading surface,
+   including the hidden element that measures pages, so pages split right. */
+html[data-reading-spacing="amplio"]
+  :is(
+    .book-page-text,
+    .book-full-text p,
+    .paper-sizing-text,
+    .paper-copy-paragraph
+  ) {
+  letter-spacing: 0.12em;
+  word-spacing: 0.16em;
+  line-height: 1.9;
+}

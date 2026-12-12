@@ -1,0 +1,76 @@
+.events {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.85rem 0;
+  padding: 0;
+  list-style: none;
+}
+
+.events li {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem 0.7rem;
+  min-width: 0;
+  padding: 0.65rem;
+  border: 1px solid #bed1c5;
+  border-radius: 0.85rem;
+  background: #f7fbf8;
+}
+
+.position {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-content: center;
+  border-radius: 50%;
+  background: var(--mint);
+  font-weight: 800;
+}
+
+.events .event {
+  align-self: center;
+  margin: 0;
+  font-size: 1.06rem;
+  line-height: 1.4;
+}
+
+.controls {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.35em 0.55em;
+  border: 1px solid #aac0b3;
+  border-radius: 0.55rem;
+  background: var(--white);
+  color: var(--forest-dark);
+  font-weight: 750;
+}
+
+.controls button:hover:not(:disabled) {
+  background: var(--mint);
+}
+
+.controls button:disabled {
+  opacity: 0.52;
+}
+
+.controls svg {
+  flex: none;
+}
+
+@media (max-width: 340px) {
+  .controls {
+    grid-column: 1 / -1;
+  }
+}

@@ -15,7 +15,10 @@ export function PrimaryNavigation() {
       <Link href="/" aria-current={inStories ? "page" : undefined}>
         <BookOpen size={18} aria-hidden="true" /> Cuentos
       </Link>
-      <Link href="/crear" aria-current={path === "/crear" ? "page" : undefined}>
+      <Link
+        href="/crear/escenas"
+        aria-current={path.startsWith("/crear") ? "page" : undefined}
+      >
         <Sparkles size={18} aria-hidden="true" /> Crear
       </Link>
       <Link
@@ -23,6 +26,15 @@ export function PrimaryNavigation() {
         aria-current={path === "/acompanar" ? "page" : undefined}
       >
         <HeartHandshake size={18} aria-hidden="true" /> Acompañar
+      </Link>
+      <Link
+        href="/herramientas"
+        aria-current={path.startsWith("/herramientas") ? "page" : undefined}
+      >
+        Practicar
+      </Link>
+      <Link href="/aula" aria-current={path === "/aula" ? "page" : undefined}>
+        Aula
       </Link>
     </nav>
   );

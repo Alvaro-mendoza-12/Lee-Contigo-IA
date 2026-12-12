@@ -1,19 +1,13 @@
 "use client";
-import Link from "next/link";
-export default function ErrorPage({ reset }: { reset: () => void }) {
-  return (
-    <div className="container empty-page">
-      <h1>Hagamos una pequeña pausa.</h1>
-      <p>
-        No pudimos abrir esta página. Puedes volver a intentarlo o elegir otra
-        historia.
-      </p>
-      <button className="button" onClick={reset}>
-        Intentar de nuevo
-      </button>
-      <Link className="text-button" href="/">
-        Volver a las historias
-      </Link>
-    </div>
-  );
+
+import { SiteRecovery } from "@/components/site-recovery";
+
+export default function ErrorPage({
+  error,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  retry: () => void;
+}) {
+  return <SiteRecovery retry={retry} digest={error.digest} />;
 }

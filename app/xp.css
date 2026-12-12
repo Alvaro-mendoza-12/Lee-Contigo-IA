@@ -242,6 +242,52 @@
   }
 }
 
+.xp-recorrido {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 1rem auto 0;
+  padding: 0;
+  color: #193a30;
+  list-style: none;
+}
+.xp-recorrido li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.3rem;
+  padding: 0.7rem 0.4rem;
+  border: 1px dashed #91a993;
+  border-radius: 1rem;
+  background: #f8fbf5;
+  text-align: center;
+  font-size: 0.87rem;
+  line-height: 1.2;
+}
+.xp-recorrido li[data-alcanzado="true"] {
+  border-style: solid;
+  background: #e3f0df;
+}
+.xp-recorrido li[aria-current="step"] {
+  border-color: #337054;
+  box-shadow: inset 0 0 0 1px #337054;
+}
+.xp-recorrido small {
+  font-weight: 750;
+}
+@media (max-width: 620px) {
+  .xp-recorrido {
+    grid-template-columns: 1fr;
+  }
+  .xp-recorrido li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-items: start;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: start;
+  }
+}
+
 /* Pastilla del lector */
 .xp-barra-compacta {
   position: relative;

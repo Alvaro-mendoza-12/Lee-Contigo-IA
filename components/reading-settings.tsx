@@ -1,12 +1,19 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Maximize2, Minimize2, SlidersHorizontal, X } from "lucide-react";
+import {
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
 import type { NarrationVoice } from "@/lib/narration-voices";
 import type { Level } from "@/lib/stories";
 import { VoicePicker } from "./voice-picker";
 import { InterruptorAudio } from "./interruptor-audio";
 import { abrirTutorial } from "./tutorial";
 import { BorrarProgreso, SelectorNivel } from "./ajustes-xp";
+import { useReadingSpacing } from "./use-reading-spacing";
 
 export function ReadingSettings({
   voice,
@@ -17,6 +24,8 @@ export function ReadingSettings({
   expanded = false,
   onExpandedChange,
   mostrarNivel,
+  onRestart,
+  pageJump,
 }: {
   voice: NarrationVoice;
   onVoiceChange: (voice: NarrationVoice) => void;
@@ -27,8 +36,11 @@ export function ReadingSettings({
   onExpandedChange?: (expanded: boolean) => void;
   // Solo el lector lo pasa: el creador elige su nivel antes de crear.
   mostrarNivel?: Level;
+  onRestart?: () => void;
+  pageJump?: { index: number; total: number; onJump: (page: number) => void };
 }) {
   const [open, setOpen] = useState(false);
+  const [wideSpacing, changeSpacing] = useReadingSpacing();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
@@ -87,6 +99,34 @@ export function ReadingSettings({
           </button>
         </div>
         <div className="reader-settings-options">
+          {pageJump && (
+            <form
+              key={pageJump.index}
+              className="reader-page-jump"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const target = Number(
+                  new FormData(event.currentTarget).get("page"),
+                );
+                close();
+                pageJump.onJump(target);
+              }}
+            >
+              <label>
+                Ir a una página
+                <select name="page" defaultValue={pageJump.index}>
+                  {Array.from({ length: pageJump.total }, (_, index) => (
+                    <option key={index} value={index}>
+                      Página {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="submit" className="button button-outline">
+                Ir a la página
+              </button>
+            </form>
+          )}
           <VoicePicker value={voice} onChange={onVoiceChange} />
           <label className="book-animation-control">
             <input
@@ -95,6 +135,14 @@ export function ReadingSettings({
               onChange={(event) => onAnimateChange(event.target.checked)}
             />
             Animar páginas
+          </label>
+          <label className="book-animation-control">
+            <input
+              type="checkbox"
+              checked={wideSpacing}
+              onChange={(event) => changeSpacing(event.target.checked)}
+            />
+            Letras más separadas
           </label>
           {onExpandedChange ? (
             <button
@@ -130,6 +178,18 @@ export function ReadingSettings({
           </button>
           {mostrarNivel ? <SelectorNivel nivel={mostrarNivel} /> : null}
           {children}
+          {onRestart ? (
+            <button
+              type="button"
+              className="button button-outline"
+              onClick={() => {
+                close();
+                onRestart();
+              }}
+            >
+              <RotateCcw size={18} aria-hidden="true" /> Leer desde el inicio
+            </button>
+          ) : null}
           <BorrarProgreso />
         </div>
       </dialog>

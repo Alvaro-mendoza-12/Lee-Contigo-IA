@@ -1,3 +1,4 @@
+import { siteUrl } from "@/lib/site";
 import type { Metadata } from "next";
 import { Nunito_Sans } from "next/font/google";
 import { Header, Footer } from "@/components/shell";
@@ -15,12 +16,16 @@ import "./section-backgrounds.css";
 import "./story-shelves.css";
 import "./inicio.css";
 import "./lector.css";
+import "./reader-theme.css";
+import "./v2.css";
+import { ServiceWorkerRegistration } from "@/components/service-worker-registration";
 const nunito = Nunito_Sans({
   subsets: ["latin"],
   variable: "--font-nunito",
   display: "swap",
 });
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
   title: {
     default: "LeeContigo IA · Un mundo en cada historia",
     template: "%s · LeeContigo IA",
@@ -42,8 +47,11 @@ export default function RootLayout({
           Saltar al contenido
         </a>
         <Header />
-        <main id="contenido">{children}</main>
+        <main data-student-area="" id="contenido">
+          {children}
+        </main>
         <Footer />
+        <ServiceWorkerRegistration />
         <Tutorial />
         <AvisoNivel />
         <CelebracionXP />

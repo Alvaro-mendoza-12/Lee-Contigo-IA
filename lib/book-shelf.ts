@@ -16,6 +16,7 @@ import {
 import type { Level } from "./stories.ts";
 import { scenePlanSchema, pageImagesSchema } from "./story-illustrations.ts";
 import { illustrationPolicySchema } from "./illustration-policy.ts";
+import { readingStorageKey, readingStorageScope } from "./reading-storage.ts";
 
 export const BOOK_LIFETIME = 7 * 24 * 60 * 60 * 1000;
 const coverSchema = z
@@ -44,9 +45,15 @@ const recordSchema = z
   })
   .strict();
 export type SavedBook = z.infer<typeof recordSchema>;
-let store: UseStore | undefined;
-function bookStore() {
-  return (store ??= createStore("lee-contigo-books-v1", "books"));
+const stores = new Map<string, UseStore>();
+function bookStore(scope: string) {
+  const name = readingStorageKey("lee-contigo-books-v1", scope);
+  let store = stores.get(name);
+  if (!store) {
+    store = createStore(name, "books");
+    stores.set(name, store);
+  }
+  return store;
 }
 
 export function readSavedBook(
@@ -79,8 +86,11 @@ export function makeSavedBook(story: GeneratedStory, level: Level): SavedBook {
     collection: false,
   };
 }
-export async function listSavedBooks(): Promise<SavedBook[]> {
-  const all = await entries<IDBValidKey, unknown>(bookStore());
+export async function listSavedBooks(
+  scope = readingStorageScope(),
+): Promise<SavedBook[]> {
+  const store = bookStore(scope);
+  const all = await entries<IDBValidKey, unknown>(store);
   const valid: SavedBook[] = [];
   const discard: IDBValidKey[] = [];
   for (const [key, value] of all) {
@@ -89,19 +99,19 @@ export async function listSavedBooks(): Promise<SavedBook[]> {
     else valid.push(book);
   }
   valid.sort((a, b) => b.createdAt - a.createdAt);
-  if (discard.length) await delMany(discard, bookStore());
+  if (discard.length) await delMany(discard, store);
   return valid;
 }
-export async function saveBook(book: SavedBook) {
+export async function saveBook(book: SavedBook, scope = readingStorageScope()) {
   const valid = readSavedBook(book);
   if (!valid) throw new Error("InvalidSavedBook");
-  await set(valid.id, valid, bookStore());
-  return listSavedBooks();
+  await set(valid.id, valid, bookStore(scope));
+  return listSavedBooks(scope);
 }
-export async function removeBook(id: string) {
-  await del(id, bookStore());
-  return listSavedBooks();
+export async function removeBook(id: string, scope = readingStorageScope()) {
+  await del(id, bookStore(scope));
+  return listSavedBooks(scope);
 }
-export async function clearBooks() {
-  await clear(bookStore());
+export async function clearBooks(scope = readingStorageScope()) {
+  await clear(bookStore(scope));
 }
