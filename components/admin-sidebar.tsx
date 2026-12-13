@@ -110,6 +110,13 @@ function Sidebar({
   const current = groups
     .flatMap((group) => group.entries)
     .find((entry) => entry.current);
+  // The server and the first client render must print the same label; the
+  // current section appears right after hydration.
+  const hydrated = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
   const ToggleIcon = compact ? PanelLeftOpen : PanelLeftClose;
   const toggleLabel = compact ? "Expandir menú" : "Plegar menú";
 
@@ -181,7 +188,7 @@ function Sidebar({
         onClick={() => setOpen(true)}
       >
         <Menu size={21} aria-hidden="true" />
-        <span>{current?.label ?? "Menú del panel"}</span>
+        <span>{(hydrated && current?.label) || "Menú del panel"}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
       <dialog
@@ -510,6 +517,10 @@ export function AdminSidebar({
       footer={{ label: "Ayuda", icon: LifeBuoy, href: "/ayuda" }}
     />
   );
+}
+
+function subscribeNothing() {
+  return () => {};
 }
 
 function subscribeHash(change: () => void) {
